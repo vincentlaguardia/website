@@ -265,6 +265,8 @@
           await settle();
           check('Chroma ' + width + 'px: both Technochrome sliders return when on', technoButton.getAttribute('aria-pressed') === 'true' &&
             ['cc-techno', 'cc-weird'].every(id => visible(appDoc.getElementById(id))));
+          check('Chroma ' + width + 'px: Technochrome slider labels', ['Technochrome A', 'Technochrome B'].every((label, index) =>
+            appDoc.getElementById(['cc-techno', 'cc-weird'][index]).closest('label').innerText.trim() === label));
           check('Chroma ' + width + 'px: sliders have transparent, non-recessed touch areas', [...appDoc.querySelectorAll('input[type="range"]')].every(slider => {
             const style = appWin.getComputedStyle(slider);
             return style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.boxShadow === 'none' && slider.getBoundingClientRect().height >= 32;
@@ -340,11 +342,21 @@
         check('Desktop Chroma top menu omits Techno and Technochrome', !appDoc.getElementById('menu-help') && !appDoc.getElementById('menu-techno'));
         check('Desktop Chroma uses the new labels and keeps extra controls', !appDoc.getElementById('cc-load-image') && !appDoc.getElementById('cc-save-image') &&
           appDoc.getElementById('cc-palette-limit-btn').textContent.includes('Color Limit:') &&
-          appDoc.getElementById('pastrami-btn').innerText.trim() === 'Technochrome A' && appDoc.querySelector('.strange-field .desktop-control-label').textContent.trim() === 'Technochrome B' &&
+          appDoc.getElementById('pastrami-btn').innerText.trim() === 'Technochrome' &&
+          ['Technochrome A', 'Technochrome B'].every((label, index) =>
+            appDoc.getElementById(['cc-techno', 'cc-weird'][index]).closest('label').textContent.trim() === label) &&
+          !appDoc.querySelector('.lastcolor-label') && appDoc.getElementById('cc-hexbox').getBoundingClientRect().width > 0 &&
           appDoc.getElementById('cc-shuffle').getBoundingClientRect().width > 0 &&
           appWin.getComputedStyle(appDoc.querySelector('.menubar')).display !== 'none');
         check('Desktop Chroma groups the effect controls', ['.match-sat-control', '.skew-control', '.focus-control', '.dots-color-control'].every(selector =>
           appDoc.querySelector(selector).parentElement === appDoc.querySelector('.effect-controls')));
+        const focusButton = appDoc.getElementById('cc-focus-btn');
+        check('Desktop Chroma removes Focus Reset', !appDoc.getElementById('cc-focus-reset-btn'));
+        const focusPressed = focusButton.getAttribute('aria-pressed');
+        focusButton.click();
+        const focusToggled = focusButton.getAttribute('aria-pressed') !== focusPressed;
+        focusButton.click();
+        check('Desktop Chroma Focus still toggles', focusToggled && focusButton.getAttribute('aria-pressed') === focusPressed);
         const effectRects = ['.match-sat-control', '.skew-control', '.focus-control', '.dots-color-control']
           .map(selector => appDoc.querySelector(selector).getBoundingClientRect());
         check('Desktop Chroma effect controls are side by side', effectRects.every((rect, index) =>

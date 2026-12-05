@@ -130,7 +130,6 @@
     border-bottom:1px solid var(--shadow);
   }
   .mobile-controls{ display:contents; }
-  .mobile-control-label{ display:none; }
   .field{ display:flex; flex-direction:column; gap:3px; font-size:11px; }
   .techno-sliders, .effect-controls{ display:flex; align-items:center; gap:16px; }
   .effect-controls{ flex-wrap:wrap; }
@@ -709,10 +708,10 @@
       <button class="ctrl-btn" id="cc-shuffle" type="button" title="Shuffle swatch arrangement" aria-label="Shuffle swatch arrangement">Shuffle</button>
       <div class="field mobile-slider">Hue <input type="range" id="cc-hue" min="0" max="360" value="205"></div>
       <div class="field mobile-slider">Saturation <input type="range" id="cc-sat" min="0" max="150" value="100"></div>
-      <button class="ctrl-btn mobile-action" id="pastrami-btn" type="button" title="???" aria-pressed="false"><span class="desktop-control-label">Technochrome A</span><span class="mobile-control-label">Technochrome</span></button>
+      <button class="ctrl-btn mobile-action" id="pastrami-btn" type="button" title="???" aria-pressed="false">Technochrome</button>
       <div class="techno-sliders" id="techno-sliders">
-        <label class="field mobile-slider" id="techno-field"><span><span class="desktop-control-label">Technochrome A Strength</span><span class="mobile-control-label">Technochrome Strength</span></span> <input type="range" id="cc-techno" min="0" max="100" value="15"></label>
-        <label class="field strange-field mobile-slider"><span><span class="desktop-control-label">Technochrome B</span><span class="mobile-control-label">Strange</span></span> <input type="range" id="cc-weird" min="0" max="180" value="20"></label>
+        <label class="field mobile-slider" id="techno-field"><span>Technochrome A</span> <input type="range" id="cc-techno" min="0" max="100" value="15"></label>
+        <label class="field strange-field mobile-slider"><span>Technochrome B</span> <input type="range" id="cc-weird" min="0" max="180" value="20"></label>
       </div>
       <div class="effect-controls">
       <div class="match-sat-control">
@@ -757,9 +756,8 @@
           <input type="color" id="cc-target-color" value="#a8a8a8" aria-label="Choose dots color">
         </div>
       </div>
-      <button class="ctrl-btn" id="cc-focus-reset-btn" type="button" title="Reset focus squares to the fixed diagonal grid" aria-label="Reset Focus Grid">Focus Reset</button>
       </div>
-      <div class="field lastcolor-field"><span class="lastcolor-label">Last color clicked</span>
+      <div class="field lastcolor-field">
         <div class="cc-lastcolor">
           <button class="ctrl-btn" id="cc-diary-add" title="Add last clicked color to the diary">Diary +</button>
           <span class="cc-lastswatch" id="cc-lastswatch"></span>
@@ -2411,7 +2409,6 @@
   const skewIcon = document.getElementById('skew-icon');
   const defaultSkewHex = skewInput.value;
   const focusBtn = document.getElementById('cc-focus-btn');
-  const focusResetBtn = document.getElementById('cc-focus-reset-btn');
   const focusSwatchBtn = document.getElementById('cc-focus-swatch');
   const focusInput = document.getElementById('cc-focus-color');
   const focusIcon = document.getElementById('focus-icon');
@@ -2518,19 +2515,11 @@
       focusBtn.style.removeProperty('--focus-active-text');
     }
   }
-  function resetFocusGrid(){
-    zoneShuffleOrder = createDefaultZoneShuffleOrder();
-    focusBandIndex = DEFAULT_FOCUS_BAND_INDEX;
-    focusActive = false;
-    syncFocusButtonState();
-    drawScene();
-  }
   focusBtn.addEventListener('click', ()=>{
     focusActive = !focusActive;
     syncFocusButtonState();
     drawScene();
   });
-  focusResetBtn.addEventListener('click', resetFocusGrid);
   focusSwatchBtn.addEventListener('click', ()=>{
     if(typeof focusInput.showPicker === 'function'){
       try{

@@ -1884,6 +1884,7 @@
       const isOff = o.dataset.dotSize === 'off';
       o.classList.toggle('active', showDots ? o.dataset.dotSize === dotSizeMode : isOff);
     });
+    syncDotsColorUI();
   }
   // (row + col) mod 4 maps cells into repeating diagonal bands.
   function isInFocusBand(zone){
@@ -2175,7 +2176,7 @@
     drawScene();
   }
   function syncDotsColorUI(){
-    setControlColor(document.getElementById('cc-dots-color-btn'), TARGET);
+    setControlColor(document.getElementById('cc-dots-color-btn'), showDots ? TARGET : null);
     setControlColor(document.getElementById('cc-dots-swatch'), TARGET);
     document.getElementById('dots-icon').style.background = rgbToHex(TARGET.r, TARGET.g, TARGET.b);
   }
@@ -2440,7 +2441,7 @@
   function syncSkewButtonState(){
     skewBtn.classList.toggle('is-active', skewActive);
     skewBtn.setAttribute('aria-pressed', String(skewActive));
-    setControlColor(skewBtn, skewColor !== null ? hexToRgbObj(skewInput.value) : null);
+    setControlColor(skewBtn, skewActive && skewColor !== null ? hexToRgbObj(skewInput.value) : null);
     setControlColor(skewSwatchBtn, skewColor !== null ? hexToRgbObj(skewInput.value) : null);
     if(skewActive && skewColor !== null){
       const activeHex = skewInput.value;
@@ -2503,7 +2504,7 @@
   function syncFocusButtonState(){
     focusBtn.classList.toggle('is-active', focusActive);
     focusBtn.setAttribute('aria-pressed', String(focusActive));
-    setControlColor(focusBtn, hexToRgbObj(focusHex));
+    setControlColor(focusBtn, focusActive ? hexToRgbObj(focusHex) : null);
     setControlColor(focusSwatchBtn, hexToRgbObj(focusHex));
     if(focusActive){
       const rgb = hexToRgbObj(focusHex);

@@ -283,7 +283,15 @@
     box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
     background:#c8d8f0;
   }
-  #follow-panel[hidden]{ display:none; }
+  .follow-panel{ order:2; flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+  .follow-panel[hidden]{ display:none; }
+  /* With Line Follow open: dropdowns/buttons, then follow buttons, then the text box. */
+  .text-layer-row{ flex-wrap:wrap; }
+  .text-layer-row.follow-open .text-layer-text{ order:3; flex:1 1 100%; }
+  .text-layer-row.follow-open .text-layer-blend-select,
+  .text-layer-row.follow-open .text-layer-color,
+  .text-layer-row.follow-open .text-layer-follow-btn,
+  .text-layer-row.follow-open .text-layer-icon-btn{ order:1; }
   .text-layer-text{
     flex:1;
     min-width:0;
@@ -577,22 +585,6 @@
 
         <div class="controls-col text-settings-col">
           <div class="ctrl-section-label">— Text Settings —</div>
-          <div id="follow-panel" hidden>
-            <div class="control-row">
-              <label style="flex-shrink:0;font-size:11px;" id="follow-title">Line Follow</label>
-              <button type="button" class="btn95" id="follow-draw-btn" style="padding:3px 6px;font-size:10px;" title="Click the image to add points. Hold and drag a point to move it. Double-tap a point to delete it.">Done</button>
-              <button type="button" class="btn95" id="follow-close-btn" style="padding:3px 6px;font-size:10px;" title="Connect the last point to the first">Close Shape</button>
-              <button type="button" class="btn95" id="follow-clear-btn" style="padding:3px 6px;font-size:10px;" title="Remove all points">Clear</button>
-            </div>
-            <div class="control-row">
-              <label style="width:80px;flex-shrink:0;font-size:11px;" for="follow-side">Text Side</label>
-              <select id="follow-side" style="font-size:11px;">
-                <option value="top">Top (above line)</option>
-                <option value="bottom">Bottom (below line)</option>
-              </select>
-              <label style="font-size:11px;white-space:nowrap;"><input type="checkbox" id="follow-reverse"> Reverse</label>
-            </div>
-          </div>
           <div class="control-row">
             <label style="width:80px;flex-shrink:0;font-size:11px;">Color Diary</label>
             <input type="color" id="text-color" value="#ffffff" hidden>
@@ -1886,8 +1878,6 @@
     setTemplateSelectValue('text-blend', layer.blendMode);
     setControlValue('text-scale-x', layer.scaleX ?? TEXT_LAYER_DEFAULTS.scaleX);
     setControlValue('text-scale-y', layer.scaleY ?? TEXT_LAYER_DEFAULTS.scaleY);
-    if ($('follow-side')) $('follow-side').value = layer.follow.side;
-    if ($('follow-reverse')) $('follow-reverse').checked = layer.follow.reverse;
     updateFollowButtons();
     TEXT_DISTORT_IDS.forEach(id => {
       const key = TEXT_DISTORT_KEYS[id];
@@ -1995,6 +1985,61 @@
       followBtn.title = 'Text follow: make ' + layer.label + ' follow a line or shape';
       followBtn.addEventListener('click', () => toggleLayerFollow(layer.id));
 
+      // Per-layer Line Follow controls; shown between the dropdowns and the text box.
+      const followPanel = document.createElement('div');
+      followPanel.className = 'follow-panel';
+      followPanel.dataset.layerId = layer.id;
+      followPanel.hidden = !layer.follow.enabled;
+      const mkFollowBtn = (cls, title) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn95 ' + cls;
+        b.style.cssText = 'padding:3px 6px;font-size:10px;';
+        b.title = title;
+        return b;
+      };
+      const drawBtn = mkFollowBtn('follow-draw-btn', 'Click the image to add points. Hold and drag a point to move it. Double-tap a point to delete it.');
+      drawBtn.addEventListener('click', () => {
+        selectAndSyncTextLayer(layer.id);
+        setFollowDrawing(!followDrawing);
+      });
+      const closeBtn = mkFollowBtn('follow-close-btn', 'Connect the last point to the first');
+      closeBtn.addEventListener('click', () => {
+        selectAndSyncTextLayer(layer.id);
+        layer.follow.closed = !layer.follow.closed && layer.follow.points.length >= 3;
+        updateFollowButtons();
+        scheduleRender();
+      });
+      const clearBtn = mkFollowBtn('follow-clear-btn', 'Remove all points');
+      clearBtn.textContent = 'Clear';
+      clearBtn.addEventListener('click', () => {
+        selectAndSyncTextLayer(layer.id);
+        layer.follow.points = [];
+        layer.follow.closed = false;
+        updateFollowButtons();
+        scheduleRender();
+      });
+      const sideSelect = document.createElement('select');
+      sideSelect.style.fontSize = '11px';
+      sideSelect.title = 'Text side for ' + layer.label;
+      [['top', 'Top (above line)'], ['bottom', 'Bottom (below line)']].forEach(([v, t]) => {
+        const o = document.createElement('option');
+        o.value = v;
+        o.textContent = t;
+        sideSelect.appendChild(o);
+      });
+      sideSelect.value = layer.follow.side;
+      sideSelect.addEventListener('change', () => { layer.follow.side = sideSelect.value; scheduleRender(); });
+      const reverseLabel = document.createElement('label');
+      reverseLabel.style.cssText = 'font-size:11px;white-space:nowrap;';
+      const reverseCb = document.createElement('input');
+      reverseCb.type = 'checkbox';
+      reverseCb.checked = layer.follow.reverse;
+      reverseCb.addEventListener('change', () => { layer.follow.reverse = reverseCb.checked; scheduleRender(); });
+      reverseLabel.appendChild(reverseCb);
+      reverseLabel.appendChild(document.createTextNode(' Reverse'));
+      followPanel.append(drawBtn, closeBtn, clearBtn, sideSelect, reverseLabel);
+
       const hideBtn = document.createElement('button');
       hideBtn.type = 'button';
       hideBtn.className = 'btn95 text-layer-icon-btn';
@@ -2042,8 +2087,10 @@
       row.appendChild(followBtn);
       row.appendChild(hideBtn);
       row.appendChild(deleteBtn);
+      row.appendChild(followPanel);
       container.appendChild(row);
     });
+    updateFollowButtons();
   }
 
   function addTextLayer() {
@@ -2085,20 +2132,20 @@
     const layer = getSelectedTextLayer();
     const panelOn = !!(layer && layer.follow.enabled);
     if (!panelOn) followDrawing = false;
-    const panel = $('follow-panel');
-    if (panel) panel.hidden = !panelOn;
-    const title = $('follow-title');
-    if (title && layer) title.textContent = 'Line Follow: ' + layer.label;
-    const draw = $('follow-draw-btn');
-    const close = $('follow-close-btn');
-    if (draw) {
-      draw.textContent = followDrawing ? 'Done' : 'Edit Points';
-      draw.classList.toggle('active', followDrawing);
-    }
-    if (close) {
-      close.textContent = layer && layer.follow.closed ? 'Open Shape' : 'Close Shape';
-      close.disabled = !layer || layer.follow.points.length < 3;
-    }
+    document.querySelectorAll('.follow-panel').forEach(panel => {
+      const l = getTextLayerById(panel.dataset.layerId);
+      const on = !!(l && l.follow.enabled);
+      panel.hidden = !on;
+      panel.closest('.text-layer-row').classList.toggle('follow-open', on);
+      if (!on) return;
+      const drawingHere = followDrawing && l === layer;
+      const draw = panel.querySelector('.follow-draw-btn');
+      draw.textContent = drawingHere ? 'Done' : 'Edit Points';
+      draw.classList.toggle('active', drawingHere);
+      const close = panel.querySelector('.follow-close-btn');
+      close.textContent = l.follow.closed ? 'Open Shape' : 'Close Shape';
+      close.disabled = l.follow.points.length < 3;
+    });
     previewCanvas.classList.toggle('follow-drawing', followDrawing);
     document.querySelectorAll('.text-layer-follow-btn').forEach(btn => {
       const l = getTextLayerById(btn.dataset.layerId);
@@ -2118,6 +2165,7 @@
     if (!layer) return;
     selectAndSyncTextLayer(layerId);
     layer.follow.enabled = !layer.follow.enabled;
+    if (layer.follow.enabled) layer.follow.side = layer.follow.side || 'top';
     followDrawing = layer.follow.enabled;
     updateFollowButtons();
     scheduleRender();
@@ -3454,22 +3502,6 @@
 
     // Text overlay controls
     $('text-layer-add-btn').addEventListener('click', addTextLayer);
-    $('follow-draw-btn').addEventListener('click', ()=> setFollowDrawing(!followDrawing));
-    $('follow-close-btn').addEventListener('click', ()=>{
-      const layer = getSelectedTextLayer();
-      layer.follow.closed = !layer.follow.closed && layer.follow.points.length >= 3;
-      updateFollowButtons();
-      scheduleRender();
-    });
-    $('follow-clear-btn').addEventListener('click', ()=>{
-      const layer = getSelectedTextLayer();
-      layer.follow.points = [];
-      layer.follow.closed = false;
-      updateFollowButtons();
-      scheduleRender();
-    });
-    $('follow-side').addEventListener('change', ()=>{ getSelectedTextLayer().follow.side = $('follow-side').value; scheduleRender(); });
-    $('follow-reverse').addEventListener('change', ()=>{ getSelectedTextLayer().follow.reverse = $('follow-reverse').checked; scheduleRender(); });
     $('text-color').addEventListener('input',    ()=>{ syncSelectedTextLayerFromControls(); renderTextLayerList(); scheduleRender(); });
 
     // Text color diary picker popup

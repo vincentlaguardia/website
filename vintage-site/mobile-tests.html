@@ -339,11 +339,64 @@
         await settle();
         check('Desktop Chroma keeps original control layout', appWin.getComputedStyle(appDoc.querySelector('.mobile-controls')).display === 'contents' && appWin.getComputedStyle(appDoc.querySelector('.ctrlbar')).display === 'flex');
         check('Desktop Chroma keeps original control order', appDoc.querySelector('.menubar').getBoundingClientRect().top < appDoc.querySelector('.ctrlbar').getBoundingClientRect().top && appDoc.querySelector('.ctrlbar').getBoundingClientRect().bottom <= appDoc.querySelector('.winbody').getBoundingClientRect().top);
-        check('Desktop Chroma keeps Diary+ without a separate Diary button', !appDoc.getElementById('cc-diary-open') && !!appDoc.getElementById('cc-diary-add'));
+        check('Desktop Chroma moves diary actions to the Diary menu', appWin.getComputedStyle(appDoc.getElementById('cc-diary-add')).display === 'none' &&
+          ['open', 'add', 'clear', 'export'].every(action => !!appDoc.getElementById('menu-diary-' + action)));
         check('Desktop Chroma top menu omits Techno and Technochrome', !appDoc.getElementById('menu-help') && !appDoc.getElementById('menu-techno'));
-        check('Desktop Chroma keeps original button labels and extra controls', appDoc.getElementById('cc-load-image').innerText.trim() === 'Load Image' &&
-          appDoc.getElementById('pastrami-btn').innerText.trim() === 'Technochrome' && appDoc.getElementById('cc-shuffle').getBoundingClientRect().width > 0 &&
+        check('Desktop Chroma uses the new labels and keeps extra controls', appDoc.getElementById('cc-load-image').innerText.trim() === 'Load Image' &&
+          appDoc.getElementById('pastrami-btn').innerText.trim() === 'Technochrome A' && appDoc.querySelector('.strange-field').innerText.trim() === 'Technochrome B' &&
+          appDoc.getElementById('cc-shuffle').getBoundingClientRect().width > 0 &&
           appWin.getComputedStyle(appDoc.querySelector('.menubar')).display !== 'none');
+        const setColor = (id, value) => {
+          const input = appDoc.getElementById(id);
+          input.value = value;
+          input.dispatchEvent(new appWin.Event('input', { bubbles: true }));
+        };
+        for (const [source, inputId, buttonId, value, rgb] of [
+          ['dot', 'cc-target-color', 'cc-dots-color-btn', '#112233', 'rgb(17, 34, 51)'],
+          ['skew', 'cc-skew-color', 'cc-skew-btn', '#445566', 'rgb(68, 85, 102)'],
+          ['focus', 'cc-focus-color', 'cc-focus-btn', '#778899', 'rgb(119, 136, 153)']
+        ]) {
+          setColor(inputId, value);
+          check('Desktop ' + source + ' button shows its selected color', appWin.getComputedStyle(appDoc.getElementById(buttonId)).backgroundColor === rgb);
+          appDoc.getElementById('cc-match-source-btn').click();
+          appDoc.querySelector('#cc-match-source-dropdown [data-source="' + source + '"]').click();
+          check('Desktop chroma matching follows ' + source, appWin.getComputedStyle(appDoc.getElementById('cc-match-source-btn')).backgroundColor === rgb &&
+            appDoc.getElementById('cc-match-source-btn').textContent.includes(source === 'dot' ? 'Dots' : source[0].toUpperCase() + source.slice(1)));
+        }
+        for (const [inputId, buttonId] of [['cc-target-color', 'cc-dots-color-btn'], ['cc-skew-color', 'cc-skew-swatch'], ['cc-focus-color', 'cc-focus-swatch']]) {
+          const input = appDoc.getElementById(inputId);
+          let opened = false;
+          input.showPicker = () => { opened = true; };
+          appDoc.getElementById(buttonId).click();
+          check('Desktop ' + buttonId + ' opens its color picker', opened);
+          delete input.showPicker;
+        }
+        setColor('cc-focus-color', '#abcdef');
+        check('Desktop chroma matching adapts to source changes', appWin.getComputedStyle(appDoc.getElementById('cc-match-source-btn')).backgroundColor === 'rgb(171, 205, 239)');
+        appDoc.getElementById('cc-match-source-btn').click();
+        appDoc.querySelector('#cc-match-source-dropdown [data-source="off"]').click();
+        check('Desktop chroma matching can be turned off', appDoc.getElementById('cc-match-source-btn').textContent.includes('Off') &&
+          appDoc.getElementById('cc-match-sat').getAttribute('aria-pressed') === 'false');
+        const unmatchedCanvas = appDoc.getElementById('cc-canvas').toDataURL();
+        appDoc.getElementById('cc-match-source-btn').click();
+        appDoc.querySelector('#cc-match-source-dropdown [data-source="focus"]').click();
+        check('Desktop chroma matching changes the rendered palette', appDoc.getElementById('cc-canvas').toDataURL() !== unmatchedCanvas);
+        appDoc.getElementById('cc-match-source-btn').click();
+        appDoc.querySelector('#cc-match-source-dropdown [data-source="off"]').click();
+        check('Turning chroma matching off restores the palette', appDoc.getElementById('cc-canvas').toDataURL() === unmatchedCanvas);
+        const canvasRect = appDoc.getElementById('cc-canvas').getBoundingClientRect();
+        appDoc.getElementById('cc-canvas').dispatchEvent(new appWin.MouseEvent('click', { bubbles: true, clientX: canvasRect.left + 5, clientY: canvasRect.top + 5 }));
+        const hexbox = appDoc.getElementById('cc-hexbox');
+        const selectedHex = hexbox.textContent;
+        check('Desktop last color hex shows the sampled color', /^#[0-9A-F]{6}$/.test(selectedHex) &&
+          appWin.getComputedStyle(hexbox).backgroundColor === appWin.getComputedStyle(appDoc.getElementById('cc-lastswatch')).backgroundColor);
+        const previousDiary = appWin.localStorage.getItem('chroma.diary');
+        appDoc.getElementById('menu-diary').click();
+        check('Desktop Diary menu opens', appDoc.getElementById('dropdown-diary').classList.contains('show'));
+        appDoc.getElementById('menu-diary-add').click();
+        check('Desktop Diary menu adds the last color', JSON.parse(appWin.localStorage.getItem('chroma.diary')).some(color => color.hex === selectedHex));
+        if (previousDiary === null) appWin.localStorage.removeItem('chroma.diary');
+        else appWin.localStorage.setItem('chroma.diary', previousDiary);
       }
       check(path + ': viewport declared', !!appDoc.querySelector('meta[name="viewport"]'));
       appFrame.remove();

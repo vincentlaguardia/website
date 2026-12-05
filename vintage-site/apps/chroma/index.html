@@ -222,7 +222,9 @@
   }
   .cc-copybox{
     padding:5px 8px;
+    font-family:inherit;
     font-size:11px;
+    border:0;
     cursor:pointer;
     background:var(--face);
     white-space:nowrap;
@@ -598,6 +600,29 @@
     cursor:default;
     pointer-events:none;
   }
+  @media (min-width: 769px) and (min-height: 501px), (min-width: 1025px), (min-width: 769px) and (pointer: fine), (min-width: 769px) and (pointer: none) {
+    #cc-diary-add, #diary-clear, #diary-export, #cc-lastswatch,
+    #cc-match-sat, .match-sat-control > .color-swatch-wrap{ display:none; }
+    .lastcolor-field{ max-width:100%; min-width:0; }
+    .cc-lastcolor{ flex-wrap:wrap; }
+    .skew-control, .focus-control, .dots-color-control{ display:flex; align-items:stretch; gap:0; }
+    .skew-control .picker-with-hex, .focus-control .picker-with-hex{ gap:0; }
+    .skew-control .color-swatch-wrap, .focus-control .color-swatch-wrap, .dots-color-control .color-swatch-wrap{
+      width:24px; height:auto;
+    }
+    .skew-control .color-swatch-btn, .focus-control .color-swatch-btn, .dots-color-control .color-swatch-btn{
+      width:24px; height:100%; min-height:27px;
+      border:0; padding:5px;
+      box-shadow:inset -1px -1px 0 var(--dark), inset 1px 1px 0 var(--white),
+                 inset -2px -2px 0 var(--shadow), inset 2px 2px 0 var(--hi);
+    }
+    #cc-skew-btn, #cc-skew-swatch, #cc-focus-btn, #cc-focus-swatch,
+    #cc-dots-color-btn, #cc-dots-swatch, #cc-match-source-btn, #cc-hexbox{
+      background:var(--control-color, var(--face));
+      color:var(--control-text, #000);
+    }
+    #cc-target-color{ position:absolute; inset:0; width:100%; height:100%; opacity:0; pointer-events:none; }
+  }
 </style>
 <link rel="stylesheet" href="../mobile.css">
 </head>
@@ -619,7 +644,7 @@
     <div class="menubar">
       <div class="menu-item" data-menu="file" tabindex="0" aria-haspopup="menu">File</div>
       <div class="menu-item" data-menu="dots" tabindex="0" aria-haspopup="menu">Dots</div>
-      <div class="menu-item" id="menu-diary" tabindex="0" aria-haspopup="dialog">Diary</div>
+      <div class="menu-item" id="menu-diary" data-menu="diary" tabindex="0" aria-haspopup="menu">Diary</div>
       <div class="menu-item" id="menu-about" tabindex="0" aria-haspopup="dialog">About</div>
       <div class="menu-dropdown raised" id="dropdown-file">
         <div class="menu-option" data-action="import-photo">Import Photo...</div>
@@ -635,6 +660,13 @@
         <div class="menu-option" data-dot-size="small">Small</div>
         <div class="menu-option active" data-dot-size="medium">Medium</div>
         <div class="menu-option" data-dot-size="large">Large</div>
+      </div>
+      <div class="menu-dropdown raised" id="dropdown-diary">
+        <div class="menu-option" id="menu-diary-open" tabindex="0" role="menuitem">Open Diary</div>
+        <div class="menu-option" id="menu-diary-add" tabindex="0" role="menuitem">Add Last Color</div>
+        <div class="menu-sep"></div>
+        <div class="menu-option" id="menu-diary-clear" tabindex="0" role="menuitem">Clear All</div>
+        <div class="menu-option" id="menu-diary-export" tabindex="0" role="menuitem">Export JPG</div>
       </div>
     </div>
     <div class="mobile-controls" role="region" aria-label="Color controls" tabindex="0">
@@ -671,8 +703,12 @@
         </div>
       </div>
       <button class="ctrl-btn" id="cc-toggle-dots" style="display:none">Dots Off</button>
-      <div class="picker-with-hex">
-        <input type="color" id="cc-target-color" value="#a8a8a8">
+      <div class="dots-color-control">
+        <button class="ctrl-btn" id="cc-dots-color-btn" type="button" title="Choose dots color">Dots</button>
+        <div class="color-swatch-wrap">
+          <button class="color-swatch-btn" id="cc-dots-swatch" type="button" title="Choose dots color" aria-label="Choose dots color"><span class="color-icon" id="dots-icon"></span></button>
+          <input type="color" id="cc-target-color" value="#a8a8a8" aria-label="Choose dots color">
+        </div>
       </div>
       <button class="ctrl-btn" id="cc-reroll-hue">&#127922; Reroll Hue</button>
       <button class="ctrl-btn" id="cc-shuffle" type="button" title="Shuffle swatch arrangement" aria-label="Shuffle swatch arrangement">Shuffle</button>
@@ -680,12 +716,13 @@
       <div class="match-sat-control">
         <button class="ctrl-btn" id="cc-match-sat" type="button" title="Toggle Match Chroma: continuously lock Chroma (LCH absolute intensity) to the selected source color" aria-pressed="false">Match Chroma</button>
         <div class="match-source-wrap">
-          <button class="ctrl-btn" id="cc-match-source-btn" type="button" title="Select chroma match source">Dot &#9662;</button>
-          <div class="match-source-dropdown raised" id="cc-match-source-dropdown">
-            <div class="menu-option active" data-source="dot">Dot</div>
-            <div class="menu-option" data-source="skew">Skew</div>
-            <div class="menu-option" data-source="focus">Focus</div>
-            <div class="menu-option" data-source="user" id="cc-match-source-user" style="display:none">User</div>
+          <button class="ctrl-btn" id="cc-match-source-btn" type="button" title="Select chroma match source" aria-haspopup="menu" aria-expanded="false">Dot &#9662;</button>
+          <div class="match-source-dropdown raised" id="cc-match-source-dropdown" role="menu">
+            <div class="menu-option" data-source="off" tabindex="0" role="menuitem">Off</div>
+            <div class="menu-option active" data-source="dot" tabindex="0" role="menuitem">Dots</div>
+            <div class="menu-option" data-source="skew" tabindex="0" role="menuitem">Skew</div>
+            <div class="menu-option" data-source="focus" tabindex="0" role="menuitem">Focus</div>
+            <div class="menu-option" data-source="user" id="cc-match-source-user" style="display:none" tabindex="0" role="menuitem">User</div>
           </div>
         </div>
         <div class="color-swatch-wrap">
@@ -694,7 +731,7 @@
         </div>
       </div>
       <div class="field mobile-slider">Saturation <input type="range" id="cc-sat" min="0" max="150" value="100"></div>
-      <div class="field strange-field mobile-slider">Strange <input type="range" id="cc-weird" min="0" max="180" value="20"></div>
+      <div class="field strange-field mobile-slider"><span><span class="desktop-control-label">Technochrome B</span><span class="mobile-control-label">Strange</span></span> <input type="range" id="cc-weird" min="0" max="180" value="20"></div>
       <div class="skew-control">
         <button class="ctrl-btn" id="cc-skew-btn" type="button" title="Toggle skew on or off using the selected skew color." aria-pressed="false">Skew</button>
         <div class="picker-with-hex">
@@ -708,19 +745,21 @@
         <div class="cc-lastcolor">
           <button class="ctrl-btn" id="cc-diary-add" title="Add last clicked color to the diary">Diary +</button>
           <span class="cc-lastswatch" id="cc-lastswatch"></span>
-          <span class="cc-copybox" id="cc-hexbox" title="Click to copy">#——————</span>
+          <button class="cc-copybox" id="cc-hexbox" type="button" title="Click to copy">#——————</button>
           <button class="ctrl-btn mobile-action" id="cc-load-image" type="button" title="Open image file"><span class="desktop-control-label">Load Image</span><span class="mobile-control-label">Load</span></button>
           <button class="ctrl-btn mobile-action" id="cc-save-image" type="button" title="Save PNG image to your device" aria-label="Save">Save</button>
-          <button class="ctrl-btn mobile-action" id="pastrami-btn" type="button" title="???" aria-pressed="false"><span class="desktop-control-label">Technochrome</span><span class="mobile-control-label">Technochrome</span></button>
-          <label class="field mobile-slider" id="techno-field">Technochrome Strength <input type="range" id="cc-techno" min="0" max="100" value="15"></label>
-          <button class="ctrl-btn" id="cc-focus-btn" type="button" title="Focus Mode: lock one diagonal band to the selected focus color" aria-label="Toggle Focus Mode" aria-pressed="false">Focus</button>
-          <button class="ctrl-btn" id="cc-focus-reset-btn" type="button" title="Reset focus squares to the fixed diagonal grid" aria-label="Reset Focus Grid">Focus Reset</button>
-          <div class="picker-with-hex">
-            <div class="color-swatch-wrap">
-              <button class="color-swatch-btn" id="cc-focus-swatch" type="button" title="Choose focus color" aria-label="Choose focus color"><span class="color-icon" id="focus-icon"></span></button>
-              <input type="color" id="cc-focus-color" value="#1fff8b" aria-labelledby="cc-focus-btn cc-focus-swatch">
+          <button class="ctrl-btn mobile-action" id="pastrami-btn" type="button" title="???" aria-pressed="false"><span class="desktop-control-label">Technochrome A</span><span class="mobile-control-label">Technochrome</span></button>
+          <label class="field mobile-slider" id="techno-field"><span><span class="desktop-control-label">Technochrome A Strength</span><span class="mobile-control-label">Technochrome Strength</span></span> <input type="range" id="cc-techno" min="0" max="100" value="15"></label>
+          <div class="focus-control">
+            <button class="ctrl-btn" id="cc-focus-btn" type="button" title="Focus Mode: lock one diagonal band to the selected focus color" aria-label="Toggle Focus Mode" aria-pressed="false">Focus</button>
+            <div class="picker-with-hex">
+              <div class="color-swatch-wrap">
+                <button class="color-swatch-btn" id="cc-focus-swatch" type="button" title="Choose focus color" aria-label="Choose focus color"><span class="color-icon" id="focus-icon"></span></button>
+                <input type="color" id="cc-focus-color" value="#1fff8b" aria-labelledby="cc-focus-btn cc-focus-swatch">
+              </div>
             </div>
           </div>
+          <button class="ctrl-btn" id="cc-focus-reset-btn" type="button" title="Reset focus squares to the fixed diagonal grid" aria-label="Reset Focus Grid">Focus Reset</button>
         </div>
       </div>
     </div>
@@ -1284,13 +1323,14 @@
     }
   }
   const menuItems = document.querySelectorAll('.menu-item[data-menu]');
-  const dropdowns = { file: document.getElementById('dropdown-file'), dots: document.getElementById('dropdown-dots') };
+  const dropdowns = { file: document.getElementById('dropdown-file'), dots: document.getElementById('dropdown-dots'), diary: document.getElementById('dropdown-diary') };
   function closeAllMenus(){
     Object.values(dropdowns).forEach(d=>d.classList.remove('show'));
     menuItems.forEach(m=>m.classList.remove('open'));
     document.getElementById('cc-style-dropdown').classList.remove('show');
     document.getElementById('cc-palette-limit-dropdown').classList.remove('show');
     document.getElementById('cc-match-source-dropdown').classList.remove('show');
+    document.getElementById('cc-match-source-btn').setAttribute('aria-expanded', 'false');
   }
   menuItems.forEach(item=>{
     item.addEventListener('click', e=>{
@@ -1344,7 +1384,7 @@
       item.click();
     });
   }
-  [...menuItems, ...['menu-diary', 'menu-about'].map(id=>document.getElementById(id))].forEach(activateMenuItemWithKeyboard);
+  [...menuItems, document.getElementById('menu-about'), ...document.querySelectorAll('#dropdown-diary .menu-option, #cc-match-source-dropdown .menu-option')].forEach(activateMenuItemWithKeyboard);
   document.querySelectorAll('#dropdown-dots .menu-option[data-dot-size]').forEach(opt=>{
     opt.addEventListener('click', e=>{
       e.stopPropagation();
@@ -1884,6 +1924,13 @@
     } else {
       matchSatIcon.style.background = 'var(--face)';
     }
+    const labels = { dot:'Dots', skew:'Skew', focus:'Focus', user:'User' };
+    const selected = matchSatActive ? matchSatSource : 'off';
+    matchSourceOptions.forEach(o=>o.classList.toggle('active', o.dataset.source === selected));
+    matchSourceBtn.innerHTML = mobileLayout.matches
+      ? (matchSatSource === 'dot' ? 'Dot' : labels[matchSatSource]) + ' &#9662;'
+      : 'Chroma Match - ' + (labels[selected] || 'Off') + ' &#9662;';
+    setControlColor(matchSourceBtn, matchSatActive ? rgb : null);
   }
   function setMatchSatSource(src){
     matchSatSource = src;
@@ -1896,8 +1943,6 @@
     } else {
       userOption.style.display = 'none';
     }
-    const labels = { dot:'Dot', skew:'Skew', focus:'Focus', user:'User' };
-    matchSourceBtn.innerHTML = (labels[src] || 'Source') + ' &#9662;';
     syncMatchSatUI();
     if(matchSatActive){ applyMatchSat(); drawScene(); }
   }
@@ -2013,6 +2058,15 @@
   function calculateLuma(rgb){
     return (LUMA_R*rgb.r + LUMA_G*rgb.g + LUMA_B*rgb.b) / 255;
   }
+  function setControlColor(el, rgb){
+    if(rgb){
+      el.style.setProperty('--control-color', rgbToHex(rgb.r, rgb.g, rgb.b));
+      el.style.setProperty('--control-text', calculateLuma(rgb) > ACTIVE_LUMA_DARK_TEXT_THRESHOLD ? '#000' : '#fff');
+    } else {
+      el.style.removeProperty('--control-color');
+      el.style.removeProperty('--control-text');
+    }
+  }
   function getPastramiButtonGradientKey(){
     if(shouldSkipPastramiGradient()) return '';
     const roundedBaseHue = roundToGradientPrecision(baseHue);
@@ -2117,8 +2171,24 @@
     targetColorInput.value = hex;
     userChangedTargetColor = true;
     TARGET = hexToRgbObj(hex);
+    syncDotsColorUI();
     drawScene();
   }
+  function syncDotsColorUI(){
+    setControlColor(document.getElementById('cc-dots-color-btn'), TARGET);
+    setControlColor(document.getElementById('cc-dots-swatch'), TARGET);
+    document.getElementById('dots-icon').style.background = rgbToHex(TARGET.r, TARGET.g, TARGET.b);
+  }
+  function openColorPicker(input){
+    if(typeof input.showPicker === 'function'){
+      try{ input.showPicker(); return; }
+      catch(err){ console.warn('chroma: color picker showPicker failed', err); }
+    }
+    input.click();
+  }
+  document.getElementById('cc-dots-color-btn').addEventListener('click', ()=>openColorPicker(targetColorInput));
+  document.getElementById('cc-dots-swatch').addEventListener('click', ()=>openColorPicker(targetColorInput));
+  syncDotsColorUI();
   targetColorInput.addEventListener('input', ()=>{ applyTargetHex(targetColorInput.value); });
   syncDotsToggleUI();
   satSlider.addEventListener('input', ()=>{ globalSatMul = satSlider.value/100; drawScene(); });
@@ -2132,15 +2202,30 @@
     e.stopPropagation();
     const isOpen = matchSourceDropdown.classList.contains('show');
     closeAllMenus();
-    if(!isOpen) matchSourceDropdown.classList.add('show');
+    if(!isOpen){
+      matchSourceDropdown.classList.add('show');
+      matchSourceBtn.setAttribute('aria-expanded', 'true');
+    }
   });
   matchSourceOptions.forEach(opt=>{
     opt.addEventListener('click', e=>{
       e.stopPropagation();
       const src = opt.dataset.source;
       if(!src) return;
-      setMatchSatSource(src);
+      if(src === 'off'){
+        matchSatActive = false;
+        matchSatValue = null;
+        syncMatchSatUI();
+        drawScene();
+      } else {
+        if(!mobileLayout.matches){
+          if(src === 'skew' && skewColor === null) applySkewHex(skewInput.value, false);
+          matchSatActive = true;
+        }
+        setMatchSatSource(src);
+      }
       matchSourceDropdown.classList.remove('show');
+      matchSourceBtn.setAttribute('aria-expanded', 'false');
     });
   });
   matchSatSwatchBtn.addEventListener('click', ()=>{
@@ -2164,6 +2249,7 @@
     }
   });
   syncMatchSatUI();
+  mobileLayout.addEventListener('change', syncMatchSatUI);
   syncPaletteLimitUI();
   applyPastramiDropdown();
   syncPastramiButtonState();
@@ -2300,8 +2386,9 @@
     if(!lastColor) return;
     lastSwatchEl.style.background = lastColor.hex;
     hexBoxEl.textContent = lastColor.hex;
+    setControlColor(hexBoxEl, lastColor);
   }
-  function flashCopied(el, restoreText){ el.textContent = 'Copied!'; setTimeout(()=>{ el.textContent = restoreText; }, 800); }
+  function flashCopied(el){ el.textContent = 'Copied!'; setTimeout(()=>{ el.textContent = lastColor.hex; }, 800); }
   canvas.addEventListener('click', e=>{
     const s = samplePixel(e);
     if(!s) return;
@@ -2316,7 +2403,7 @@
     updateLastColorUI();
     showCanvasCtxMenu(e, lastColor);
   });
-  hexBoxEl.addEventListener('click', ()=>{ if(!lastColor) return; copyText(lastColor.hex); flashCopied(hexBoxEl, lastColor.hex); });
+  hexBoxEl.addEventListener('click', ()=>{ if(!lastColor) return; copyText(lastColor.hex); flashCopied(hexBoxEl); });
   // --- Skew ---
   const skewBtn = document.getElementById('cc-skew-btn');
   const skewSwatchBtn = document.getElementById('cc-skew-swatch');
@@ -2356,6 +2443,8 @@
   function syncSkewButtonState(){
     skewBtn.classList.toggle('is-active', skewActive);
     skewBtn.setAttribute('aria-pressed', String(skewActive));
+    setControlColor(skewBtn, skewColor !== null ? hexToRgbObj(skewInput.value) : null);
+    setControlColor(skewSwatchBtn, skewColor !== null ? hexToRgbObj(skewInput.value) : null);
     if(skewActive && skewColor !== null){
       const activeHex = skewInput.value;
       const rgb = hexToRgbObj(activeHex);
@@ -2393,6 +2482,11 @@
     skewActive = false;
     skewInput.value = defaultSkewHex;
     skewIcon.style.background = 'var(--face)';
+    if(!mobileLayout.matches && matchSatActive && matchSatSource === 'skew'){
+      matchSatActive = false;
+      matchSatValue = null;
+      syncMatchSatUI();
+    }
     syncSkewButtonState();
     drawScene();
   }
@@ -2412,6 +2506,8 @@
   function syncFocusButtonState(){
     focusBtn.classList.toggle('is-active', focusActive);
     focusBtn.setAttribute('aria-pressed', String(focusActive));
+    setControlColor(focusBtn, hexToRgbObj(focusHex));
+    setControlColor(focusSwatchBtn, hexToRgbObj(focusHex));
     if(focusActive){
       const rgb = hexToRgbObj(focusHex);
       const luma = calculateLuma(rgb);
@@ -2641,7 +2737,10 @@
     link.href = c.toDataURL('image/jpeg', EXPORT_JPEG_QUALITY);
     link.click();
   }
-  document.getElementById('menu-diary').addEventListener('click', e=>{ e.stopPropagation(); closeAllMenus(); openDiary(); });
+  document.getElementById('menu-diary-open').addEventListener('click', ()=>{ closeAllMenus(); openDiary(); });
+  document.getElementById('menu-diary-add').addEventListener('click', ()=>{ closeAllMenus(); if(lastColor) addToDiary(lastColor); });
+  document.getElementById('menu-diary-clear').addEventListener('click', ()=>{ closeAllMenus(); clearDiary(); });
+  document.getElementById('menu-diary-export').addEventListener('click', ()=>{ closeAllMenus(); exportDiaryJPG(); });
   document.getElementById('diary-close').addEventListener('click', closeDiary);
   document.getElementById('diary-clear').addEventListener('click', clearDiary);
   document.getElementById('diary-export').addEventListener('click', exportDiaryJPG);

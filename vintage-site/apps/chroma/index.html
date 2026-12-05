@@ -132,6 +132,8 @@
   .mobile-controls{ display:contents; }
   .mobile-control-label{ display:none; }
   .field{ display:flex; flex-direction:column; gap:3px; font-size:11px; }
+  .techno-sliders, .effect-controls{ display:flex; align-items:center; gap:16px; }
+  .effect-controls{ flex-wrap:wrap; }
   .ctrl-btn{
     font-family:inherit;
     font-size:11px;
@@ -687,7 +689,7 @@
       </div>
       <div class="field">
         <div class="cc-style-wrap">
-          <button class="ctrl-btn" id="cc-palette-limit-btn" type="button">Limit: Off &#9662;</button>
+          <button class="ctrl-btn" id="cc-palette-limit-btn" type="button">Color Limit: Off &#9662;</button>
           <div class="style-dropdown raised" id="cc-palette-limit-dropdown">
             <div class="menu-option active" data-limit="0">Off</div>
             <div class="menu-option" data-limit="1">1</div>
@@ -703,16 +705,16 @@
         </div>
       </div>
       <button class="ctrl-btn" id="cc-toggle-dots" style="display:none">Dots Off</button>
-      <div class="dots-color-control">
-        <button class="ctrl-btn" id="cc-dots-color-btn" type="button" title="Choose dots color">Dots</button>
-        <div class="color-swatch-wrap">
-          <button class="color-swatch-btn" id="cc-dots-swatch" type="button" title="Choose dots color" aria-label="Choose dots color"><span class="color-icon" id="dots-icon"></span></button>
-          <input type="color" id="cc-target-color" value="#a8a8a8" aria-label="Choose dots color">
-        </div>
-      </div>
       <button class="ctrl-btn" id="cc-reroll-hue">&#127922; Reroll Hue</button>
       <button class="ctrl-btn" id="cc-shuffle" type="button" title="Shuffle swatch arrangement" aria-label="Shuffle swatch arrangement">Shuffle</button>
       <div class="field mobile-slider">Hue <input type="range" id="cc-hue" min="0" max="360" value="205"></div>
+      <div class="field mobile-slider">Saturation <input type="range" id="cc-sat" min="0" max="150" value="100"></div>
+      <button class="ctrl-btn mobile-action" id="pastrami-btn" type="button" title="???" aria-pressed="false"><span class="desktop-control-label">Technochrome A</span><span class="mobile-control-label">Technochrome</span></button>
+      <div class="techno-sliders" id="techno-sliders">
+        <label class="field mobile-slider" id="techno-field"><span><span class="desktop-control-label">Technochrome A Strength</span><span class="mobile-control-label">Technochrome Strength</span></span> <input type="range" id="cc-techno" min="0" max="100" value="15"></label>
+        <label class="field strange-field mobile-slider"><span><span class="desktop-control-label">Technochrome B</span><span class="mobile-control-label">Strange</span></span> <input type="range" id="cc-weird" min="0" max="180" value="20"></label>
+      </div>
+      <div class="effect-controls">
       <div class="match-sat-control">
         <button class="ctrl-btn" id="cc-match-sat" type="button" title="Toggle Match Chroma: continuously lock Chroma (LCH absolute intensity) to the selected source color" aria-pressed="false">Match Chroma</button>
         <div class="match-source-wrap">
@@ -730,8 +732,6 @@
           <input type="color" id="cc-match-sat-color" value="#fbf432" aria-label="Pick custom chroma source color">
         </div>
       </div>
-      <div class="field mobile-slider">Saturation <input type="range" id="cc-sat" min="0" max="150" value="100"></div>
-      <div class="field strange-field mobile-slider"><span><span class="desktop-control-label">Technochrome B</span><span class="mobile-control-label">Strange</span></span> <input type="range" id="cc-weird" min="0" max="180" value="20"></div>
       <div class="skew-control">
         <button class="ctrl-btn" id="cc-skew-btn" type="button" title="Toggle skew on or off using the selected skew color." aria-pressed="false">Skew</button>
         <div class="picker-with-hex">
@@ -741,25 +741,29 @@
           </div>
         </div>
       </div>
+      <div class="focus-control">
+        <button class="ctrl-btn" id="cc-focus-btn" type="button" title="Focus Mode: lock one diagonal band to the selected focus color" aria-label="Toggle Focus Mode" aria-pressed="false">Focus</button>
+        <div class="picker-with-hex">
+          <div class="color-swatch-wrap">
+            <button class="color-swatch-btn" id="cc-focus-swatch" type="button" title="Choose focus color" aria-label="Choose focus color"><span class="color-icon" id="focus-icon"></span></button>
+            <input type="color" id="cc-focus-color" value="#1fff8b" aria-labelledby="cc-focus-btn cc-focus-swatch">
+          </div>
+        </div>
+      </div>
+      <div class="dots-color-control">
+        <button class="ctrl-btn" id="cc-dots-color-btn" type="button" title="Choose dots color">Dots</button>
+        <div class="color-swatch-wrap">
+          <button class="color-swatch-btn" id="cc-dots-swatch" type="button" title="Choose dots color" aria-label="Choose dots color"><span class="color-icon" id="dots-icon"></span></button>
+          <input type="color" id="cc-target-color" value="#a8a8a8" aria-label="Choose dots color">
+        </div>
+      </div>
+      <button class="ctrl-btn" id="cc-focus-reset-btn" type="button" title="Reset focus squares to the fixed diagonal grid" aria-label="Reset Focus Grid">Focus Reset</button>
+      </div>
       <div class="field lastcolor-field"><span class="lastcolor-label">Last color clicked</span>
         <div class="cc-lastcolor">
           <button class="ctrl-btn" id="cc-diary-add" title="Add last clicked color to the diary">Diary +</button>
           <span class="cc-lastswatch" id="cc-lastswatch"></span>
           <button class="cc-copybox" id="cc-hexbox" type="button" title="Click to copy">#——————</button>
-          <button class="ctrl-btn mobile-action" id="cc-load-image" type="button" title="Open image file"><span class="desktop-control-label">Load Image</span><span class="mobile-control-label">Load</span></button>
-          <button class="ctrl-btn mobile-action" id="cc-save-image" type="button" title="Save PNG image to your device" aria-label="Save">Save</button>
-          <button class="ctrl-btn mobile-action" id="pastrami-btn" type="button" title="???" aria-pressed="false"><span class="desktop-control-label">Technochrome A</span><span class="mobile-control-label">Technochrome</span></button>
-          <label class="field mobile-slider" id="techno-field"><span><span class="desktop-control-label">Technochrome A Strength</span><span class="mobile-control-label">Technochrome Strength</span></span> <input type="range" id="cc-techno" min="0" max="100" value="15"></label>
-          <div class="focus-control">
-            <button class="ctrl-btn" id="cc-focus-btn" type="button" title="Focus Mode: lock one diagonal band to the selected focus color" aria-label="Toggle Focus Mode" aria-pressed="false">Focus</button>
-            <div class="picker-with-hex">
-              <div class="color-swatch-wrap">
-                <button class="color-swatch-btn" id="cc-focus-swatch" type="button" title="Choose focus color" aria-label="Choose focus color"><span class="color-icon" id="focus-icon"></span></button>
-                <input type="color" id="cc-focus-color" value="#1fff8b" aria-labelledby="cc-focus-btn cc-focus-swatch">
-              </div>
-            </div>
-          </div>
-          <button class="ctrl-btn" id="cc-focus-reset-btn" type="button" title="Reset focus squares to the fixed diagonal grid" aria-label="Reset Focus Grid">Focus Reset</button>
         </div>
       </div>
     </div>
@@ -1582,7 +1586,7 @@
   const hueSlider = document.getElementById('cc-hue');
   const weirdSlider = document.getElementById('cc-weird');
   const technoSlider = document.getElementById('cc-techno');
-  const technoField = document.getElementById('techno-field');
+  const technoSliders = document.getElementById('techno-sliders');
   const styleBtn = document.getElementById('cc-style-btn');
   const styleDropdown = document.getElementById('cc-style-dropdown');
   const styleOptions = styleDropdown.querySelectorAll('.menu-option');
@@ -1593,8 +1597,6 @@
   const shuffleBtn = document.getElementById('cc-shuffle');
   const lastSwatchEl = document.getElementById('cc-lastswatch');
   const hexBoxEl = document.getElementById('cc-hexbox');
-  const loadImageBtn = document.getElementById('cc-load-image');
-  const saveImageBtn = document.getElementById('cc-save-image');
   const importInput = document.getElementById('cc-photo-import');
   const contentPanel = document.getElementById('content-panel');
   const COLS = 7, ROWS = 7;
@@ -1980,7 +1982,7 @@
   function closePaletteLimitDropdown(){ paletteLimitDropdown.classList.remove('show'); }
   function syncPaletteLimitUI(){
     const label = paletteLimit <= 0 ? 'Off' : String(paletteLimit);
-    paletteLimitBtn.innerHTML = 'Limit: ' + label + ' &#9662;';
+    paletteLimitBtn.innerHTML = 'Color Limit: ' + label + ' &#9662;';
     paletteLimitOptions.forEach(option=>{
       option.classList.toggle('active', Number(option.dataset.limit) === paletteLimit);
     });
@@ -2137,7 +2139,7 @@
   function syncPastramiButtonState(){
     pastramiBtn.classList.toggle('is-active', pastramiMode);
     pastramiBtn.setAttribute('aria-pressed', String(pastramiMode));
-    technoField.style.display = pastramiMode ? '' : 'none';
+    technoSliders.style.display = pastramiMode ? '' : 'none';
     syncPastramiButtonGradient();
   }
   pastramiBtn.addEventListener('click', ()=>{
@@ -2256,8 +2258,6 @@
   hueSlider.addEventListener('input', ()=>{ importedMode = false; baseHue = +hueSlider.value; drawScene(); });
   weirdSlider.addEventListener('input', ()=>{ strange = +weirdSlider.value; drawScene(); });
   technoSlider.addEventListener('input', ()=>{ technoStrength = +technoSlider.value; drawScene(); });
-  loadImageBtn.addEventListener('click', promptForPhotoImport);
-  saveImageBtn.addEventListener('click', ()=> saveCanvasAsPng(canvas));
   async function processImportedPhotoFile(file){
     if(!file || !file.type.startsWith('image/')) return;
     const img = await readImageFile(file);

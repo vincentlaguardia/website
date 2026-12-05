@@ -567,20 +567,16 @@
 
         <div class="controls-col text-settings-col">
           <div class="ctrl-section-label">— Text Settings —</div>
-          <div class="control-row" style="gap:4px;margin:2px 0;">
-            <button type="button" class="btn95" id="btn-random-text-fx" style="font-size:10px;padding:3px 8px;">Random FX</button>
-            <button type="button" class="btn95" id="btn-random-text-font" style="font-size:10px;padding:3px 8px;">Random Font</button>
+          <div class="control-row">
+            <label style="width:80px;flex-shrink:0;font-size:11px;">Color</label>
+            <input type="color" id="text-color" value="#ffffff">
+            <button type="button" class="btn95" id="text-color-diary-btn" style="padding:3px 6px;font-size:10px;flex-shrink:0;white-space:nowrap;" title="Pick from Color Diary">Diary</button>
           </div>
           <div class="control-row">
             <div id="text-layer-list" class="text-layer-stack"></div>
           </div>
           <div class="control-row text-layer-add-row">
             <button type="button" class="btn95 text-layer-add-btn" id="text-layer-add-btn" title="Add text layer">+</button>
-          </div>
-          <div class="control-row">
-            <label style="width:80px;flex-shrink:0;font-size:11px;">Color</label>
-            <input type="color" id="text-color" value="#ffffff">
-            <button type="button" class="btn95" id="text-color-diary-btn" style="padding:3px 6px;font-size:10px;flex-shrink:0;white-space:nowrap;" title="Pick from Color Diary">Diary</button>
           </div>
           <div class="control-row" style="--row-color:#E8C890;">
             <label style="width:80px;flex-shrink:0;font-size:11px;">Font Size</label>
@@ -2934,43 +2930,6 @@
     scheduleRender();
   }
 
-  function randomTextFX(){
-    setRowActive('fx-stretch', Math.random()>0.5);
-    $('fx-stretch').value = Math.floor(Math.random()*80)+10;
-    setRowActive('fx-warp', Math.random()>0.5);
-    $('fx-warp').value = Math.floor(Math.random()*80)+10;
-    setRowActive('fx-vtear', Math.random()>0.6);
-    $('fx-vtear').value = Math.floor(Math.random()*80)+10;
-    setRowActive('fx-htear', Math.random()>0.6);
-    $('fx-htear').value = Math.floor(Math.random()*80)+10;
-    setRowActive('fx-opacity', true);
-    $('fx-opacity').value = Math.random()>0.4 ? 100 : Math.floor(Math.random()*40)+60;
-    setRowActive('fx-glitch', Math.random()>0.6);
-    $('fx-glitch').value = Math.floor(Math.random()*80)+10;
-    setRowActive('fx-dissolve', Math.random()>0.6);
-    $('fx-dissolve').value = Math.floor(Math.random()*80)+10;
-    setRowActive('fx-txtgrain', Math.random()>0.55);
-    $('fx-txtgrain').value = Math.floor(Math.random()*80)+10;
-    const blends = ['normal','additive','subtractive','exclusion','division'];
-    setTemplateSelectValue('text-blend', blends[Math.floor(Math.random()*blends.length)]);
-    updateAllSpans();
-    syncSelectedTextLayerFromControls();
-    scheduleRender();
-  }
-
-  function randomTextFont(){
-    const fontSel = $('text-font');
-    if(!fontSel) return;
-    const opts = Array.from(fontSel.options).filter(o=>o.value!==FONT_UPLOAD_OPTION_VALUE);
-    if(!opts.length) return;
-    const chosen = opts[Math.floor(Math.random()*opts.length)].value;
-    setTemplateSelectValue('text-font', chosen);
-    syncSelectedTextLayerFromControls();
-    renderTextLayerList();
-    ensureFontLoaded(chosen);
-    scheduleRender();
-  }
-
 
   function setZoom(pct){
     previewCanvas.style.transform = 'scale(' + (pct/100) + ')';
@@ -3192,8 +3151,6 @@
 
     // Text overlay controls
     $('text-layer-add-btn').addEventListener('click', addTextLayer);
-    $('btn-random-text-fx').addEventListener('click', randomTextFX);
-    $('btn-random-text-font').addEventListener('click', randomTextFont);
     $('text-color').addEventListener('input',    ()=>{ syncSelectedTextLayerFromControls(); scheduleRender(); });
 
     // Text color diary picker popup

@@ -296,6 +296,43 @@
       }
       if (path === 'apps/chroma/index.html') {
         const appWin = appFrame.contentWindow;
+        const testDots = label => {
+          const button = appDoc.getElementById('cc-dots-color-btn');
+          const input = appDoc.getElementById('cc-target-color');
+          const canvas = appDoc.getElementById('cc-canvas');
+          const originalColor = input.value;
+          const setDotsColor = value => {
+            input.value = value;
+            input.dispatchEvent(new appWin.Event('input', { bubbles: true }));
+          };
+          appDoc.querySelector('#dropdown-dots [data-dot-size="small"]').click();
+          setDotsColor('#112233');
+          const withDots = canvas.toDataURL();
+          let opened = false;
+          input.showPicker = () => { opened = true; };
+          button.click();
+          check(label + ' Dots button turns dots off without opening the picker', !opened &&
+            button.getAttribute('aria-pressed') === 'false' && canvas.toDataURL() !== withDots &&
+            appDoc.querySelector('#dropdown-dots [data-dot-size="off"]').classList.contains('active'));
+          setDotsColor('#445566');
+          check(label + ' inactive Dots button stays neutral when its color changes',
+            button.style.getPropertyValue('--control-color') === '' &&
+            appWin.getComputedStyle(button).backgroundColor !== 'rgb(68, 85, 102)');
+          appDoc.getElementById('cc-dots-swatch').click();
+          check(label + ' Dots swatch opens the color picker', opened);
+          delete input.showPicker;
+          button.click();
+          check(label + ' Dots button restores its color and previous size',
+            button.getAttribute('aria-pressed') === 'true' &&
+            appWin.getComputedStyle(button).backgroundColor === 'rgb(68, 85, 102)' &&
+            appDoc.querySelector('#dropdown-dots [data-dot-size="small"]').classList.contains('active'));
+          appDoc.querySelector('#dropdown-dots [data-dot-size="off"]').click();
+          check(label + ' Dots menu synchronizes the button', button.getAttribute('aria-pressed') === 'false' &&
+            button.style.getPropertyValue('--control-color') === '');
+          appDoc.querySelector('#dropdown-dots [data-dot-size="medium"]').click();
+          setDotsColor(originalColor);
+        };
+        testDots('Mobile');
         const importInput = appDoc.getElementById('cc-photo-import');
         let openedPicker = false;
         importInput.click = () => { openedPicker = true; };
@@ -335,6 +372,7 @@
         appFrame.style.width = '1280px';
         appFrame.style.height = '1000px';
         await settle();
+        testDots('Desktop');
         check('Desktop Chroma keeps original control layout', appWin.getComputedStyle(appDoc.querySelector('.mobile-controls')).display === 'contents' && appWin.getComputedStyle(appDoc.querySelector('.ctrlbar')).display === 'flex');
         check('Desktop Chroma keeps original control order', appDoc.querySelector('.menubar').getBoundingClientRect().top < appDoc.querySelector('.ctrlbar').getBoundingClientRect().top && appDoc.querySelector('.ctrlbar').getBoundingClientRect().bottom <= appDoc.querySelector('.winbody').getBoundingClientRect().top);
         check('Desktop Chroma moves diary actions to the Diary menu', appWin.getComputedStyle(appDoc.getElementById('cc-diary-add')).display === 'none' &&
@@ -394,7 +432,7 @@
           check('Desktop chroma matching follows ' + source, appWin.getComputedStyle(appDoc.getElementById('cc-match-source-btn')).backgroundColor === rgb &&
             appDoc.getElementById('cc-match-source-btn').textContent.includes(source === 'dot' ? 'Dots' : source[0].toUpperCase() + source.slice(1)));
         }
-        for (const [inputId, buttonId] of [['cc-target-color', 'cc-dots-color-btn'], ['cc-skew-color', 'cc-skew-swatch'], ['cc-focus-color', 'cc-focus-swatch']]) {
+        for (const [inputId, buttonId] of [['cc-target-color', 'cc-dots-swatch'], ['cc-skew-color', 'cc-skew-swatch'], ['cc-focus-color', 'cc-focus-swatch']]) {
           const input = appDoc.getElementById(inputId);
           let opened = false;
           input.showPicker = () => { opened = true; };

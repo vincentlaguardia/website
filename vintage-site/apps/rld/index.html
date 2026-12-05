@@ -312,7 +312,9 @@
     height:12px;
     display:block;
   }
-  .text-layer-del-btn{ font-size:11px; }
+  .text-layer-row{ touch-action:pan-y; }
+  .text-layer-del-btn{ font-size:11px; display:none; width:auto; padding:3px 8px; color:#fff; background:#c00000; }
+  .text-layer-row.swiped .text-layer-del-btn{ display:inline-block; }
   .text-layer-add-row{ margin-top:2px; }
   .text-layer-add-btn{ width:22px; min-width:22px; padding:3px 0; font-weight:bold; }
   input[type=color] {
@@ -320,20 +322,6 @@
     background:#fff;
     box-shadow:inset 1px 1px 0 #808080, inset -1px -1px 0 #fff;
   }
-
-  /* Text color diary popup */
-  #text-color-diary-popup {
-    display:none; position:fixed; z-index:300; background:var(--face);
-    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
-    padding:4px;
-  }
-  #text-color-diary-popup.show { display:block; }
-  .tcd-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:3px; }
-  .tcd-swatch {
-    width:22px; height:22px; cursor:pointer; border:1px solid rgba(0,0,0,0.25);
-  }
-  .tcd-swatch:hover { outline:2px solid #000080; outline-offset:-1px; }
-  .tcd-empty { width:22px; height:22px; background:var(--face); border:1px dashed var(--shadow); opacity:0.3; }
 
   /* Multi-select indicator for text layers */
   .text-layer-select.multi-selected {
@@ -586,9 +574,7 @@
         <div class="controls-col text-settings-col">
           <div class="ctrl-section-label">— Text Settings —</div>
           <div class="control-row">
-            <label style="width:80px;flex-shrink:0;font-size:11px;">Color Diary</label>
             <input type="color" id="text-color" value="#ffffff" hidden>
-            <button type="button" class="btn95" id="text-color-diary-btn" style="padding:3px 6px;font-size:10px;flex-shrink:0;white-space:nowrap;" title="Pick a color from the Color Diary for the selected layer(s)">Diary</button>
           </div>
           <div class="control-row">
             <div id="text-layer-list" class="text-layer-stack"></div>
@@ -670,10 +656,6 @@
   <div hidden aria-hidden="true">
     <span id="status-main">Ready</span>
     <span id="status-dims">&mdash; &times; &mdash; px</span>
-  </div>
-
-  <div id="text-color-diary-popup" role="dialog" aria-label="Color Diary Picker" aria-modal="true">
-    <div class="tcd-grid" id="tcd-grid"></div>
   </div>
 
   <div class="modal-overlay" id="about-overlay">
@@ -2057,7 +2039,7 @@
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.className = 'btn95 text-layer-icon-btn text-layer-del-btn';
-      deleteBtn.textContent = 'X';
+      deleteBtn.textContent = 'Delete';
       deleteBtn.title = 'Delete ' + layer.label;
       deleteBtn.setAttribute('aria-label', deleteBtn.title);
       deleteBtn.disabled = textLayers.length === 1;
@@ -2088,6 +2070,20 @@
       row.appendChild(hideBtn);
       row.appendChild(deleteBtn);
       row.appendChild(followPanel);
+
+      // Swipe left on the layer row to reveal Delete; swipe right to hide it.
+      let swipe = null;
+      row.addEventListener('pointerdown', e => {
+        swipe = { x: e.clientX, y: e.clientY };
+      });
+      row.addEventListener('pointerup', e => {
+        if (!swipe) return;
+        const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+        swipe = null;
+        if (Math.abs(dx) < 40 || Math.abs(dy) > Math.abs(dx) / 2) return;
+        row.classList.toggle('swiped', dx < 0 && textLayers.length > 1);
+      });
+      row.addEventListener('pointercancel', () => { swipe = null; });
       container.appendChild(row);
     });
     updateFollowButtons();
@@ -3504,80 +3500,6 @@
     $('text-layer-add-btn').addEventListener('click', addTextLayer);
     $('text-color').addEventListener('input',    ()=>{ syncSelectedTextLayerFromControls(); renderTextLayerList(); scheduleRender(); });
 
-    // Text color diary picker popup
-    const tcdPopup = $('text-color-diary-popup');
-    const tcdGrid = $('tcd-grid');
-    const TCD_MAX_SWATCHES = 18;
-    function renderTcdGrid() {
-      tcdGrid.innerHTML = '';
-      const colors = diaryColors.slice();
-      const total = Math.min(colors.length, TCD_MAX_SWATCHES);
-      for (let i = 0; i < total; i++) {
-        const c = colors[i];
-        const sw = document.createElement('div');
-        sw.className = 'tcd-swatch';
-        sw.style.background = c.hex;
-        sw.title = c.hex;
-        sw.addEventListener('click', () => {
-          $('text-color').value = c.hex;
-          $('text-color').dispatchEvent(new Event('input'));
-          tcdPopup.classList.remove('show');
-        });
-        tcdGrid.appendChild(sw);
-      }
-      if (!total) {
-        const msg = document.createElement('div');
-        msg.style.cssText = 'font-size:10px;padding:4px;color:#555;white-space:nowrap;';
-        msg.textContent = 'Diary is empty';
-        tcdGrid.appendChild(msg);
-      }
-    }
-    $('text-color-diary-btn').addEventListener('click', e => {
-      e.stopPropagation();
-      renderTcdGrid();
-      if (tcdPopup.classList.contains('show')) {
-        tcdPopup.classList.remove('show');
-        return;
-      }
-      const rect = e.currentTarget.getBoundingClientRect();
-      tcdPopup.classList.add('show');
-      const popupRect = tcdPopup.getBoundingClientRect();
-      const appWindow = document.getElementById('app-window');
-      const appRect = appWindow ? appWindow.getBoundingClientRect() : document.body.getBoundingClientRect();
-      const pad = 6;
-      const minLeft = appRect.left + pad;
-      const maxLeft = appRect.right - popupRect.width - pad;
-      const preferredLeft = rect.right - popupRect.width;
-      // If the popup is wider than the available panel space, anchor it to the
-      // panel's left padding so it stays inside as much as possible instead of
-      // spilling farther out to the right.
-      let left = minLeft;
-      if (maxLeft >= minLeft) {
-        left = Math.min(Math.max(preferredLeft, minLeft), maxLeft);
-      }
-      const minTop = appRect.top + pad;
-      const maxTop = Math.max(minTop, appRect.bottom - popupRect.height - pad);
-      const preferredTop = rect.bottom + 2;
-      const fallbackTop = rect.top - popupRect.height - 2;
-      let top = preferredTop;
-      if (preferredTop > maxTop) {
-        top = Math.max(minTop, Math.min(fallbackTop, maxTop));
-      }
-      tcdPopup.style.left = left + 'px';
-      tcdPopup.style.top = top + 'px';
-    });
-    document.addEventListener('pointerdown', e => {
-      if (!tcdPopup.classList.contains('show')) return;
-      if (!tcdPopup.contains(e.target) && e.target.id !== 'text-color-diary-btn') {
-        tcdPopup.classList.remove('show');
-      }
-    }, true);
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && tcdPopup.classList.contains('show')) {
-        tcdPopup.classList.remove('show');
-        $('text-color-diary-btn').focus();
-      }
-    });
     ['text-size','text-scale-x','text-scale-y','text-rotation','text-opacity',...TEXT_DISTORT_IDS].forEach(id=>{
       $(id).addEventListener('input', ()=>{ syncSelectedTextLayerFromControls(); });
     });

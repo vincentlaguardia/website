@@ -498,6 +498,10 @@
     background:var(--focus-active-color, var(--face));
     color:var(--focus-active-text, #000);
   }
+  #cc-dots-color-btn.is-active{
+    background:var(--control-color, var(--face));
+    color:var(--control-text, #000);
+  }
   /* match sat control */
   .match-sat-control{
     display:flex;
@@ -750,7 +754,7 @@
         </div>
       </div>
       <div class="dots-color-control">
-        <button class="ctrl-btn" id="cc-dots-color-btn" type="button" title="Choose dots color">Dots</button>
+        <button class="ctrl-btn" id="cc-dots-color-btn" type="button" title="Toggle dots on or off" aria-pressed="true">Dots</button>
         <div class="color-swatch-wrap">
           <button class="color-swatch-btn" id="cc-dots-swatch" type="button" title="Choose dots color" aria-label="Choose dots color"><span class="color-icon" id="dots-icon"></span></button>
           <input type="color" id="cc-target-color" value="#a8a8a8" aria-label="Choose dots color">
@@ -2176,7 +2180,10 @@
     drawScene();
   }
   function syncDotsColorUI(){
-    setControlColor(document.getElementById('cc-dots-color-btn'), showDots ? TARGET : null);
+    const dotsBtn = document.getElementById('cc-dots-color-btn');
+    dotsBtn.classList.toggle('is-active', showDots);
+    dotsBtn.setAttribute('aria-pressed', String(showDots));
+    setControlColor(dotsBtn, showDots ? TARGET : null);
     setControlColor(document.getElementById('cc-dots-swatch'), TARGET);
     document.getElementById('dots-icon').style.background = rgbToHex(TARGET.r, TARGET.g, TARGET.b);
   }
@@ -2187,7 +2194,11 @@
     }
     input.click();
   }
-  document.getElementById('cc-dots-color-btn').addEventListener('click', ()=>openColorPicker(targetColorInput));
+  document.getElementById('cc-dots-color-btn').addEventListener('click', ()=>{
+    showDots = !showDots;
+    syncDotsToggleUI();
+    drawScene();
+  });
   document.getElementById('cc-dots-swatch').addEventListener('click', ()=>openColorPicker(targetColorInput));
   syncDotsColorUI();
   targetColorInput.addEventListener('input', ()=>{ applyTargetHex(targetColorInput.value); });

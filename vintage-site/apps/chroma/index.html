@@ -1409,6 +1409,7 @@
   });
   const helpDialog = document.getElementById('help-dialog');
   const aboutDialog = document.getElementById('about-dialog');
+  const aboutMenuItem = document.getElementById('menu-about');
   const technoDialog = document.getElementById('techno-dialog');
   function openHelp(){
     closeAbout();
@@ -1454,7 +1455,12 @@
   helpSaveBtn.addEventListener('click', ()=>{ localStorage.setItem(HELP_STORAGE_KEY, helpContent.innerHTML); setHelpEditing(false); });
   helpCancelBtn.addEventListener('click', ()=>{ helpContent.innerHTML = helpDraftHtml; setHelpEditing(false); });
   helpResetBtn.addEventListener('click', ()=>{ helpContent.innerHTML = DEFAULT_HELP_HTML; localStorage.removeItem(HELP_STORAGE_KEY); setHelpEditing(false); });
-  document.getElementById('menu-about').addEventListener('click', e=>{ e.stopPropagation(); closeAllMenus(); openAbout(); });
+  aboutMenuItem.addEventListener('click', e=>{
+    e.stopPropagation();
+    closeAllMenus();
+    if(aboutDialog.classList.contains('show')) closeAbout();
+    else openAbout();
+  });
   document.getElementById('help-close').addEventListener('click', closeHelp);
   document.getElementById('help-ok').addEventListener('click', closeHelp);
   document.getElementById('about-close').addEventListener('click', closeAbout);
@@ -1468,6 +1474,7 @@
       { dialog: technoDialog, close: closeTechno }
     ].forEach(({ dialog, close })=>{
       if(!dialog.classList.contains('show')) return;
+      if(dialog === aboutDialog && aboutMenuItem.contains(e.target)) return;
       const contentPanel = dialog.querySelector('.content-panel');
       // Fallback keeps outside-click close behavior resilient if a dialog lacks a content panel wrapper.
       const clickedInside = contentPanel ? contentPanel.contains(e.target) : dialog.contains(e.target);

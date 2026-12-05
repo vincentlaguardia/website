@@ -146,7 +146,7 @@
   html[data-mobile-app="echo-trail"] .text-settings-col .btn95 { font-size: 14px !important; }
   html[data-mobile-app="echo-trail"] .topo-setting { order: 1; }
   html[data-mobile-app="echo-trail"] .ctrl-section-label { display: none; }
-  html[data-mobile-app="echo-trail"] .controls-col > .control-row,
+  html[data-mobile-app="echo-trail"] .controls-col:not(.text-settings-col) > .control-row,
   html[data-mobile-app="echo-trail"] .sub-group > .control-row {
     margin: 0; min-width: 0; flex-direction: column; gap: 2px;
     justify-content: center; scroll-snap-align: start;
@@ -155,10 +155,14 @@
     width: 100%; min-height: 44px; max-width: 100%;
     font-size: 14px; line-height: 1.2; text-align: center;
   }
+  html[data-mobile-app="echo-trail"] .text-settings-col .item-toggle {
+    flex: 0 0 90px; width: 90px; min-height: 36px; font-size: 13px; text-align: left;
+  }
   html[data-mobile-app="echo-trail"] .controls-panel .control-row > label { width: auto !important; }
   html[data-mobile-app="echo-trail"] .controls-panel .control-row > input[type="range"] {
     flex: 0 0 32px; width: 100%; margin: 0;
   }
+  html[data-mobile-app="echo-trail"] .text-settings-col .control-row > input[type="range"] { flex: 1 1 0; width: auto; }
   html[data-mobile-app="echo-trail"] .control-row input[type="range"] { width: 0; min-width: 44px; }
   html[data-mobile-app="echo-trail"] .text-layer-row { flex-wrap: wrap; }
   html[data-mobile-app="echo-trail"] .text-layer-text { flex: 1 0 100%; order: 1; }

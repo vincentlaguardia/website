@@ -233,43 +233,38 @@
           const canvasRect = canvas.getBoundingClientRect();
           check('Chroma ' + width + 'px: controls fit without horizontal scrolling', main.scrollWidth <= main.clientWidth && controls.scrollWidth <= controls.clientWidth);
           const visible = element => element.getClientRects().length > 0 && appWin.getComputedStyle(element).visibility !== 'hidden';
-          check('Chroma ' + width + 'px: menus and standalone taskbar are hidden', !visible(menubar) && !visible(appDoc.getElementById('taskbar')));
-          check('Chroma ' + width + 'px: only three buttons and sliders remain', [...controls.querySelectorAll('button, input, select, [tabindex]')].filter(visible).every(element =>
-            element.matches('input[type="range"], #pastrami-btn, #cc-load-image, #cc-save-image')
-          ) && [...controls.querySelectorAll('button')].filter(visible).length === 3);
-          check('Chroma ' + width + 'px: mobile button labels', ['pastrami-btn', 'cc-load-image', 'cc-save-image'].map(id => appDoc.getElementById(id).innerText.trim()).join(',') === 'Technochrome,Load,Save');
+          check('Chroma ' + width + 'px: File menu is visible and standalone taskbar is hidden', visible(menubar) && !visible(appDoc.getElementById('taskbar')));
+          check('Chroma ' + width + 'px: only Technochrome and sliders remain in controls', [...controls.querySelectorAll('button, input, select, [tabindex]')].filter(visible).every(element =>
+            element.matches('input[type="range"], #pastrami-btn')
+          ) && [...controls.querySelectorAll('button')].filter(visible).length === 1);
+          check('Chroma ' + width + 'px: mobile button label', appDoc.getElementById('pastrami-btn').innerText.trim() === 'Technochrome');
           check('Chroma ' + width + 'px: canvas stays square and nearly phone-width', Math.abs(canvasRect.width - canvasRect.height) < 1 && canvasRect.width >= width * 0.9 && canvas.width === canvas.height);
           check('Chroma ' + width + 'px: canvas appears before controls', canvasRect.top >= 0 && canvasRect.bottom <= controls.getBoundingClientRect().top);
           check('Chroma ' + width + 'px: controls retain three rows', appWin.getComputedStyle(controls).gridTemplateRows.split(' ').length === 3);
           const rows = [
             ['cc-techno', 'cc-weird'],
             ['cc-hue', 'cc-sat'],
-            ['pastrami-btn', 'cc-load-image', 'cc-save-image']
+            ['pastrami-btn']
           ].map(ids => ids.map(id => appDoc.getElementById(id).getBoundingClientRect()));
           check('Chroma ' + width + 'px: sliders and buttons occupy the requested rows', rows.every(row =>
             row.every(rect => Math.abs(rect.top - row[0].top) < 1) &&
             row.every((rect, index) => !index || rect.left > row[index - 1].right)
           ) && rows[0][0].bottom < rows[1][0].top && rows[1][0].bottom < rows[2][0].top);
-          check('Chroma ' + width + 'px: slider pairs match the full button row width', rows.slice(0, 2).every(row =>
-            Math.abs(row[0].left - rows[2][0].left) < 1 &&
-            Math.abs(row[1].right - rows[2][2].right) < 1 &&
+          check('Chroma ' + width + 'px: slider pairs have equal widths', rows.slice(0, 2).every(row =>
             Math.abs(row[0].width - row[1].width) < 1
           ));
           check('Chroma ' + width + 'px: slider tracks have a small visible gap', rows.slice(0, 2).every(row =>
             row[1].left - row[0].right >= 4 && row[1].left - row[0].right <= 8
           ));
-          const actionButtons = ['pastrami-btn', 'cc-load-image', 'cc-save-image'].map(id => appDoc.getElementById(id));
-          const actionBounds = () => actionButtons.map(button => {
-            const rect = button.getBoundingClientRect();
-            return [rect.left, rect.top, rect.width, rect.height].join(',');
-          }).join(';');
-          const initialActionBounds = actionBounds();
-          actionButtons[0].click();
+          const technoButton = appDoc.getElementById('pastrami-btn');
+          technoButton.click();
           await settle();
-          check('Chroma ' + width + 'px: buttons stay in place with Technochrome off', actionButtons[0].getAttribute('aria-pressed') === 'false' && actionBounds() === initialActionBounds);
-          actionButtons[0].click();
+          check('Chroma ' + width + 'px: both Technochrome sliders hide when off', technoButton.getAttribute('aria-pressed') === 'false' &&
+            ['cc-techno', 'cc-weird'].every(id => !visible(appDoc.getElementById(id))));
+          technoButton.click();
           await settle();
-          check('Chroma ' + width + 'px: buttons stay in place with Technochrome on', actionButtons[0].getAttribute('aria-pressed') === 'true' && actionBounds() === initialActionBounds);
+          check('Chroma ' + width + 'px: both Technochrome sliders return when on', technoButton.getAttribute('aria-pressed') === 'true' &&
+            ['cc-techno', 'cc-weird'].every(id => visible(appDoc.getElementById(id))));
           check('Chroma ' + width + 'px: sliders have transparent, non-recessed touch areas', [...appDoc.querySelectorAll('input[type="range"]')].every(slider => {
             const style = appWin.getComputedStyle(slider);
             return style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.boxShadow === 'none' && slider.getBoundingClientRect().height >= 32;
@@ -289,9 +284,10 @@
           }
           canvas.dispatchEvent(new appWin.MouseEvent('click', { bubbles: true, clientX: canvasRect.left + canvasRect.width / 2, clientY: canvasRect.top + canvasRect.height / 2 }));
           check('Chroma ' + width + 'px: tapping canvas selects a color', /^#[0-9A-F]{6}$/.test(appDoc.getElementById('cc-hexbox').textContent));
-          appDoc.getElementById('cc-save-image').scrollIntoView();
-          const saveRect = appDoc.getElementById('cc-save-image').getBoundingClientRect();
-          check('Chroma ' + width + 'px: Save remains reachable', saveRect.bottom <= appFrame.clientHeight && saveRect.left >= 0 && saveRect.right <= width);
+          appDoc.querySelector('[data-menu="file"]').click();
+          check('Chroma ' + width + 'px: File menu exposes import and save', ['import-photo', 'save', 'save-as'].every(action =>
+            visible(appDoc.querySelector('[data-action="' + action + '"]'))));
+          appDoc.querySelector('[data-menu="file"]').click();
           main.scrollTop = 0;
           controls.scrollLeft = 0;
         }
@@ -301,8 +297,8 @@
         const importInput = appDoc.getElementById('cc-photo-import');
         let openedPicker = false;
         importInput.click = () => { openedPicker = true; };
-        appDoc.getElementById('cc-load-image').click();
-        check('Mobile Chroma Load opens the image picker', openedPicker && importInput.accept === 'image/*');
+        appDoc.querySelector('[data-action="import-photo"]').click();
+        check('Mobile Chroma File import opens the image picker', openedPicker && importInput.accept === 'image/*');
         delete importInput.click;
         const sample = appDoc.createElement('canvas');
         sample.width = sample.height = 10;
@@ -326,7 +322,7 @@
               clearTimeout(timeout);
               resolve({ name: this.download, url: this.href });
             };
-            appDoc.getElementById('cc-save-image').click();
+            appDoc.querySelector('[data-action="save"]').click();
           });
         } finally {
           appWin.HTMLAnchorElement.prototype.click = originalClick;
@@ -342,10 +338,33 @@
         check('Desktop Chroma moves diary actions to the Diary menu', appWin.getComputedStyle(appDoc.getElementById('cc-diary-add')).display === 'none' &&
           ['open', 'add', 'clear', 'export'].every(action => !!appDoc.getElementById('menu-diary-' + action)));
         check('Desktop Chroma top menu omits Techno and Technochrome', !appDoc.getElementById('menu-help') && !appDoc.getElementById('menu-techno'));
-        check('Desktop Chroma uses the new labels and keeps extra controls', appDoc.getElementById('cc-load-image').innerText.trim() === 'Load Image' &&
-          appDoc.getElementById('pastrami-btn').innerText.trim() === 'Technochrome A' && appDoc.querySelector('.strange-field').innerText.trim() === 'Technochrome B' &&
+        check('Desktop Chroma uses the new labels and keeps extra controls', !appDoc.getElementById('cc-load-image') && !appDoc.getElementById('cc-save-image') &&
+          appDoc.getElementById('cc-palette-limit-btn').textContent.includes('Color Limit:') &&
+          appDoc.getElementById('pastrami-btn').innerText.trim() === 'Technochrome A' && appDoc.querySelector('.strange-field .desktop-control-label').textContent.trim() === 'Technochrome B' &&
           appDoc.getElementById('cc-shuffle').getBoundingClientRect().width > 0 &&
           appWin.getComputedStyle(appDoc.querySelector('.menubar')).display !== 'none');
+        check('Desktop Chroma groups the effect controls', ['.match-sat-control', '.skew-control', '.focus-control', '.dots-color-control'].every(selector =>
+          appDoc.querySelector(selector).parentElement === appDoc.querySelector('.effect-controls')));
+        const effectRects = ['.match-sat-control', '.skew-control', '.focus-control', '.dots-color-control']
+          .map(selector => appDoc.querySelector(selector).getBoundingClientRect());
+        check('Desktop Chroma effect controls are side by side', effectRects.every((rect, index) =>
+          Math.abs((rect.top + rect.height / 2) - (effectRects[0].top + effectRects[0].height / 2)) < 1 &&
+          (!index || rect.left >= effectRects[index - 1].right)));
+        const technoButton = appDoc.getElementById('pastrami-btn');
+        if (technoButton.getAttribute('aria-pressed') !== 'true') technoButton.click();
+        const technoRects = ['cc-techno', 'cc-weird'].map(id => appDoc.getElementById(id).getBoundingClientRect());
+        check('Desktop Chroma Technochrome sliders are side by side', technoRects[0].top === technoRects[1].top && technoRects[0].right < technoRects[1].left);
+        const technoValues = ['cc-techno', 'cc-weird'].map(id => appDoc.getElementById(id).value);
+        technoButton.click();
+        check('Desktop Chroma hides both Technochrome sliders when off', ['cc-techno', 'cc-weird'].every(id => !appDoc.getElementById(id).getClientRects().length));
+        technoButton.click();
+        check('Desktop Chroma restores both slider values', ['cc-techno', 'cc-weird'].every((id, index) =>
+          appDoc.getElementById(id).getClientRects().length && appDoc.getElementById(id).value === technoValues[index]));
+        appDoc.getElementById('cc-palette-limit-btn').click();
+        appDoc.querySelector('[data-limit="3"]').click();
+        check('Desktop Color Limit label retains its name after selection', appDoc.getElementById('cc-palette-limit-btn').textContent.includes('Color Limit: 3'));
+        appDoc.getElementById('cc-palette-limit-btn').click();
+        appDoc.querySelector('[data-limit="0"]').click();
         const setColor = (id, value) => {
           const input = appDoc.getElementById(id);
           input.value = value;

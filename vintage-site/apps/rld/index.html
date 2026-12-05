@@ -266,15 +266,24 @@
     box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
   }
   .text-layer-font-select{
-    flex:0 0 108px;
-    min-width:84px;
+    flex:0 0 88px;
+    min-width:70px;
     font-size:10px;
   }
   .text-layer-blend-select{
-    flex:0 0 92px;
-    min-width:72px;
+    flex:0 0 76px;
+    min-width:60px;
     font-size:10px;
   }
+  input[type=color].text-layer-color{
+    flex:0 0 26px; width:26px; min-width:26px; height:22px; min-height:22px; padding:1px;
+  }
+  .text-layer-follow-btn{ width:22px; min-width:22px; flex:0 0 22px; height:22px; padding:0; font-size:14px; line-height:1; }
+  .text-layer-follow-btn.active{
+    box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
+    background:#c8d8f0;
+  }
+  #follow-panel[hidden]{ display:none; }
   .text-layer-text{
     flex:1;
     min-width:0;
@@ -568,10 +577,26 @@
 
         <div class="controls-col text-settings-col">
           <div class="ctrl-section-label">— Text Settings —</div>
+          <div id="follow-panel" hidden>
+            <div class="control-row">
+              <label style="flex-shrink:0;font-size:11px;" id="follow-title">Line Follow</label>
+              <button type="button" class="btn95" id="follow-draw-btn" style="padding:3px 6px;font-size:10px;" title="Click the image to add points. Drag a point to move it. Right-click or Shift+click a point to delete it.">Done</button>
+              <button type="button" class="btn95" id="follow-close-btn" style="padding:3px 6px;font-size:10px;" title="Connect the last point to the first">Close Shape</button>
+              <button type="button" class="btn95" id="follow-clear-btn" style="padding:3px 6px;font-size:10px;" title="Remove all points">Clear</button>
+            </div>
+            <div class="control-row">
+              <label style="width:80px;flex-shrink:0;font-size:11px;" for="follow-side">Text Side</label>
+              <select id="follow-side" style="font-size:11px;">
+                <option value="top">Top (above line)</option>
+                <option value="bottom">Bottom (below line)</option>
+              </select>
+              <label style="font-size:11px;white-space:nowrap;"><input type="checkbox" id="follow-reverse"> Reverse</label>
+            </div>
+          </div>
           <div class="control-row">
-            <label style="width:80px;flex-shrink:0;font-size:11px;">Color</label>
-            <input type="color" id="text-color" value="#ffffff">
-            <button type="button" class="btn95" id="text-color-diary-btn" style="padding:3px 6px;font-size:10px;flex-shrink:0;white-space:nowrap;" title="Pick from Color Diary">Diary</button>
+            <label style="width:80px;flex-shrink:0;font-size:11px;">Color Diary</label>
+            <input type="color" id="text-color" value="#ffffff" hidden>
+            <button type="button" class="btn95" id="text-color-diary-btn" style="padding:3px 6px;font-size:10px;flex-shrink:0;white-space:nowrap;" title="Pick a color from the Color Diary for the selected layer(s)">Diary</button>
           </div>
           <div class="control-row">
             <div id="text-layer-list" class="text-layer-stack"></div>
@@ -603,20 +628,6 @@
             <label style="width:80px;flex-shrink:0;font-size:11px;">Text Opacity</label>
             <input type="range" id="text-opacity" min="0" max="100" value="100">
             <span id="text-opacity-val">100</span>
-          </div>
-          <div class="control-row">
-            <label style="width:80px;flex-shrink:0;font-size:11px;">Line Follow</label>
-            <button type="button" class="btn95" id="follow-draw-btn" style="padding:3px 6px;font-size:10px;" title="Click on the image to add points; text follows the line">Draw</button>
-            <button type="button" class="btn95" id="follow-close-btn" style="padding:3px 6px;font-size:10px;" title="Connect the last point to the first">Close Shape</button>
-            <button type="button" class="btn95" id="follow-clear-btn" style="padding:3px 6px;font-size:10px;" title="Remove the line">Clear</button>
-          </div>
-          <div class="control-row">
-            <label style="width:80px;flex-shrink:0;font-size:11px;" for="follow-side">Text Side</label>
-            <select id="follow-side" style="font-size:11px;">
-              <option value="top">Top (above line)</option>
-              <option value="bottom">Bottom (below line)</option>
-            </select>
-            <label style="font-size:11px;white-space:nowrap;"><input type="checkbox" id="follow-reverse"> Reverse</label>
           </div>
           <div class="control-row" style="--row-color:#B0D890;">
             <button type="button" class="item-toggle" data-target="fx-stretch" data-off="0">Stretch</button>
@@ -1728,6 +1739,7 @@
       scaleX: options.scaleX ?? (cloneFrom ? cloneFrom.scaleX : TEXT_LAYER_DEFAULTS.scaleX),
       scaleY: options.scaleY ?? (cloneFrom ? cloneFrom.scaleY : TEXT_LAYER_DEFAULTS.scaleY),
       follow: {
+        enabled: false,
         points: [],
         closed: false,
         side: 'top',
@@ -1962,6 +1974,27 @@
         ensureSingleTextLayerSelectedAndSynced(layer.id);
       });
 
+      const colorInput = document.createElement('input');
+      colorInput.type = 'color';
+      colorInput.className = 'text-layer-color';
+      colorInput.value = layer.color;
+      colorInput.title = 'Color for ' + layer.label;
+      colorInput.setAttribute('aria-label', 'Color for ' + layer.label);
+      colorInput.addEventListener('input', () => {
+        layer.color = colorInput.value;
+        if (layer.id === selectedTextLayerId && $('text-color')) $('text-color').value = layer.color;
+        scheduleRender();
+      });
+      colorInput.addEventListener('change', () => ensureSingleTextLayerSelectedAndSynced(layer.id));
+
+      const followBtn = document.createElement('button');
+      followBtn.type = 'button';
+      followBtn.className = 'btn95 text-layer-follow-btn' + (layer.follow.enabled ? ' active' : '');
+      followBtn.dataset.layerId = layer.id;
+      followBtn.textContent = '\u223F';
+      followBtn.title = 'Text follow: make ' + layer.label + ' follow a line or shape';
+      followBtn.addEventListener('click', () => toggleLayerFollow(layer.id));
+
       const hideBtn = document.createElement('button');
       hideBtn.type = 'button';
       hideBtn.className = 'btn95 text-layer-icon-btn';
@@ -2005,6 +2038,8 @@
       row.appendChild(fontSelect);
       row.appendChild(textInput);
       row.appendChild(blendSelect);
+      row.appendChild(colorInput);
+      row.appendChild(followBtn);
       row.appendChild(hideBtn);
       row.appendChild(deleteBtn);
       container.appendChild(row);
@@ -2029,17 +2064,25 @@
 
   // ---------- Line Follow: text laid out along a user-drawn polyline ----------
   let followDrawing = false;
+  let followDragIndex = -1;
+  let followDragPointerId = null;
 
   function hasFollowPath(ts) {
-    return !!(ts.follow && ts.follow.points.length >= 2);
+    return !!(ts.follow && ts.follow.enabled && ts.follow.points.length >= 2);
   }
 
   function updateFollowButtons() {
     const layer = getSelectedTextLayer();
+    const panelOn = !!(layer && layer.follow.enabled);
+    if (!panelOn) followDrawing = false;
+    const panel = $('follow-panel');
+    if (panel) panel.hidden = !panelOn;
+    const title = $('follow-title');
+    if (title && layer) title.textContent = 'Line Follow: ' + layer.label;
     const draw = $('follow-draw-btn');
     const close = $('follow-close-btn');
     if (draw) {
-      draw.textContent = followDrawing ? 'Done' : 'Draw';
+      draw.textContent = followDrawing ? 'Done' : 'Edit Points';
       draw.classList.toggle('active', followDrawing);
     }
     if (close) {
@@ -2047,10 +2090,59 @@
       close.disabled = !layer || layer.follow.points.length < 3;
     }
     previewCanvas.classList.toggle('follow-drawing', followDrawing);
+    document.querySelectorAll('.text-layer-follow-btn').forEach(btn => {
+      const l = getTextLayerById(btn.dataset.layerId);
+      btn.classList.toggle('active', !!(l && l.follow.enabled));
+    });
   }
 
   function setFollowDrawing(on) {
     followDrawing = on;
+    updateFollowButtons();
+    scheduleRender();
+  }
+
+  // Toggle text follow for one layer; enabling it opens the settings and starts point placement.
+  function toggleLayerFollow(layerId) {
+    const layer = getTextLayerById(layerId);
+    if (!layer) return;
+    selectAndSyncTextLayer(layerId);
+    layer.follow.enabled = !layer.follow.enabled;
+    followDrawing = layer.follow.enabled;
+    updateFollowButtons();
+    scheduleRender();
+  }
+
+  function followHitRadius() {
+    return Math.max(10, previewCanvas.width / 50);
+  }
+
+  function findFollowPointAt(px, py) {
+    const layer = getSelectedTextLayer();
+    if (!layer) return -1;
+    const w = previewCanvas.width, h = previewCanvas.height;
+    const r = followHitRadius();
+    let best = -1, bestD = r;
+    layer.follow.points.forEach((p, i) => {
+      const d = Math.hypot(p.x / 100 * w - px, p.y / 100 * h - py);
+      if (d <= bestD) { best = i; bestD = d; }
+    });
+    return best;
+  }
+
+  function moveFollowPoint(index, px, py) {
+    const layer = getSelectedTextLayer();
+    if (!layer || !layer.follow.points[index]) return;
+    layer.follow.points[index].x = (px / Math.max(1, previewCanvas.width)) * 100;
+    layer.follow.points[index].y = (py / Math.max(1, previewCanvas.height)) * 100;
+    scheduleRender();
+  }
+
+  function deleteFollowPoint(index) {
+    const layer = getSelectedTextLayer();
+    if (!layer || !layer.follow.points[index]) return;
+    layer.follow.points.splice(index, 1);
+    if (layer.follow.points.length < 3) layer.follow.closed = false;
     updateFollowButtons();
     scheduleRender();
   }
@@ -2081,6 +2173,31 @@
     return { segs, total };
   }
 
+  // Corner polygon of a glyph's box placed on the path, used to keep glyphs from overlapping.
+  function glyphBox(x, y, angle, cw, top, bottom) {
+    const c = Math.cos(angle), s = Math.sin(angle), hw = cw / 2;
+    return [[-hw, top], [hw, top], [hw, bottom], [-hw, bottom]].map(([lx, ly]) => ({
+      x: x + lx * c - ly * s,
+      y: y + lx * s + ly * c
+    }));
+  }
+
+  // Separating-axis test; boxes that only touch or overlap by < eps count as separate.
+  function boxesOverlap(A, B, eps) {
+    for (const poly of [A, B]) {
+      for (let i = 0; i < poly.length; i++) {
+        const p1 = poly[i], p2 = poly[(i + 1) % poly.length];
+        const nx = p1.y - p2.y, ny = p2.x - p1.x;
+        const len = Math.hypot(nx, ny) || 1;
+        let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
+        for (const q of A) { const d = (q.x * nx + q.y * ny) / len; minA = Math.min(minA, d); maxA = Math.max(maxA, d); }
+        for (const q of B) { const d = (q.x * nx + q.y * ny) / len; minB = Math.min(minB, d); maxB = Math.max(maxB, d); }
+        if (maxA - eps <= minB || maxB - eps <= minA) return false;
+      }
+    }
+    return true;
+  }
+
   function drawTextAlongPath(tctx, ts, w, h, fs) {
     const { segs, total } = getFollowSegments(ts, w, h);
     if (!segs.length) return;
@@ -2089,21 +2206,41 @@
     const glyphsAbove = (ts.follow.side === 'top') !== ts.follow.reverse;
     tctx.textAlign = 'center';
     tctx.textBaseline = glyphsAbove ? 'alphabetic' : 'top';
-    let dist = 0;
+    const boxTop = glyphsAbove ? -fs * 0.8 : 0;
+    const boxBottom = glyphsAbove ? fs * 0.2 : fs * 0.95;
+    const placed = [];
+    let pos = 0;
     let segIdx = 0;
     for (const ch of Array.from(text)) {
       const cw = tctx.measureText(ch).width;
-      const mid = dist + cw / 2;
-      dist += cw;
-      if (mid > total) break;
-      while (segIdx < segs.length - 1 && mid > segs[segIdx].start + segs[segIdx].len) segIdx++;
-      const s = segs[segIdx];
-      const t = clamp((mid - s.start) / s.len, 0, 1);
+      if (ch.trim() === '') { pos += cw; continue; }
+      let place = null;
+      // Slide forward along the path until the glyph clears the ones already placed (e.g. at sharp corners).
+      for (let tries = 0; tries < 600; tries++, pos += 1) {
+        const mid = pos + cw / 2;
+        if (mid > total) break;
+        segIdx = 0;
+        while (segIdx < segs.length - 1 && mid > segs[segIdx].start + segs[segIdx].len) segIdx++;
+        const s = segs[segIdx];
+        const t = clamp((mid - s.start) / s.len, 0, 1);
+        const x = s.a.x + (s.b.x - s.a.x) * t;
+        const y = s.a.y + (s.b.y - s.a.y) * t;
+        const box = glyphBox(x, y, s.angle, cw, boxTop, boxBottom);
+        const recent = placed.slice(-8);
+        const head = ts.follow.closed ? placed.slice(0, 8) : [];
+        if (!recent.concat(head).some(o => boxesOverlap(box, o, 1.5))) {
+          place = { x, y, angle: s.angle, box };
+          break;
+        }
+      }
+      if (!place) break;
+      placed.push(place.box);
       tctx.save();
-      tctx.translate(s.a.x + (s.b.x - s.a.x) * t, s.a.y + (s.b.y - s.a.y) * t);
-      tctx.rotate(s.angle);
+      tctx.translate(place.x, place.y);
+      tctx.rotate(place.angle);
       tctx.fillText(ch, 0, 0);
       tctx.restore();
+      pos += cw;
     }
   }
 
@@ -2121,7 +2258,7 @@
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = '#ff2d95';
-    const r = Math.max(3, w / 150);
+    const r = Math.max(5, w / 110);
     pts.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill(); });
     ctx.restore();
   }
@@ -2190,7 +2327,7 @@
     const key = [
       previewCanvas.width,
       previewCanvas.height,
-      textLayers.map(layer => [layer.id, layer.enabled, layer.content, layer.fontFamily, layer.fontSize, layer.x, layer.y, layer.rotation, layer.scaleX ?? 100, layer.scaleY ?? 100, layer.follow.points.length].join('~')).join('|')
+      textLayers.map(layer => [layer.id, layer.enabled, layer.content, layer.fontFamily, layer.fontSize, layer.x, layer.y, layer.rotation, layer.scaleX ?? 100, layer.scaleY ?? 100, layer.follow.enabled, layer.follow.points.length].join('~')).join('|')
     ].join('|');
     if (key !== cachedPreviewTextLayoutsKey) {
       cachedPreviewTextLayoutsKey = key;
@@ -3320,7 +3457,7 @@
     });
     $('follow-side').addEventListener('change', ()=>{ getSelectedTextLayer().follow.side = $('follow-side').value; scheduleRender(); });
     $('follow-reverse').addEventListener('change', ()=>{ getSelectedTextLayer().follow.reverse = $('follow-reverse').checked; scheduleRender(); });
-    $('text-color').addEventListener('input',    ()=>{ syncSelectedTextLayerFromControls(); scheduleRender(); });
+    $('text-color').addEventListener('input',    ()=>{ syncSelectedTextLayerFromControls(); renderTextLayerList(); scheduleRender(); });
 
     // Text color diary picker popup
     const tcdPopup = $('text-color-diary-popup');
@@ -3452,7 +3589,18 @@
       const point = clientToPreviewCoords(e.clientX, e.clientY);
       if(!point) return;
       if(followDrawing){
-        addFollowPoint(point.x, point.y);
+        const idx = findFollowPointAt(point.x, point.y);
+        if(idx >= 0 && e.shiftKey){
+          deleteFollowPoint(idx);
+        } else if(idx >= 0){
+          followDragIndex = idx;
+          followDragPointerId = e.pointerId;
+          if(previewCanvas.setPointerCapture){
+            try{ previewCanvas.setPointerCapture(e.pointerId); } catch(_){}
+          }
+        } else {
+          addFollowPoint(point.x, point.y);
+        }
         e.preventDefault();
         return;
       }
@@ -3478,6 +3626,17 @@
       e.preventDefault();
     });
     previewCanvas.addEventListener('pointermove', e=>{
+      if(followDragIndex >= 0 && e.pointerId === followDragPointerId){
+        const point = clientToPreviewCoords(e.clientX, e.clientY);
+        if(point) moveFollowPoint(followDragIndex, point.x, point.y);
+        e.preventDefault();
+        return;
+      }
+      if(followDrawing){
+        const point = clientToPreviewCoords(e.clientX, e.clientY);
+        previewCanvas.style.cursor = point && findFollowPointAt(point.x, point.y) >= 0 ? 'move' : '';
+        return;
+      }
       if(textDragState.active && e.pointerId === textDragState.pointerId){
         const point = clientToPreviewCoords(e.clientX, e.clientY);
         if(!point) return;
@@ -3493,6 +3652,14 @@
       updateTextDragCursor(e.clientX, e.clientY);
     });
     const stopTextDrag = e=>{
+      if(followDragIndex >= 0 && e.pointerId === followDragPointerId){
+        followDragIndex = -1;
+        followDragPointerId = null;
+        if(previewCanvas.releasePointerCapture){
+          try{ previewCanvas.releasePointerCapture(e.pointerId); } catch(_){}
+        }
+        return;
+      }
       if(!textDragState.active || e.pointerId !== textDragState.pointerId) return;
       if(previewCanvas.releasePointerCapture){
         try{ previewCanvas.releasePointerCapture(e.pointerId); } catch(_){}
@@ -3515,6 +3682,12 @@
     });
     previewCanvas.addEventListener('contextmenu', e=>{
       e.preventDefault();
+      if(followDrawing){
+        const fp = clientToPreviewCoords(e.clientX, e.clientY);
+        const idx = fp ? findFollowPointAt(fp.x, fp.y) : -1;
+        if(idx >= 0) deleteFollowPoint(idx);
+        return;
+      }
       if(!previewCanvas.width || !previewCanvas.height) return;
       const color = samplePreviewColor(e.clientX, e.clientY);
       if(!color) return;

@@ -756,7 +756,6 @@
           <input type="color" id="cc-target-color" value="#a8a8a8" aria-label="Choose dots color">
         </div>
       </div>
-      <button class="ctrl-btn" id="cc-focus-reset-btn" type="button" title="Reset focus squares to the fixed diagonal grid" aria-label="Reset Focus Grid">Focus Reset</button>
       </div>
       <div class="field lastcolor-field">
         <div class="cc-lastcolor">
@@ -2410,7 +2409,6 @@
   const skewIcon = document.getElementById('skew-icon');
   const defaultSkewHex = skewInput.value;
   const focusBtn = document.getElementById('cc-focus-btn');
-  const focusResetBtn = document.getElementById('cc-focus-reset-btn');
   const focusSwatchBtn = document.getElementById('cc-focus-swatch');
   const focusInput = document.getElementById('cc-focus-color');
   const focusIcon = document.getElementById('focus-icon');
@@ -2517,19 +2515,11 @@
       focusBtn.style.removeProperty('--focus-active-text');
     }
   }
-  function resetFocusGrid(){
-    zoneShuffleOrder = createDefaultZoneShuffleOrder();
-    focusBandIndex = DEFAULT_FOCUS_BAND_INDEX;
-    focusActive = false;
-    syncFocusButtonState();
-    drawScene();
-  }
   focusBtn.addEventListener('click', ()=>{
     focusActive = !focusActive;
     syncFocusButtonState();
     drawScene();
   });
-  focusResetBtn.addEventListener('click', resetFocusGrid);
   focusSwatchBtn.addEventListener('click', ()=>{
     if(typeof focusInput.showPicker === 'function'){
       try{

@@ -191,9 +191,10 @@
   }
 
   @media (max-width: 900px) {
-    .main-area{ flex-direction:column; overflow:auto; }
-    .controls-panel{ flex:0 0 auto; width:auto; overflow:visible; }
-    .controls-col{ flex:1 1 0; }
+    .main-area{ flex-direction:column; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+    .canvas-panel{ flex:0 0 auto; min-height:240px; }
+    .controls-panel{ flex:0 0 auto; width:auto; min-height:auto; overflow:visible; }
+    .controls-col{ flex:0 0 auto; }
     .mode-btn{ display:inline-block; }
     .mode-btn.active{
       box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;

@@ -2216,13 +2216,15 @@
     const glyphsAbove = (ts.follow.side === 'top') !== ts.follow.reverse;
     tctx.textAlign = 'center';
     tctx.textBaseline = glyphsAbove ? 'alphabetic' : 'top';
-    const boxTop = glyphsAbove ? -fs * 0.8 : 0;
-    const boxBottom = glyphsAbove ? fs * 0.2 : fs * 0.95;
+    const sx = (ts.scaleX ?? 100) / 100;
+    const sy = (ts.scaleY ?? 100) / 100;
+    const boxTop = (glyphsAbove ? -fs * 0.8 : 0) * sy;
+    const boxBottom = (glyphsAbove ? fs * 0.2 : fs * 0.95) * sy;
     const placed = [];
     let pos = 0;
     let segIdx = 0;
     for (const ch of Array.from(text)) {
-      const cw = tctx.measureText(ch).width;
+      const cw = tctx.measureText(ch).width * sx;
       if (ch.trim() === '') { pos += cw; continue; }
       let place = null;
       // Slide forward along the path until the glyph clears the ones already placed (e.g. at sharp corners).
@@ -2248,6 +2250,7 @@
       tctx.save();
       tctx.translate(place.x, place.y);
       tctx.rotate(place.angle);
+      tctx.scale(sx, sy);
       tctx.fillText(ch, 0, 0);
       tctx.restore();
       pos += cw;

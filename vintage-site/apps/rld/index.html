@@ -1,0 +1,3526 @@
+<!DOCTYPE html>
+<html lang="en" data-mobile-app="echo-trail">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RLD — Record Label Designer</title>
+<script src="../../content/_assets/private/site-fonts.js" data-provider-only="true"></script>
+<style>
+  :root{
+    --face:#c0c0c0;
+    --shadow:#808080;
+    --dark:#000000;
+    --light:#dfdfdf;
+    --hi:#ffffff;
+  }
+  html{ height:100%; }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0;
+    height:100vh;
+    background:#008080;
+    font-family:var(--site-font-family, "MS Sans Serif", "Tahoma", "Segoe UI", sans-serif);
+    font-size:12px;
+    color:#000;
+    display:flex;
+    align-items:stretch;
+    justify-content:center;
+    padding:24px 12px;
+    overflow:hidden;
+  }
+  body.embedded{
+    min-height:100%;
+    height:100%;
+    background:var(--face);
+    align-items:stretch;
+    justify-content:stretch;
+    padding:0;
+    overflow:hidden;
+  }
+  .window{
+    background:var(--face);
+    width:1000px;
+    max-width:100%;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+    transition: transform .3s ease, opacity .3s ease;
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+  }
+  .window.minimized{ transform:scale(0.04); opacity:0; transform-origin: bottom left; }
+  body.maximized .window{ width:98vw; }
+  body.embedded #app-window{
+    width:100%;
+    height:100%;
+    max-width:none;
+    box-shadow:none;
+  }
+  body.embedded .app-titlebar{ display:none; }
+  body.embedded #btn-min,
+  body.embedded #btn-max,
+  body.embedded #btn-close{ display:none; }
+
+  .title-bar{
+    background:linear-gradient(90deg,#000080,#1084d0);
+    color:#fff;
+    display:flex;
+    align-items:center;
+    padding:3px 4px;
+    font-weight:bold;
+    user-select:none;
+  }
+  .title-bar-icon{ width:16px; height:16px; margin-right:4px; flex-shrink:0; }
+  .title-bar-text{ flex:1; padding-left:2px; font-size:13px; letter-spacing:.2px; }
+  .title-bar-controls{ display:flex; gap:2px; }
+  .title-bar-controls button{
+    width:18px; height:16px; background:var(--face); border:none;
+    box-shadow: inset -1px -1px 0 #000,inset 1px 1px 0 #fff,inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+    font-size:11px; line-height:1; cursor:pointer; padding:0; font-weight:bold;
+  }
+  .title-bar-controls button:active{
+    box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
+  }
+
+  .menu-bar{ display:flex; background:var(--face); border-bottom:1px solid var(--shadow); padding:2px 2px; position:relative; user-select:none; }
+  .menu-item{ padding:3px 8px; cursor:pointer; position:relative; }
+  .menu-item:hover, .menu-item.open{ background:#000080; color:#fff; }
+  .dropdown{
+    display:none; position:absolute; top:100%; left:0; background:var(--face);
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+    min-width:180px; z-index:30;
+  }
+  .menu-item.open .dropdown{ display:block; }
+  .dropdown-item{ padding:5px 12px; white-space:nowrap; color:#000; }
+  .dropdown-item:hover{ background:#000080; color:#fff; }
+  .dropdown-sep{ height:1px; background:var(--shadow); margin:2px 1px; box-shadow:0 1px 0 #fff; }
+  .dropdown-header{ padding:3px 12px; font-size:10px; color:#555; }
+
+  .toolbar{ display:flex; gap:6px; padding:6px; border-bottom:1px solid var(--shadow); flex-wrap:wrap; align-items:center; }
+  .btn95{
+    background:var(--face); border:none;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+    padding:5px 12px; font-family:inherit; font-size:12px; cursor:pointer; color:#000;
+  }
+  .mode-btn{ display:inline-block; }
+  .mode-btn.active{
+    box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
+    font-weight:bold;
+  }
+  body:not(.mobile-text-mode) .text-settings-col{ display:none; }
+  body.mobile-text-mode .controls-col:not(.text-settings-col){ display:none; }
+  .btn95:active{
+    box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
+  }
+  #btn-randomize{
+    background:var(--rnd-bg, linear-gradient(180deg, #ffe58a 0%, #f3d250 100%));
+    color:var(--rnd-color, #3f2a00);
+    font-weight:bold;
+  }
+  #btn-randomize:active{
+    background:var(--rnd-bg-active, linear-gradient(180deg, #f3d250 0%, #e0bb35 100%));
+  }
+
+  .main-area{ display:flex; flex-direction:row; gap:8px; padding:8px; flex:1; min-height:0; overflow:auto; }
+  .canvas-panel{
+    flex:1 1 auto; min-width:0; min-height:80px; background:#000;
+    display:flex; align-items:center; justify-content:center; position:relative; overflow:auto;
+  }
+  .canvas-panel.onboarding::after{
+    content:'';
+    position:absolute;
+    inset:0;
+    background:rgba(128,128,128,0.1);
+    pointer-events:none;
+  }
+  .sunken{ box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
+  #preview-canvas{ max-width:100%; max-height:100%; image-rendering:auto; transform-origin:center center; flex-shrink:0; }
+  #preview-canvas.text-drag-ready{ cursor:move; }
+  #preview-canvas.text-dragging{ cursor:grabbing; }
+  .drop-hint{ position:absolute; bottom:8px; color:#999; text-align:center; font-size:12px; pointer-events:none; line-height:1.6; }
+  .canvas-panel.drag-over{ outline:2px dashed #1084d0; outline-offset:-6px; }
+
+  .controls-panel{ display:flex; flex:0 0 380px; min-width:0; min-height:0; gap:10px; flex-direction:column; overflow-y:auto; overflow-x:hidden; }
+  .controls-col{ flex:0 0 auto; display:flex; flex-direction:column; min-width:0; }
+  .control-row{ display:flex; align-items:center; gap:6px; margin:5px 0; font-size:11px; }
+  .control-row label{ width:80px; flex-shrink:0; }
+  .control-row input[type=checkbox]{ margin:0; cursor:pointer; }
+  .control-row input[type=range]{ flex:1; }
+  .control-row span{ display:none; }
+  select{ font-family:inherit; font-size:11px; background:#fff; box-shadow: inset -1px -1px 0 #fff, inset 1px 1px 0 #808080; border:none; padding:3px; flex:1; }
+
+  /* Per-item toggle: the control's own name doubles as its on/off switch */
+  .item-toggle{
+    width:80px; flex-shrink:0; text-align:left; font-family:inherit; font-size:11px;
+    background:var(--face); color:#000; border:none; cursor:pointer; padding:3px 5px;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+  }
+  .item-toggle.active{
+    box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
+  }
+  .control-row.row-active input[type=range]::-webkit-slider-runnable-track{ background:var(--row-color,#a9c6f5); }
+  .control-row.row-active input[type=range]::-moz-range-track{ background:var(--row-color,#a9c6f5); }
+  .control-row.row-active input[type=range]::-webkit-slider-thumb{ background:var(--row-color,#e6f0ff); }
+  .control-row.row-active input[type=range]::-moz-range-thumb{ background:var(--row-color,#e6f0ff); }
+  .control-row.row-active select{ background:color-mix(in srgb, var(--row-color,#eef4ff) 35%, white); }
+
+  /* Sub-group bracket: left [ bracket to visually group contingent sliders */
+  .sub-group{ position:relative; padding-left:9px; margin-left:2px; }
+  .sub-group::before{
+    content:''; position:absolute; left:1px; top:6px; bottom:6px;
+    width:4px;
+    border-left:1px solid #aaa; border-top:1px solid #aaa; border-bottom:1px solid #aaa;
+  }
+
+  input[type=range]{ -webkit-appearance:none; height:16px; background:transparent; cursor:pointer; }
+  input[type=range]::-webkit-slider-runnable-track{ height:4px; background:var(--shadow); box-shadow: inset 1px 1px 0 #000; }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:12px; height:16px; margin-top:-6px;
+    background:var(--face);
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+  }
+  input[type=range]::-moz-range-track{ height:4px; background:var(--shadow); }
+  input[type=range]::-moz-range-thumb{
+    width:12px; height:16px; border:none; background:var(--face);
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+  }
+
+  .status-bar{ display:flex; border-top:1px solid var(--hi); }
+  .status-field{ flex:1; padding:3px 8px; box-shadow: inset 1px 1px 0 #808080, inset -1px -1px 0 #fff; margin:3px; font-size:11px; }
+  .status-field:last-child{ flex:0 0 auto; min-width:120px; }
+  .zoom-control{ display:flex; align-items:center; gap:6px; }
+  .toolbar .zoom-control{ margin-left:auto; padding-left:4px; }
+  .zoom-control input[type=range]{ width:92px; cursor:pointer; }
+  .zoom-control span:last-child{ width:36px; text-align:right; flex-shrink:0; }
+  .palette-system.row-active select{
+    background:ButtonFace;
+    color:ButtonText;
+  }
+
+  @media (max-width: 900px) {
+    .main-area{ flex-direction:column; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+    .canvas-panel{ flex:0 0 auto; min-height:240px; }
+    .controls-panel{ flex:0 0 auto; width:auto; min-height:auto; overflow:visible; }
+    .controls-col{ flex:0 0 auto; }
+  }
+
+  .modal-overlay{ display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); align-items:center; justify-content:center; z-index:100; }
+  .modal-overlay.show{ display:flex; }
+  .window.modal{ width:360px; }
+  #about-overlay .modal-body{ gap:0; }
+  .modal-body{ padding:16px; display:flex; gap:14px; align-items:flex-start; }
+  .modal-icon{ width:32px; height:32px; flex-shrink:0; }
+  .modal-text{ flex:1; }
+  .modal-text h3{ margin:0 0 6px 0; font-size:14px; }
+  .modal-text p{ margin:4px 0; font-size:11px; line-height:1.5; }
+  .modal-actions{ display:flex; gap:8px; justify-content:flex-end; padding:0 16px 14px; }
+
+  .diary-lastswatch{
+    width:26px; height:26px; flex-shrink:0;
+    background:var(--face);
+    cursor:default;
+  }
+  #diary-overlay .window.modal{ width:440px; max-width:92vw; }
+  .diary-winbody{
+    display:flex; flex-direction:column; padding:6px; flex:1; min-height:0; overflow:hidden;
+  }
+  .diary-grid{
+    display:grid; grid-template-columns:repeat(6,1fr);
+    gap:4px; padding:4px; overflow-y:auto; align-content:start;
+    max-height:360px; min-height:60px;
+  }
+  .diary-swatch{
+    position:relative; aspect-ratio:1; cursor:default;
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+    overflow:hidden; border:1px solid rgba(0,0,0,0.25);
+    padding:0 3px 4px; user-select:none;
+  }
+  .diary-swatch.empty{
+    background:var(--face) !important; border:1px dashed var(--shadow) !important; opacity:0.35;
+  }
+  .dsw-hex{ font-size:9px; font-weight:bold; text-align:center; line-height:1.3; word-break:break-all; }
+  .dsw-rgb{ font-size:8px; text-align:center; line-height:1.3; word-break:break-all; }
+  .diary-footer{
+    display:flex; align-items:center; gap:8px; padding:4px 4px 2px; flex:0 0 auto;
+  }
+  /* ---- Advanced text overlay + distortion additions ---- */
+  .ctrl-section-label {
+    font-size:10px; color:#555; padding:4px 5px 2px; margin:6px 0 2px;
+    border-top:1px solid var(--shadow); box-shadow:0 1px 0 var(--hi);
+    user-select:none; text-align:center; font-style:italic;
+  }
+  .text-input-95 {
+    flex:1; font-family:inherit; font-size:11px; padding:2px 4px;
+    background:#fff; border:none;
+    box-shadow:inset 1px 1px 0 #808080, inset -1px -1px 0 #fff;
+  }
+  .text-layer-stack{ display:flex; flex-direction:column; gap:5px; width:100%; }
+  .text-layer-row{ margin:0; }
+  .text-layer-select{
+    width:22px; height:22px; flex:0 0 22px; padding:0;
+    font-family:inherit; font-size:11px; line-height:1; cursor:pointer;
+    background:var(--face); border:none;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+  }
+  .text-layer-select.active{
+    box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
+  }
+  .text-layer-font-select{
+    flex:0 0 108px;
+    min-width:84px;
+    font-size:10px;
+  }
+  .text-layer-blend-select{
+    flex:0 0 92px;
+    min-width:72px;
+    font-size:10px;
+  }
+  .text-layer-text{
+    flex:1;
+    min-width:0;
+  }
+  .text-layer-icon-btn{
+    width:22px;
+    min-width:22px;
+    height:22px;
+    padding:0;
+    font-size:12px;
+    line-height:1;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .text-layer-icon-btn svg{
+    width:12px;
+    height:12px;
+    display:block;
+  }
+  .text-layer-del-btn{ font-size:11px; }
+  .text-layer-add-row{ margin-top:2px; }
+  .text-layer-add-btn{ width:22px; min-width:22px; padding:3px 0; font-weight:bold; }
+  input[type=color] {
+    flex:1; height:28px; min-height:28px; padding:1px 2px; border:none; cursor:pointer;
+    background:#fff;
+    box-shadow:inset 1px 1px 0 #808080, inset -1px -1px 0 #fff;
+  }
+
+  /* Text color diary popup */
+  #text-color-diary-popup {
+    display:none; position:fixed; z-index:300; background:var(--face);
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+    padding:4px;
+  }
+  #text-color-diary-popup.show { display:block; }
+  .tcd-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:3px; }
+  .tcd-swatch {
+    width:22px; height:22px; cursor:pointer; border:1px solid rgba(0,0,0,0.25);
+  }
+  .tcd-swatch:hover { outline:2px solid #000080; outline-offset:-1px; }
+  .tcd-empty { width:22px; height:22px; background:var(--face); border:1px dashed var(--shadow); opacity:0.3; }
+
+  /* Multi-select indicator for text layers */
+  .text-layer-select.multi-selected {
+    background: #c8d8f0;
+    box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
+  }
+
+  #diary-ctx-menu,
+  #app-ctx-menu{
+    position:fixed; z-index:250; min-width:140px; padding:2px; display:none;
+    background:var(--face);
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+  }
+  .ctx-menu-option{ padding:4px 10px; cursor:pointer; white-space:nowrap; }
+  .ctx-menu-option:hover{ background:#000080; color:#fff; }
+  .ctx-menu-sep{ height:1px; background:var(--shadow); box-shadow:0 1px 0 #fff; margin:3px 2px; }
+</style>
+<link rel="stylesheet" href="../mobile.css">
+</head>
+<body>
+
+  <div class="window" id="app-window">
+    <div class="title-bar app-titlebar">
+      <svg class="title-bar-icon" viewBox="0 0 16 16"><rect width="16" height="16" fill="#c0c0c0"/><rect x="1" y="1" width="14" height="14" fill="#000080"/><circle cx="4" cy="4" r="1" fill="#fff"/><circle cx="9" cy="3" r="1" fill="#ffd76e"/><circle cx="12" cy="7" r="1.2" fill="#ff6ec7"/><circle cx="5" cy="9" r="1" fill="#6ec7ff"/><circle cx="11" cy="11" r="1" fill="#fff"/><circle cx="3" cy="12" r="1" fill="#ffd76e"/></svg>
+      <div class="title-bar-text">RLD — Record Label Designer</div>
+      <div class="title-bar-controls">
+        <button id="btn-min" title="Minimize">_</button>
+        <button id="btn-max" title="Maximize">&#9633;</button>
+        <button id="btn-close" title="Close">&times;</button>
+      </div>
+    </div>
+
+    <div class="menu-bar">
+      <div class="menu-item" data-menu="file">File
+        <div class="dropdown">
+          <div class="dropdown-header" id="recent-header" style="display:none;">Open Recent</div>
+          <div id="recent-list"></div>
+          <div class="dropdown-sep" id="recent-sep" style="display:none;"></div>
+          <div class="dropdown-item" id="mi-load">Load Image</div>
+          <div class="dropdown-sep"></div>
+          <div class="dropdown-item" id="mi-save">Save</div>
+          <div class="dropdown-item" id="mi-export">Export to Desktop</div>
+          <div class="dropdown-sep"></div>
+          <div class="dropdown-item" id="mi-reset">Reset</div>
+          <div class="dropdown-sep"></div>
+          <div class="dropdown-item" id="mi-quit">Quit</div>
+        </div>
+      </div>
+      <div class="menu-item" id="menu-about">About</div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn95" id="btn-load">Load Image</button>
+      <button class="btn95" id="btn-save">Save</button>
+      <button class="btn95" id="btn-randomize">Randomize</button>
+      <button class="btn95" id="btn-reset">Reset</button>
+      <button class="btn95" id="btn-off">Off</button>
+      <button class="btn95 mode-btn" id="mode-text-btn">TEXT</button>
+      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
+      <div class="zoom-control">
+        <span>Zoom</span>
+        <input type="range" id="zoom-slider" min="25" max="300" step="5" value="100">
+        <span id="zoom-val">100%</span>
+      </div>
+      <input type="file" id="file-input" accept="image/*" hidden>
+      <input type="file" id="font-upload-input" accept=".ttf,.otf,.woff,.woff2" hidden>
+      <select id="text-font" hidden>
+        <option value="Impact">Impact</option>
+        <option value="Arial Black">Arial Black</option>
+        <option value="Arial">Arial</option>
+        <option value="Georgia">Georgia</option>
+        <option value="Courier New">Courier New</option>
+        <option value="Verdana">Verdana</option>
+        <option value="Times New Roman">Times New Roman</option>
+        <option value="Tahoma">Tahoma</option>
+        <option value="Comic Sans MS">Comic Sans MS</option>
+        <option value="Trebuchet MS">Trebuchet MS</option>
+        <option value="__upload__">Upload Font…</option>
+      </select>
+      <select id="text-blend" hidden>
+        <option value="normal">Normal</option>
+        <option value="additive">Additive</option>
+        <option value="subtractive">Subtractive</option>
+        <option value="exclusion">Exclusion</option>
+        <option value="division">Division</option>
+      </select>
+    </div>
+
+    <div class="main-area">
+      <div class="canvas-panel sunken" id="canvas-panel">
+        <canvas id="preview-canvas"></canvas>
+        <div class="drop-hint" id="drop-hint">Drop to import photo</div>
+      </div>
+
+      <div class="controls-panel">
+        <div class="controls-col">
+          <div class="control-row row-active" style="--row-color:#F5C842;">
+            <button type="button" class="item-toggle active" data-target="image-exposure" data-off="50">Exposure</button>
+            <input type="range" id="image-exposure" aria-label="Exposure" min="0" max="100" value="50">
+            <span id="image-exposure-val">50</span>
+          </div>
+          <div class="control-row palette-system topo-setting" style="--row-color:#E8834E;">
+            <button type="button" class="item-toggle active" data-target="topo-palette" data-off="survey">Palette</button>
+            <select id="topo-palette">
+              <option value="survey" selected>Survey</option>
+              <option value="classic">Classic Topo</option>
+              <option value="thermal">Thermal</option>
+              <option value="mono">Mono Lines</option>
+            </select>
+          </div>
+          <div class="control-row topo-setting" style="--row-color:#F3D250;">
+            <button type="button" class="item-toggle active" data-target="topo-levels" data-off="4">Color Bands</button>
+            <input type="range" id="topo-levels" min="2" max="8" value="4">
+            <span id="topo-levels-val">4</span>
+          </div>
+          <div class="control-row topo-setting" style="--row-color:#C0392B;">
+            <button type="button" class="item-toggle active" data-target="topo-spacing" data-off="14">Contour Gap</button>
+            <input type="range" id="topo-spacing" min="4" max="40" value="14">
+            <span id="topo-spacing-val">14</span>
+          </div>
+          <div class="control-row topo-setting" style="--row-color:#D9534F;">
+            <button type="button" class="item-toggle active" data-target="topo-thickness" data-off="1">Line Weight</button>
+            <input type="range" id="topo-thickness" min="1" max="4" value="1">
+            <span id="topo-thickness-val">1</span>
+          </div>
+          <div class="control-row topo-setting" style="--row-color:#8B7EC8;">
+            <button type="button" class="item-toggle" data-target="topo-strength" data-off="0">Strength</button>
+            <input type="range" id="topo-strength" min="0" max="100" value="100">
+            <span id="topo-strength-val">100</span>
+          </div>
+          <div class="control-row" style="--row-color:#7DDBD3;">
+            <button type="button" class="item-toggle active" data-target="scan-spacing" data-off="2">Spacing</button>
+            <input type="range" id="scan-spacing" min="1" max="6" value="2">
+            <span id="scan-spacing-val">2</span>
+          </div>
+          <div class="control-row" style="--row-color:#C7D66E;">
+            <button type="button" class="item-toggle" data-target="dither-levels" data-off="4">Levels</button>
+            <input type="range" id="dither-levels" min="2" max="8" value="4">
+            <span id="dither-levels-val">4</span>
+          </div>
+          <div class="control-row" style="--row-color:#8FC3E8;">
+            <button type="button" class="item-toggle active" data-target="grain-intensity" data-off="0">Intensity</button>
+            <input type="range" id="grain-intensity" min="0" max="100" value="35">
+            <span id="grain-intensity-val">35</span>
+          </div>
+          <div class="control-row" style="--row-color:#7B7FD4;">
+            <button type="button" class="item-toggle active" data-target="grain-size" data-off="1">Grain Size</button>
+            <input type="range" id="grain-size" min="1" max="10" value="1">
+            <span id="grain-size-val">1</span>
+          </div>
+          <div class="control-row" style="--row-color:#ADA8E4;">
+            <button type="button" class="item-toggle" data-target="scan-intensity" data-off="0">Scanlines</button>
+            <input type="range" id="scan-intensity" min="0" max="100" value="40">
+            <span id="scan-intensity-val">40</span>
+          </div>
+          <div class="control-row" style="--row-color:#3D8080;">
+            <button type="button" class="item-toggle active" data-target="echo-amount" data-off="0">Motion Echo</button>
+            <input type="range" id="echo-amount" min="0" max="100" value="50">
+            <span id="echo-amount-val">50</span>
+          </div>
+          <div class="control-row" style="--row-color:#5FADAD;">
+            <button type="button" class="item-toggle" data-target="moire-amount" data-off="0">Moire</button>
+            <input type="range" id="moire-amount" min="0" max="100" value="45">
+            <span id="moire-amount-val">45</span>
+          </div>
+          <div class="sub-group">
+          <div class="control-row" style="--row-color:#CC3F9E;">
+            <button type="button" class="item-toggle active" data-target="moire-scale" data-off="50">Moire Scale</button>
+            <input type="range" id="moire-scale" min="0" max="100" value="50">
+            <span id="moire-scale-val">50</span>
+          </div>
+          </div>
+        </div>
+
+        <div class="controls-col">
+          <div class="control-row" style="--row-color:#A0CC6B;">
+            <button type="button" class="item-toggle" data-target="scan-chroma" data-off="0">Chroma Shift</button>
+            <input type="range" id="scan-chroma" min="0" max="10" value="2">
+            <span id="scan-chroma-val">2</span>
+          </div>
+          <div class="control-row" style="--row-color:#4DAE8B;">
+            <button type="button" class="item-toggle" data-target="scan-tracking" data-off="0">Tracking</button>
+            <input type="range" id="scan-tracking" min="0" max="100" value="15">
+            <span id="scan-tracking-val">15</span>
+          </div>
+          <div class="control-row" style="--row-color:#5AAEDE;">
+            <button type="button" class="item-toggle" data-target="scan-vignette" data-off="0">Vignette</button>
+            <input type="range" id="scan-vignette" min="0" max="100" value="20">
+            <span id="scan-vignette-val">20</span>
+          </div>
+          <div class="control-row" style="--row-color:#6673D0;">
+            <button type="button" class="item-toggle" data-target="scan-tear" data-off="0">Screen Tear</button>
+            <input type="range" id="scan-tear" min="0" max="100" value="0">
+            <span id="scan-tear-val">0</span>
+          </div>
+          <div class="sub-group">
+          <div class="control-row" style="--row-color:#E8A96E;">
+            <button type="button" class="item-toggle active" data-target="scan-tear-shift" data-off="30">Tear Shift %</button>
+            <input type="range" id="scan-tear-shift" min="5" max="60" value="30">
+            <span id="scan-tear-shift-val">30</span>
+          </div>
+          <div class="control-row" style="--row-color:#F3E68C;">
+            <button type="button" class="item-toggle active" data-target="scan-tear-asym" data-off="0">Asymmetry</button>
+            <input type="range" id="scan-tear-asym" min="-100" max="100" value="0">
+            <span id="scan-tear-asym-val">0</span>
+          </div>
+          </div>
+          <div class="control-row" style="--row-color:#E85D75;">
+            <button type="button" class="item-toggle" data-target="scan-vmisalign" data-off="0">V-Misalign</button>
+            <input type="range" id="scan-vmisalign" min="0" max="100" value="55">
+            <span id="scan-vmisalign-val">55</span>
+          </div>
+          <div class="control-row" style="--row-color:#A9781F;">
+            <button type="button" class="item-toggle active" data-target="echo-trail" data-off="40">Echo Trail</button>
+            <input type="range" id="echo-trail" min="0" max="100" value="40">
+            <span id="echo-trail-val">40</span>
+          </div>
+          <div class="control-row" style="--row-color:#3A7A4A;">
+            <button type="button" class="item-toggle" data-target="infrared" id="infrared-toggle">Infrared</button>
+          </div>
+          <div class="control-row" style="--row-color:#F5C518;">
+            <button type="button" class="item-toggle" data-target="vm-amount" data-off="0">Vending Machine</button>
+            <input type="range" id="vm-amount" min="0" max="100" value="75">
+            <span id="vm-amount-val">75</span>
+          </div>
+          <div class="sub-group">
+          <div class="control-row" style="--row-color:#E8A800;">
+            <button type="button" class="item-toggle active" data-target="vm-dot-size" data-off="40">Dot Size</button>
+            <input type="range" id="vm-dot-size" min="0" max="100" value="40">
+            <span id="vm-dot-size-val">40</span>
+          </div>
+          <div class="control-row" style="--row-color:#D48800;">
+            <button type="button" class="item-toggle active" data-target="vm-spacing" data-off="80">Dot Spacing</button>
+            <input type="range" id="vm-spacing" min="80" max="100" value="90">
+            <span id="vm-spacing-val">90</span>
+          </div>
+          <div class="control-row" style="--row-color:#B86A00;">
+            <button type="button" class="item-toggle" data-target="vm-glow" data-off="0">Backlight</button>
+            <input type="range" id="vm-glow" min="0" max="100" value="25">
+            <span id="vm-glow-val">25</span>
+          </div>
+          <div class="control-row" style="--row-color:#9A5200;">
+            <button type="button" class="item-toggle" data-target="vm-chroma" data-off="0">Chroma</button>
+            <input type="range" id="vm-chroma" min="0" max="100" value="50">
+            <span id="vm-chroma-val">50</span>
+          </div>
+          </div>
+        </div>
+
+        <div class="controls-col text-settings-col">
+          <div class="ctrl-section-label">— Text Settings —</div>
+          <div class="control-row">
+            <label style="width:80px;flex-shrink:0;font-size:11px;">Color</label>
+            <input type="color" id="text-color" value="#ffffff">
+            <button type="button" class="btn95" id="text-color-diary-btn" style="padding:3px 6px;font-size:10px;flex-shrink:0;white-space:nowrap;" title="Pick from Color Diary">Diary</button>
+          </div>
+          <div class="control-row">
+            <div id="text-layer-list" class="text-layer-stack"></div>
+          </div>
+          <div class="control-row text-layer-add-row">
+            <button type="button" class="btn95 text-layer-add-btn" id="text-layer-add-btn" title="Add text layer">+</button>
+          </div>
+          <div class="control-row" style="--row-color:#E8C890;">
+            <label style="width:80px;flex-shrink:0;font-size:11px;">Font Size</label>
+            <input type="range" id="text-size" min="8" max="200" value="48">
+            <span id="text-size-val">48</span>
+          </div>
+          <div class="control-row" style="--row-color:#D0E8A8;">
+            <label style="width:80px;flex-shrink:0;font-size:11px;" id="lbl-scale-x">H-Stretch</label>
+            <input type="range" id="text-scale-x" min="10" max="500" value="100" aria-labelledby="lbl-scale-x">
+            <span id="text-scale-x-val">100</span>
+          </div>
+          <div class="control-row" style="--row-color:#A8D0E8;">
+            <label style="width:80px;flex-shrink:0;font-size:11px;" id="lbl-scale-y">V-Stretch</label>
+            <input type="range" id="text-scale-y" min="10" max="500" value="100" aria-labelledby="lbl-scale-y">
+            <span id="text-scale-y-val">100</span>
+          </div>
+          <div class="control-row" style="--row-color:#E8A0C8;">
+            <label style="width:80px;flex-shrink:0;font-size:11px;">Rotation</label>
+            <input type="range" id="text-rotation" min="-180" max="180" value="0">
+            <span id="text-rotation-val">0</span>
+          </div>
+          <div class="control-row" style="--row-color:#C8A0E8;">
+            <label style="width:80px;flex-shrink:0;font-size:11px;">Text Opacity</label>
+            <input type="range" id="text-opacity" min="0" max="100" value="100">
+            <span id="text-opacity-val">100</span>
+          </div>
+          <div class="control-row" style="--row-color:#B0D890;">
+            <button type="button" class="item-toggle" data-target="fx-stretch" data-off="0">Stretch</button>
+            <input type="range" id="fx-stretch" min="0" max="100" value="50">
+            <span id="fx-stretch-val">50</span>
+          </div>
+          <div class="control-row" style="--row-color:#90C8D8;">
+            <button type="button" class="item-toggle" data-target="fx-warp" data-off="0">Warp</button>
+            <input type="range" id="fx-warp" min="0" max="100" value="50">
+            <span id="fx-warp-val">50</span>
+          </div>
+          <div class="control-row" style="--row-color:#D890A0;">
+            <button type="button" class="item-toggle" data-target="fx-vtear" data-off="0">V-Tear</button>
+            <input type="range" id="fx-vtear" min="0" max="100" value="50">
+            <span id="fx-vtear-val">50</span>
+          </div>
+          <div class="control-row" style="--row-color:#D8B090;">
+            <button type="button" class="item-toggle" data-target="fx-htear" data-off="0">H-Tear</button>
+            <input type="range" id="fx-htear" min="0" max="100" value="50">
+            <span id="fx-htear-val">50</span>
+          </div>
+          <div class="control-row" style="--row-color:#9090C8;">
+            <button type="button" class="item-toggle active" data-target="fx-opacity" data-off="100">Img Opacity</button>
+            <input type="range" id="fx-opacity" min="0" max="100" value="100">
+            <span id="fx-opacity-val">100</span>
+          </div>
+          <div class="control-row" style="--row-color:#F080A0;">
+            <button type="button" class="item-toggle" data-target="fx-glitch" data-off="0">Glitch</button>
+            <input type="range" id="fx-glitch" min="0" max="100" value="50">
+            <span id="fx-glitch-val">50</span>
+          </div>
+          <div class="control-row" style="--row-color:#A0C0F0;">
+            <button type="button" class="item-toggle" data-target="fx-dissolve" data-off="0">Dissolve</button>
+            <input type="range" id="fx-dissolve" min="0" max="100" value="50">
+            <span id="fx-dissolve-val">50</span>
+          </div>
+          <div class="control-row" style="--row-color:#C0A880;">
+            <button type="button" class="item-toggle" data-target="fx-txtgrain" data-off="0">Text Grain</button>
+            <input type="range" id="fx-txtgrain" min="0" max="100" value="50">
+            <span id="fx-txtgrain-val">50</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div hidden aria-hidden="true">
+    <span id="status-main">Ready</span>
+    <span id="status-dims">&mdash; &times; &mdash; px</span>
+  </div>
+
+  <div id="text-color-diary-popup" role="dialog" aria-label="Color Diary Picker" aria-modal="true">
+    <div class="tcd-grid" id="tcd-grid"></div>
+  </div>
+
+  <div class="modal-overlay" id="about-overlay">
+    <div class="window modal">
+      <div class="modal-body">
+        <div class="modal-text">
+        </div>
+      </div>
+      <div class="modal-actions"><button class="btn95" id="about-ok">OK</button></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="exit-overlay">
+    <div class="window modal">
+      <div class="title-bar">
+        <div class="title-bar-text">RLD</div>
+      </div>
+      <div class="modal-body">
+        <svg class="modal-icon" viewBox="0 0 16 16"><rect width="16" height="16" fill="#c0c0c0"/><path d="M8 2 L14 13 L2 13 Z" fill="#ffd700" stroke="#000" stroke-width="0.5"/><rect x="7.3" y="6" width="1.4" height="4" fill="#000"/><rect x="7.3" y="10.5" width="1.4" height="1.4" fill="#000"/></svg>
+        <div class="modal-text">
+          <h3>Close RLD?</h3>
+          <p>This is a browser app &mdash; there's nothing to save except your PNG export. Reset all effects instead?</p>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn95" id="exit-cancel">Cancel</button>
+        <button class="btn95" id="exit-reset">Reset All</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="diary-overlay">
+    <div class="window modal">
+      <div class="title-bar">
+        <div class="title-bar-text">Color Diary</div>
+        <div class="title-bar-controls">
+          <button id="diary-close-btn" title="Close">&times;</button>
+        </div>
+      </div>
+      <div class="diary-winbody">
+        <div id="diary-grid" class="diary-grid"></div>
+        <div class="diary-footer">
+          <span id="diary-count" style="font-size:11px;">0 / 100</span>
+          <button class="btn95" id="diary-clear-btn" style="margin-left:auto;">Clear All</button>
+          <button class="btn95" id="diary-export-btn">Export JPG</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="diary-ctx-menu">
+    <div class="ctx-menu-option" id="diary-copy-hex-btn">Copy Hex</div>
+    <div class="ctx-menu-sep"></div>
+    <div class="ctx-menu-option" id="diary-delete-btn">Delete</div>
+  </div>
+  <div id="app-ctx-menu">
+    <div class="ctx-menu-option" id="app-add-diary-btn">Add to Diary</div>
+  </div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const embeddedMode = new URLSearchParams(window.location.search).get('embedded') === '1' || window.self !== window.top;
+    const DEFAULT_IMAGE_NAME = 'blank-label.png';
+  const DIARY_KEY = 'echo-trail.diary';
+  const DIARY_MAX = 100;
+  const DIARY_EXPORT_COLS = 6;
+  const DIARY_SW = 110, DIARY_SH = 110, DIARY_GAP = 6, DIARY_PAD = 16, DIARY_HEADER = 36;
+  const DIARY_JPEG_QUALITY = 0.92;
+  const LUM_R = 0.299, LUM_G = 0.587, LUM_B = 0.114, LUM_THRESH = 0.55;
+  let diaryColors;
+  try { diaryColors = JSON.parse(localStorage.getItem(DIARY_KEY)) || []; }
+  catch(e) { console.warn('echo-trail: failed to load diary from localStorage', e); diaryColors = []; }
+  let diaryLastColor = null;
+  let diaryCtxIdx = -1;
+  let diaryCtxColor = null;
+  let appCtxColor = null;
+  let onboardingActive = false;
+
+  function rgbToHex(rgb){
+    return '#' + rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
+  }
+
+  function clamp(v,min,max){ return v<min?min:(v>max?max:v); }
+
+  function diarySwatchTextColor(r,g,b){
+    return (LUM_R*r + LUM_G*g + LUM_B*b)/255 > LUM_THRESH ? '#000' : '#fff';
+  }
+
+  function saveDiaryColors(){
+    localStorage.setItem(DIARY_KEY, JSON.stringify(diaryColors));
+  }
+
+  function renderDiary(){
+    const grid = $('diary-grid');
+    $('diary-count').textContent = diaryColors.length + ' / ' + DIARY_MAX;
+    grid.innerHTML = '';
+    diaryColors.forEach((c, idx)=>{
+      const tc = diarySwatchTextColor(c.r, c.g, c.b);
+      const div = document.createElement('div');
+      div.className = 'diary-swatch';
+      div.style.background = c.hex;
+      div.title = c.hex + ' — right-click to delete';
+      const hexSpan = document.createElement('span');
+      hexSpan.className = 'dsw-hex';
+      hexSpan.style.color = tc;
+      hexSpan.textContent = c.hex;
+      const rgbSpan = document.createElement('span');
+      rgbSpan.className = 'dsw-rgb';
+      rgbSpan.style.color = tc;
+      rgbSpan.textContent = c.r + ',' + c.g + ',' + c.b;
+      div.appendChild(hexSpan);
+      div.appendChild(rgbSpan);
+      div.addEventListener('contextmenu', e=>{
+        e.preventDefault(); e.stopPropagation();
+        diaryCtxIdx = idx; diaryCtxColor = c;
+        const menu = $('diary-ctx-menu');
+        menu.style.left = e.clientX + 'px'; menu.style.top = e.clientY + 'px';
+        menu.style.display = 'block';
+      });
+      grid.appendChild(div);
+    });
+    for(let i=diaryColors.length; i<DIARY_MAX; i++){
+      const div = document.createElement('div');
+      div.className = 'diary-swatch empty';
+      grid.appendChild(div);
+    }
+  }
+
+  function hideDiaryCtxMenu(){
+    $('diary-ctx-menu').style.display = 'none';
+    diaryCtxIdx = -1; diaryCtxColor = null;
+  }
+
+  function showAppCtxMenu(e, color){
+    appCtxColor = color;
+    const menu = $('app-ctx-menu');
+    menu.style.left = e.clientX + 'px';
+    menu.style.top = e.clientY + 'px';
+    menu.style.display = 'block';
+  }
+
+  function hideAppCtxMenu(){
+    $('app-ctx-menu').style.display = 'none';
+    appCtxColor = null;
+  }
+
+  function openDiary(){
+    renderDiary();
+    $('diary-overlay').classList.add('show');
+  }
+
+  function closeDiary(){
+    $('diary-overlay').classList.remove('show');
+    hideDiaryCtxMenu();
+  }
+
+  function addToDiary(color){
+    if(!color) return;
+    if(diaryColors.length >= DIARY_MAX){ alert(`Diary is full (${DIARY_MAX} colors max). Delete some to add more.`); return; }
+    diaryColors.push({ hex: color.hex, r: color.r, g: color.g, b: color.b });
+    saveDiaryColors();
+    if($('diary-overlay').classList.contains('show')) renderDiary();
+  }
+
+  function setLastClickedColor(r, g, b){
+    const hex = rgbToHex([r, g, b]);
+    diaryLastColor = { r, g, b, hex };
+  }
+
+  function samplePreviewColor(clientX, clientY){
+    if(!previewCanvas.width || !previewCanvas.height) return null;
+    const rect = previewCanvas.getBoundingClientRect();
+    if(!rect.width || !rect.height) return null;
+    const canvasPixelX = Math.max(0, Math.min(previewCanvas.width - 1, Math.floor((clientX - rect.left) * previewCanvas.width / rect.width)));
+    const canvasPixelY = Math.max(0, Math.min(previewCanvas.height - 1, Math.floor((clientY - rect.top) * previewCanvas.height / rect.height)));
+    const px = previewCanvas.getContext('2d').getImageData(canvasPixelX, canvasPixelY, 1, 1).data;
+    return { r: px[0], g: px[1], b: px[2], hex: rgbToHex([px[0], px[1], px[2]]) };
+  }
+
+  function fallbackCopy(text){
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    try{ document.execCommand('copy'); }
+    catch(err){ console.warn('echo-trail: fallback copy failed', err); }
+    document.body.removeChild(ta);
+  }
+
+  function copyToClipboard(text){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).catch(err=>{
+        console.warn('echo-trail: clipboard api failed, using fallback copy', err);
+        fallbackCopy(text);
+      });
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function diaryTimestampTag(){
+    const now = new Date();
+    return now.getFullYear() + String(now.getMonth()+1).padStart(2,'0') + String(now.getDate()).padStart(2,'0') + '-' +
+           String(now.getHours()).padStart(2,'0') + String(now.getMinutes()).padStart(2,'0') + String(now.getSeconds()).padStart(2,'0');
+  }
+
+  // ---------- Bayer matrix ----------
+  function generateBayer(n){
+    if(n===2) return [[0,2],[3,1]];
+    const smaller = generateBayer(n/2);
+    const half = n/2;
+    const matrix = Array.from({length:n},()=>new Array(n));
+    for(let y=0;y<half;y++){
+      for(let x=0;x<half;x++){
+        const v = smaller[y][x];
+        matrix[y][x] = 4*v;
+        matrix[y][x+half] = 4*v+2;
+        matrix[y+half][x] = 4*v+3;
+        matrix[y+half][x+half] = 4*v+1;
+      }
+    }
+    return matrix;
+  }
+  const bayerCache = {};
+  function getBayer(n){
+    if(!bayerCache[n]) bayerCache[n] = generateBayer(n);
+    return bayerCache[n];
+  }
+
+  // ---------- Effects ----------
+  const TOPO_PALETTES = {
+    survey: {
+      stops: [[188,190,232],[120,140,220],[214,44,24],[255,214,0],[18,16,14]],
+      line: [230,40,10]
+    },
+    classic: {
+      stops: [[20,60,40],[70,120,50],[170,180,70],[150,110,60],[250,250,245]],
+      line: [70,45,20]
+    },
+    thermal: {
+      stops: [[10,10,90],[110,10,160],[220,30,90],[255,140,20],[255,240,60]],
+      line: [255,255,255]
+    },
+    mono: {
+      stops: [[250,250,248],[205,205,200],[150,150,146],[90,90,88],[15,15,15]],
+      line: [0,0,0]
+    }
+  };
+
+  function applyTopographic(data,width,height,opts){
+    const { levels, spacing, thickness, strength, paletteName } = opts;
+    const s = clamp(strength/100,0,1);
+    if(s<=0) return;
+    const palette = TOPO_PALETTES[paletteName] || TOPO_PALETTES.survey;
+    const stops = palette.stops;
+    const [lr,lg,lb] = palette.line;
+    for(let i=0;i<data.length;i+=4){
+      const r=data[i], g=data[i+1], b=data[i+2];
+      const lum = 0.299*r+0.587*g+0.114*b;
+      const band = clamp(Math.floor(lum/256*levels),0,levels-1);
+      const stopIdx = Math.min(stops.length-1, Math.floor(band/levels*stops.length));
+      let nr=stops[stopIdx][0], ng=stops[stopIdx][1], nb=stops[stopIdx][2];
+      const modv = Math.floor(lum) % spacing;
+      if(modv < thickness){ nr=lr; ng=lg; nb=lb; }
+      data[i]   = r*(1-s)+nr*s;
+      data[i+1] = g*(1-s)+ng*s;
+      data[i+2] = b*(1-s)+nb*s;
+    }
+  }
+
+  const INFRARED_LUMA_R = 0.299;
+  const INFRARED_LUMA_G = 0.587;
+  const INFRARED_LUMA_B = 0.114;
+  const INFRARED_COLOR_MAX = 255;
+  const INFRARED_TONE_PIVOT = 0.5;
+  const INFRARED_HIGHLIGHT_BOOST = 0.75;
+  const INFRARED_SHADOW_CRUSH = 0.40;
+  const INFRARED_GREEN_SATURATION = 0.20;
+  const INFRARED_BLUE_SATURATION = 1.55;
+
+  function applyExposure(data, exposure){
+    // exposure 0–100; 50 = base (multiplier 1.12), 0 = black, 100 = 2.24× bright
+    const m = (exposure / 50) * 1.12;
+    if(m === 1) return;
+    for(let i = 0; i < data.length; i += 4){
+      data[i]   = Math.min(255, data[i]   * m);
+      data[i+1] = Math.min(255, data[i+1] * m);
+      data[i+2] = Math.min(255, data[i+2] * m);
+    }
+  }
+
+  function applyInfrared(data, w, h){
+    // Pass 1: compute infrared tone-mapping into a temp buffer.
+    const toned = new Uint8ClampedArray(data.length);
+    for(let i=0;i<data.length;i+=4){
+      const srcR=data[i], srcG=data[i+1], srcB=data[i+2];
+      const lum=(INFRARED_LUMA_R*srcR+INFRARED_LUMA_G*srcG+INFRARED_LUMA_B*srcB)/INFRARED_COLOR_MAX;
+      const nd=Math.abs(lum-INFRARED_TONE_PIVOT)/INFRARED_TONE_PIVOT;
+      const tone=lum>=INFRARED_TONE_PIVOT
+        ?1+nd*INFRARED_HIGHLIGHT_BOOST
+        :1-nd*INFRARED_SHADOW_CRUSH;
+      const tR=clamp(srcR*tone,0,INFRARED_COLOR_MAX);
+      const tG=clamp(srcG*tone,0,INFRARED_COLOR_MAX);
+      const tB=clamp(srcB*tone,0,INFRARED_COLOR_MAX);
+      const gray=INFRARED_LUMA_R*tR+INFRARED_LUMA_G*tG+INFRARED_LUMA_B*tB;
+      const g=clamp(gray+(tG-gray)*INFRARED_GREEN_SATURATION,0,INFRARED_COLOR_MAX);
+      const b=clamp(gray+(tB-gray)*INFRARED_BLUE_SATURATION,0,INFRARED_COLOR_MAX);
+      toned[i]=0;
+      toned[i+1]=clamp(g*1.15,0,INFRARED_COLOR_MAX);
+      toned[i+2]=clamp(b*1.15,0,INFRARED_COLOR_MAX);
+      toned[i+3]=data[i+3];
+    }
+    // Pass 2: chromatic aberration at high-contrast edges.
+    // Gradient is computed from the toned luminance; G shifts right, B shifts left.
+    const CA_THRESHOLD=35, CA_MAX=3;
+    for(let y=0;y<h;y++){
+      for(let x=0;x<w;x++){
+        const idx=(y*w+x)*4;
+        const xm=Math.max(0,x-1), xp=Math.min(w-1,x+1);
+        const ym=Math.max(0,y-1), yp=Math.min(h-1,y+1);
+        const getL=(px,py)=>{const ii=(py*w+px)*4; return 0.587*toned[ii+1]+0.114*toned[ii+2];};
+        const gx=getL(xp,y)-getL(xm,y), gy=getL(x,yp)-getL(x,ym);
+        const edge=Math.min(Math.sqrt(gx*gx+gy*gy),255);
+        if(edge>CA_THRESHOLD){
+          const shift=Math.round((edge-CA_THRESHOLD)/(255-CA_THRESHOLD)*CA_MAX);
+          const gx2=clamp(x+shift,0,w-1), bx2=clamp(x-shift,0,w-1);
+          data[idx]=0;
+          data[idx+1]=toned[(y*w+gx2)*4+1];
+          data[idx+2]=toned[(y*w+bx2)*4+2];
+        } else {
+          data[idx]=toned[idx];
+          data[idx+1]=toned[idx+1];
+          data[idx+2]=toned[idx+2];
+        }
+        data[idx+3]=toned[idx+3];
+      }
+    }
+  }
+
+  function applyOrderedDither(data,width,height,matrixSize,levels,grayscale){
+    const matrix = getBayer(matrixSize);
+    const n = matrixSize;
+    const step = 255/(levels-1);
+    for(let y=0;y<height;y++){
+      const row = matrix[y%n];
+      for(let x=0;x<width;x++){
+        const idx = (y*width+x)*4;
+        const threshold = (row[x%n]+0.5)/(n*n) - 0.5;
+        if(grayscale){
+          const gray = 0.299*data[idx]+0.587*data[idx+1]+0.114*data[idx+2];
+          const q = clamp(Math.round(gray/step+threshold)*step,0,255);
+          data[idx]=data[idx+1]=data[idx+2]=q;
+        } else {
+          for(let c=0;c<3;c++){
+            const v = data[idx+c];
+            data[idx+c] = clamp(Math.round(v/step+threshold)*step,0,255);
+          }
+        }
+      }
+    }
+  }
+
+  function distributeError(buf,width,height,x,y,errs){
+    const addErr=(dx,dy,factor)=>{
+      const nx=x+dx, ny=y+dy;
+      if(nx<0||nx>=width||ny<0||ny>=height) return;
+      const idx=(ny*width+nx)*4;
+      buf[idx]+=errs[0]*factor;
+      buf[idx+1]+=errs[1]*factor;
+      buf[idx+2]+=errs[2]*factor;
+    };
+    addErr(1,0,7/16);
+    addErr(-1,1,3/16);
+    addErr(0,1,5/16);
+    addErr(1,1,1/16);
+  }
+
+  function applyFloydSteinberg(data,width,height,levels,grayscale){
+    const step = 255/(levels-1);
+    const buf = new Float32Array(data.length);
+    buf.set(data);
+    for(let y=0;y<height;y++){
+      for(let x=0;x<width;x++){
+        const idx=(y*width+x)*4;
+        if(grayscale){
+          const gray = 0.299*buf[idx]+0.587*buf[idx+1]+0.114*buf[idx+2];
+          const q = clamp(Math.round(gray/step)*step,0,255);
+          const err = gray-q;
+          buf[idx]=buf[idx+1]=buf[idx+2]=q;
+          distributeError(buf,width,height,x,y,[err,err,err]);
+        } else {
+          const errs=[0,0,0];
+          for(let c=0;c<3;c++){
+            const v = buf[idx+c];
+            const q = clamp(Math.round(v/step)*step,0,255);
+            errs[c]=v-q;
+            buf[idx+c]=q;
+          }
+          distributeError(buf,width,height,x,y,errs);
+        }
+      }
+    }
+    for(let i=0;i<data.length;i++) data[i]=clamp(buf[i],0,255);
+  }
+
+  // Integer lattice hash -> pseudo-random value in [0,1). Math.imul keeps the
+  // multiplications exact 32-bit wraps regardless of how large ix/iy get, so
+  // this stays correct (and needs no preallocated grid) at any noise frequency.
+  function hash2D(ix,iy,seed){
+    let h = Math.imul(ix,0x27d4eb2d) ^ Math.imul(iy,0x165667b1) ^ Math.imul(seed,0x9e3779b9);
+    h = Math.imul(h ^ (h>>>15), 0x85ebca6b);
+    h = h ^ (h>>>13);
+    h = Math.imul(h,0xc2b2ae35);
+    h = h ^ (h>>>16);
+    return (h>>>0)/4294967295;
+  }
+
+  function bilerpHash(ix0,iy0,tx,ty,seed){
+    const v00 = hash2D(ix0,   iy0,   seed)*2-1;
+    const v10 = hash2D(ix0+1, iy0,   seed)*2-1;
+    const v01 = hash2D(ix0,   iy0+1, seed)*2-1;
+    const v11 = hash2D(ix0+1, iy0+1, seed)*2-1;
+    const top = v00*(1-tx)+v10*tx;
+    const bot = v01*(1-tx)+v11*tx;
+    return top*(1-ty)+bot*ty;
+  }
+
+  // Perlin's quintic fade curve: smooths the interpolation so noise reads as
+  // rounded organic grain instead of angular diamond facets between lattice points.
+  function fade(t){ return t*t*t*(t*(t*6-15)+10); }
+
+  function applyGrain(data,width,height,intensity,size,monochrome,seed){
+    if(intensity<=0) return;
+    const amp = intensity/100*80;
+    const invSize = 1/Math.max(0.01,size);
+    const s = (seed||0)*3;
+
+    for(let y=0;y<height;y++){
+      const fy = y*invSize;
+      const iy0 = Math.floor(fy);
+      const ty = fade(fy-iy0);
+      for(let x=0;x<width;x++){
+        const fx = x*invSize;
+        const ix0 = Math.floor(fx);
+        const tx = fade(fx-ix0);
+        const idx = (y*width+x)*4;
+        const nr = bilerpHash(ix0,iy0,tx,ty,1+s)*amp;
+        const ng = monochrome ? nr : bilerpHash(ix0,iy0,tx,ty,2+s)*amp;
+        const nb = monochrome ? nr : bilerpHash(ix0,iy0,tx,ty,3+s)*amp;
+        data[idx]   = clamp(data[idx]+nr,0,255);
+        data[idx+1] = clamp(data[idx+1]+ng,0,255);
+        data[idx+2] = clamp(data[idx+2]+nb,0,255);
+      }
+    }
+  }
+
+  function drawTearSeam(data,width,height,y,amount){
+    if(y<0 || y>=height) return;
+    const seamHeight = amount>60 ? 2 : 1;
+    for(let s=0;s<seamHeight;s++){
+      const yy = y+s;
+      if(yy<0 || yy>=height) break;
+      for(let x=0;x<width;x++){
+        if(Math.random()<0.7){
+          const idx=(yy*width+x)*4;
+          const bright = 195+Math.random()*60;
+          data[idx]=bright; data[idx+1]=bright; data[idx+2]=bright;
+        }
+      }
+    }
+  }
+
+  function applyScreenTear(data,width,height,amount,shiftPercent,asymmetry){
+    if(amount<=0 || shiftPercent<=0) return;
+    const copy = new Uint8ClampedArray(data);
+    const maxShiftPx = Math.max(4, Math.round(width*(shiftPercent/100)));
+    const asym = clamp((asymmetry||0)/100, -1, 1); // -1..1, 0 = symmetric/random
+    // Fewer, larger, more dramatic bands rather than lots of thin ones
+    const numTears = 1 + Math.round((amount/100)*3);
+    // Directional bias: how likely a tear shifts rightward vs leftward
+    const probRight = clamp(0.5 + asym*0.5, 0, 1);
+    // Vertical placement bias: skews band start toward top (asym>0) or bottom (asym<0)
+    const vExponent = Math.pow(3, asym);
+    // Wedge skew: how much the shift ramps across a band's height (diagonal tear)
+    const wedgeAmount = asym*maxShiftPx*0.6;
+
+    for(let t=0;t<numTears;t++){
+      const bandHeight = Math.max(2, Math.round(height*(0.04+Math.random()*0.16)));
+      const startY = Math.min(height-1, Math.floor(Math.pow(Math.random(), vExponent)*height));
+      const dir = Math.random()<probRight ? 1 : -1;
+      const baseShift = dir*Math.round(maxShiftPx*(0.5+Math.random()*0.5));
+
+      for(let dy=0; dy<bandHeight && startY+dy<height; dy++){
+        const y = startY+dy;
+        // slight per-row jaggedness so the shifted block's edge isn't a perfect rectangle
+        const jag = Math.round((Math.random()*2-1)*Math.max(2, maxShiftPx*0.06));
+        // wedge ramp: shift grows/shrinks linearly across the band height for a diagonal cut
+        const wedge = Math.round(((dy/bandHeight)-0.5)*2*wedgeAmount);
+        const rowShift = baseShift+jag+wedge;
+        for(let x=0;x<width;x++){
+          const srcX = clamp(x-rowShift,0,width-1);
+          const srcIdx=(y*width+srcX)*4;
+          const idx=(y*width+x)*4;
+          data[idx]   = copy[srcIdx];
+          data[idx+1] = copy[srcIdx+1];
+          data[idx+2] = copy[srcIdx+2];
+        }
+      }
+
+      // bright jagged noise seam right at the tear boundaries, like a torn edge
+      drawTearSeam(data,width,height,startY,amount);
+      drawTearSeam(data,width,height,startY+bandHeight,amount);
+    }
+  }
+
+  function drawVerticalSeam(data,width,height,x,amount){
+    if(x<0 || x>=width) return;
+    const seamWidth = amount>60 ? 2 : 1;
+    for(let s=0;s<seamWidth;s++){
+      const xx = x+s;
+      if(xx<0 || xx>=width) break;
+      for(let y=0;y<height;y++){
+        if(Math.random()<0.7){
+          const idx=(y*width+xx)*4;
+          const bright = 195+Math.random()*60;
+          data[idx]=bright; data[idx+1]=bright; data[idx+2]=bright;
+        }
+      }
+    }
+  }
+
+  function applyVerticalMisalign(data,width,height,amount){
+    if(amount<=0) return;
+    const copy = new Uint8ClampedArray(data);
+    const strength = amount/100;
+    const maxShiftPx = Math.max(6, Math.round(height*0.24*strength));
+    const numBands = 2 + Math.round(strength*7);
+
+    for(let b=0;b<numBands;b++){
+      const bandWidth = Math.max(2, Math.round(width*(0.015+Math.random()*0.09)));
+      const startX = Math.floor(Math.random()*width);
+      const dir = Math.random()<0.5 ? 1 : -1;
+      const baseShift = dir*Math.round(maxShiftPx*(0.35+Math.random()*0.65));
+      const glitchColor = Math.random() < 0.4*strength+0.1;
+      const rOff = glitchColor ? Math.round((Math.random()*2-1)*maxShiftPx*0.4) : 0;
+      const bOff = glitchColor ? Math.round((Math.random()*2-1)*maxShiftPx*0.4) : 0;
+
+      for(let dx=0; dx<bandWidth && startX+dx<width; dx++){
+        const x = startX+dx;
+        const jag = Math.round((Math.random()*2-1)*Math.max(1,maxShiftPx*0.12));
+        const colShift = baseShift+jag;
+        for(let y=0;y<height;y++){
+          const srcY  = clamp(y-colShift,0,height-1);
+          const srcYr = clamp(y-colShift+rOff,0,height-1);
+          const srcYb = clamp(y-colShift+bOff,0,height-1);
+          const idx=(y*width+x)*4;
+          data[idx]   = copy[(srcYr*width+x)*4];
+          data[idx+1] = copy[(srcY*width+x)*4+1];
+          data[idx+2] = copy[(srcYb*width+x)*4+2];
+        }
+      }
+
+      drawVerticalSeam(data,width,height,startX,amount);
+      drawVerticalSeam(data,width,height,startX+bandWidth,amount);
+    }
+  }
+
+  function applyScanlines(data,width,height,p){
+    const { lineIntensity, spacing, chroma, tracking, vignette, tearAmount, tearShift, tearAsymmetry, vMisalign } = p;
+
+    if(chroma>0){
+      const copy = new Uint8ClampedArray(data);
+      for(let y=0;y<height;y++){
+        for(let x=0;x<width;x++){
+          const idx=(y*width+x)*4;
+          const rx = clamp(x-chroma,0,width-1);
+          const bx = clamp(x+chroma,0,width-1);
+          data[idx]   = copy[(y*width+rx)*4];
+          data[idx+2] = copy[(y*width+bx)*4+2];
+        }
+      }
+    }
+
+    if(tearAmount>0) applyScreenTear(data,width,height,tearAmount,tearShift,tearAsymmetry);
+
+    if(vMisalign>0) applyVerticalMisalign(data,width,height,vMisalign);
+
+    if(lineIntensity>0){
+      const dark = lineIntensity/100;
+      for(let y=0;y<height;y++){
+        if(y % spacing === 0){
+          for(let x=0;x<width;x++){
+            const idx=(y*width+x)*4;
+            data[idx]   *= (1-dark);
+            data[idx+1] *= (1-dark);
+            data[idx+2] *= (1-dark);
+          }
+        }
+      }
+    }
+
+    if(tracking>0){
+      const numStreaks = Math.round((tracking/100)*height*0.06);
+      for(let s=0;s<numStreaks;s++){
+        const y = Math.floor(Math.random()*height);
+        const streakHeight = 1+Math.floor(Math.random()*2);
+        const bright = Math.random()>0.5 ? 255 : 0;
+        for(let dy=0; dy<streakHeight && y+dy<height; dy++){
+          for(let x=0;x<width;x++){
+            const idx=((y+dy)*width+x)*4;
+            const mix = 0.25+Math.random()*0.35;
+            data[idx]   = data[idx]*(1-mix)+bright*mix;
+            data[idx+1] = data[idx+1]*(1-mix)+bright*mix;
+            data[idx+2] = data[idx+2]*(1-mix)+bright*mix;
+          }
+        }
+      }
+    }
+
+    if(vignette>0){
+      const cx=width/2, cy=height/2;
+      const maxDist = Math.sqrt(cx*cx+cy*cy);
+      const strength = vignette/100;
+      for(let y=0;y<height;y++){
+        for(let x=0;x<width;x++){
+          const dist = Math.sqrt((x-cx)*(x-cx)+(y-cy)*(y-cy))/maxDist;
+          const factor = 1 - strength*dist*dist;
+          const idx=(y*width+x)*4;
+          data[idx]*=factor; data[idx+1]*=factor; data[idx+2]*=factor;
+        }
+      }
+    }
+  }
+
+  // Deterministic symmetric zoom-echo, like tape delay repeats getting
+  // quieter: each successive echo samples from progressively closer to
+  // center (a mild zoom-in per step) and blends in at decaying opacity, so
+  // the duplicates recede outward from center equally in every direction -
+  // reads as motion "traveling away from you" rather than a one-sided smear.
+  // Same inputs always produce the same output (no randomness).
+  function applyMotionEcho(data,width,height,amount,trail){
+    if(amount<=0) return;
+    const src = new Uint8ClampedArray(data);
+    const cx = width/2, cy = height/2;
+    const steps = 3+Math.round((trail/100)*6);
+    const maxScaleDelta = 0.04+(trail/100)*0.22;
+    const strength = amount/100;
+    for(let s=1;s<=steps;s++){
+      const t = s/steps;
+      const scale = 1+maxScaleDelta*t;
+      const alpha = strength*0.55*(1-t*0.75);
+      if(alpha<=0.01) continue;
+      for(let y=0;y<height;y++){
+        for(let x=0;x<width;x++){
+          const sx = Math.round(cx+(x-cx)/scale);
+          const sy = Math.round(cy+(y-cy)/scale);
+          if(sx<0||sx>=width||sy<0||sy>=height) continue;
+          const srcIdx=(sy*width+sx)*4;
+          const idx=(y*width+x)*4;
+          data[idx]   = clamp(data[idx]  *(1-alpha)+src[srcIdx]  *alpha,0,255);
+          data[idx+1] = clamp(data[idx+1]*(1-alpha)+src[srcIdx+1]*alpha,0,255);
+          data[idx+2] = clamp(data[idx+2]*(1-alpha)+src[srcIdx+2]*alpha,0,255);
+        }
+      }
+    }
+  }
+
+  function smoothNoise2D(x,y,freq,seed){
+    const fx = x*freq, fy = y*freq;
+    const ix0 = Math.floor(fx), iy0 = Math.floor(fy);
+    const tx = fade(fx-ix0), ty = fade(fy-iy0);
+    return bilerpHash(ix0,iy0,tx,ty,seed);
+  }
+
+  // Topographic-thumbprint moire: a single continuous "phase" ramp gets
+  // domain-warped by two octaves of noise (coarse warp for overall whorl
+  // shape, fine warp for local ridge waviness), then thin contour lines are
+  // drawn at a fixed, close interval along that phase - like the Topographic
+  // effect's contour lines, but following an organic flow field instead of
+  // image luminance. Because lines are drawn at a constant phase interval
+  // (not from two interfering line sets), spacing stays even everywhere -
+  // no moire beat gaps - and a small fixed Gaussian falloff keeps every line
+  // thin and smooth regardless of how tightly packed they are.
+  function applyMoire(data,width,height,amount,scale){
+    if(amount<=0) return;
+    const strength = amount/100;
+    const spacing = 6-(scale/100)*4;      // 6px (sparse) down to 2px (dense)
+    const lineSigma = 0.5;                // fixed thin/smooth line width
+    const warpFreq1 = 0.006;
+    const warpAmt1 = 25+(scale/100)*30;   // coarse whorl-shaping warp
+    const warpFreq2 = 0.035;
+    const warpAmt2 = 5+(scale/100)*4;     // fine local ridge waviness
+    const flowAngle = 0.35;
+    const cosA = Math.cos(flowAngle), sinA = Math.sin(flowAngle);
+    for(let y=0;y<height;y++){
+      for(let x=0;x<width;x++){
+        const wnx = smoothNoise2D(x,y,warpFreq1,21)*warpAmt1 + smoothNoise2D(x,y,warpFreq2,23)*warpAmt2;
+        const wny = smoothNoise2D(x,y,warpFreq1,22)*warpAmt1 + smoothNoise2D(x,y,warpFreq2,24)*warpAmt2;
+        const wx = x+wnx, wy = y+wny;
+        const phase = wx*cosA+wy*sinA;
+        const m = ((phase%spacing)+spacing)%spacing;
+        const dist = Math.min(m, spacing-m);
+        const darken = Math.exp(-(dist*dist)/(2*lineSigma*lineSigma))*strength*0.75;
+        const idx=(y*width+x)*4;
+        data[idx]   = clamp(data[idx]  *(1-darken),0,255);
+        data[idx+1] = clamp(data[idx+1]*(1-darken),0,255);
+        data[idx+2] = clamp(data[idx+2]*(1-darken),0,255);
+      }
+    }
+  }
+
+  // ---------- Vending Machine ----------
+  // Simulates 90s backlit vending machine displays: perforated one-way vinyl,
+  // Duratrans-style translucent film, and microprismatic dot-diffuser acrylic.
+  // A regular dot grid lets light through the holes; the opaque material between
+  // them goes dark. A soft Gaussian halo bleeds light around each dot like the
+  // fluorescent tube glow visible through the perforations up close.
+  function applyVendingMachine(data, width, height, amount, dotSizeVal, spacingVal, glowVal, chromaVal) {
+    if (amount <= 0) return;
+    const t = amount / 100;
+    // Map spacing slider (0-100) to pixel distance between dot centres.
+    // Inverted so that higher values = finer, denser grid (2–24 px range).
+    const dotSpacing = 2 + (1 - spacingVal / 100) * 22;
+    // Dot radius: 25-55% of the spacing (controlled by dot-size slider).
+    const dotRadius = dotSpacing * (0.25 + (dotSizeVal / 100) * 0.30);
+    // Glow sigma: how far the backlight bleeds beyond the dot edge.
+    const glowSigma = dotRadius + (glowVal / 100) * dotSpacing * 0.55;
+    const glowStrength = glowVal / 100;
+    // Darkest value in the opaque vinyl gaps (never fully black so texture reads).
+    const darkFloor = 0.06;
+    // Chromatic fringe around the softened dot boundary: inner ring leans cyan,
+    // outer ring leans magenta.
+    const CA_SHIFT_RATIO = 0.30;
+    // Radial offset for the inner/outer fringe rings on either side of the dot edge.
+    const caShift = dotRadius * CA_SHIFT_RATIO;
+    const EDGE_SIGMA_MIN = 0.45;
+    const EDGE_SIGMA_RATIO = 0.40;
+    const edgeSigma = Math.max(EDGE_SIGMA_MIN, glowSigma * EDGE_SIGMA_RATIO);
+    const edgeSigmaDenominator = 2 * edgeSigma * edgeSigma;
+    const FRINGE_BASE_MULTIPLIER = 0.70;
+    const fringeStrength = glowStrength * FRINGE_BASE_MULTIPLIER;
+    const FRINGE_MAGENTA_STRENGTH = 0.95;
+    const FRINGE_CYAN_STRENGTH = 0.90;
+    const HALO_BLEND_FACTOR = 0.8;
+    // Keep blue present in both rings so cyan/magenta fringes stay luminous purple/teal,
+    // instead of splitting into harsh red/green outlines.
+    const FRINGE_BLUE_FACTOR = 0.82;
+    // Spatial chromatic aberration: R channel is sampled radially outward from the dot
+    // centre, B channel inward. This separates the color channels at high-contrast edges
+    // inside each dot (e.g. the tree/sky boundary in the reference image).
+    // Max displacement scales with dot radius so the effect is consistent at any zoom.
+    const caPixels = (chromaVal / 100) * dotRadius * 6.30;
+
+    const src = new Uint8ClampedArray(data);
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        // Nearest dot centre on the regular grid.
+        const gx = Math.round(x / dotSpacing) * dotSpacing;
+        const gy = Math.round(y / dotSpacing) * dotSpacing;
+        const dx = x - gx;
+        const dy = y - gy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        const coreFac = Math.max(0, 1 - dist / dotRadius);
+        const halo = Math.exp(-(dist * dist) / (2 * glowSigma * glowSigma));
+        const litBase = Math.min(1, coreFac + glowStrength * halo * HALO_BLEND_FACTOR);
+        const distFromEdge = dist - dotRadius;
+        const innerRingDist = distFromEdge + caShift;
+        const outerRingDist = distFromEdge - caShift;
+        const innerEdge = Math.exp(-(innerRingDist * innerRingDist) / edgeSigmaDenominator);
+        const outerEdge = Math.exp(-(outerRingDist * outerRingDist) / edgeSigmaDenominator);
+        const fringeCyan = innerEdge * fringeStrength;
+        const fringeMagenta = outerEdge * fringeStrength;
+        // Blue carries both rings so cyan and magenta stay visually balanced.
+        const fringeBlueContribution = (fringeCyan + fringeMagenta) * FRINGE_BLUE_FACTOR;
+        const litR = Math.min(1, litBase + fringeMagenta * FRINGE_MAGENTA_STRENGTH);
+        const litG = Math.min(1, litBase + fringeCyan * FRINGE_CYAN_STRENGTH);
+        const litB = Math.min(1, litBase + fringeBlueContribution);
+
+        // Opaque material darkens toward darkFloor; dots stay bright.
+        const bsR = darkFloor + (1 - darkFloor) * litR;
+        const bsG = darkFloor + (1 - darkFloor) * litG;
+        const bsB = darkFloor + (1 - darkFloor) * litB;
+
+        const idx = (y * width + x) * 4;
+        // Spatial CA: sample R from a position shifted outward radially, B inward.
+        // Green stays at the original pixel position.
+        let r, g, b;
+        if (caPixels > 0.5 && dist > 0.5) {
+          const nx = dx / dist, ny = dy / dist;
+          const rxp = Math.max(0, Math.min(width - 1, Math.round(x + nx * caPixels)));
+          const ryp = Math.max(0, Math.min(height - 1, Math.round(y + ny * caPixels)));
+          const bxp = Math.max(0, Math.min(width - 1, Math.round(x - nx * caPixels)));
+          const byp = Math.max(0, Math.min(height - 1, Math.round(y - ny * caPixels)));
+          r = src[(ryp * width + rxp) * 4];
+          g = src[idx + 1];
+          b = src[(byp * width + bxp) * 4 + 2];
+        } else {
+          r = src[idx]; g = src[idx + 1]; b = src[idx + 2];
+        }
+
+        r *= bsR;
+        g *= bsG;
+        b *= bsB;
+
+        // Fluorescent-tube backlight tint: slightly cool white brightening in lit areas.
+        r = Math.min(255, r + litR * 28 * 0.88);
+        g = Math.min(255, g + litG * 28 * 0.93);
+        b = Math.min(255, b + litB * 28 * 1.10);
+
+        // Blend effect into original by the overall amount slider.
+        data[idx]     = clamp(r * t + src[idx]     * (1 - t), 0, 255);
+        data[idx + 1] = clamp(g * t + src[idx + 1] * (1 - t), 0, 255);
+        data[idx + 2] = clamp(b * t + src[idx + 2] * (1 - t), 0, 255);
+      }
+    }
+  }
+
+  // ---------- New distortion effects ----------
+
+  // Stretch: repeats pixels in horizontal bands, like a pixel smear.
+  // Randomly picks bands and stretches pixels from a pivot column rightward —
+  // the source range is compressed so each output column maps back to a
+  // position closer to the pivot, creating the stretched/smeared look.
+  function applyStretch(data, width, height, amount) {
+    if (amount <= 0) return;
+    const src = new Uint8ClampedArray(data);
+    const strength = amount / 100;
+    const numBands = 1 + Math.round(strength * 3);
+
+    for (let b = 0; b < numBands; b++) {
+      const bandH  = Math.max(2, Math.round(height * (0.03 + Math.random() * 0.10 + strength * 0.06)));
+      const y0     = Math.floor(Math.random() * Math.max(1, height - bandH));
+      const pivotX = Math.floor(Math.random() * width * 0.65);
+      // factor > 1 → destination covers more columns than source (stretch)
+      const factor = 1 + strength * 4;
+
+      for (let y = y0; y < y0 + bandH && y < height; y++) {
+        for (let x = pivotX; x < width; x++) {
+          const srcX = Math.min(width - 1, pivotX + Math.floor((x - pivotX) / factor));
+          const idx = (y * width + x) * 4;
+          const si  = (y * width + srcX) * 4;
+          data[idx]   = src[si];
+          data[idx+1] = src[si+1];
+          data[idx+2] = src[si+2];
+          data[idx+3] = src[si+3];
+        }
+      }
+    }
+  }
+
+  // Warp: smooth noise-based pixel displacement — like looking through rippled glass.
+  // Two noise octaves (coarse + fine) are blended into a 2-D displacement field;
+  // each output pixel samples from its warped source position.
+  function applyWarp(data, width, height, amount) {
+    if (amount <= 0) return;
+    const src  = new Uint8ClampedArray(data);
+    const maxD = (amount / 100) * Math.min(width, height) * 0.15;
+    const f1 = 0.010, f2 = 0.035;
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const dx = (smoothNoise2D(x, y, f1, 41) * 0.65 + smoothNoise2D(x, y, f2, 43) * 0.35) * maxD;
+        const dy = (smoothNoise2D(x, y, f1, 42) * 0.65 + smoothNoise2D(x, y, f2, 44) * 0.35) * maxD;
+        const sx = clamp(Math.round(x + dx), 0, width - 1);
+        const sy = clamp(Math.round(y + dy), 0, height - 1);
+        const idx = (y * width + x) * 4;
+        const si  = (sy * width + sx) * 4;
+        data[idx]   = src[si];
+        data[idx+1] = src[si+1];
+        data[idx+2] = src[si+2];
+        data[idx+3] = src[si+3];
+      }
+    }
+  }
+
+  // Vertical tear: split into vertical slices, displace them independently, and
+  // add jagged seam highlights for a glitched "torn text" look.
+  function applyVerticalTear(data, width, height, amount) {
+    if (amount <= 0) return;
+    const src = new Uint8ClampedArray(data);
+    const strength = amount / 100;
+    const numSlices = 1 + Math.round(strength * 4);
+    const maxShift = Math.max(2, Math.round(width * 0.24 * strength));
+    const splitChance = 0.18 + strength * 0.45;
+    const minVisibleAlpha = 4;
+    const seamProbability = 0.35 + strength * 0.45;
+    const seamAlphaBase = 145;
+    const seamAlphaRange = 110;
+    const seamBrightnessBase = 165;
+    const seamBrightnessRange = 90;
+
+    for (let s = 0; s < numSlices; s++) {
+      const sliceW = Math.max(2, Math.round(width * (0.03 + Math.random() * 0.14)));
+      const startX = Math.floor(Math.random() * Math.max(1, width - sliceW));
+      const baseShift = Math.round((Math.random() * 2 - 1) * maxShift);
+      const wobbleAmp = Math.max(1, Math.round(width * 0.025 * strength));
+      const splitShift = Math.max(1, Math.round(maxShift * (0.18 + Math.random() * 0.25)));
+      const splitDir = Math.random() < 0.5 ? 1 : -1;
+
+      for (let x = startX; x < startX + sliceW && x < width; x++) {
+        for (let y = 0; y < height; y++) {
+          const rowWobble = Math.round(smoothNoise2D(y, x, 0.02, 91) * wobbleAmp);
+          const shift = baseShift + rowWobble;
+          const srcX = clamp(x - shift, 0, width - 1);
+          const idx = (y * width + x) * 4;
+          const si = (y * width + srcX) * 4;
+          const shouldSplitChannels = src[si + 3] > minVisibleAlpha && Math.random() < splitChance;
+          if (shouldSplitChannels) {
+            const srcXr = clamp(srcX - splitDir * splitShift, 0, width - 1);
+            const srcXb = clamp(srcX + splitDir * splitShift, 0, width - 1);
+            data[idx]   = src[(y * width + srcXr) * 4];
+            data[idx+1] = src[si + 1];
+            data[idx+2] = src[(y * width + srcXb) * 4 + 2];
+          } else {
+            data[idx]   = src[si];
+            data[idx+1] = src[si + 1];
+            data[idx+2] = src[si + 2];
+          }
+          data[idx+3] = src[si + 3];
+        }
+      }
+
+      [startX, startX + sliceW - 1].forEach(seamX => {
+        if (seamX < 0 || seamX >= width) return;
+        for (let y = 0; y < height; y++) {
+          const idx = (y * width + seamX) * 4;
+          if (data[idx + 3] <= minVisibleAlpha || Math.random() >= seamProbability) continue;
+          const bright = seamBrightnessBase + Math.random() * seamBrightnessRange;
+          data[idx] = bright;
+          data[idx + 1] = bright;
+          data[idx + 2] = bright;
+          data[idx + 3] = Math.max(data[idx + 3], seamAlphaBase + Math.round(strength * seamAlphaRange));
+        }
+      });
+    }
+  }
+
+  // Horizontal tear: a wavy horizontal rip shifts everything below the cut
+  // vertically, like a photo torn from side to side.
+  function applyHorizontalTear(data, width, height, amount) {
+    if (amount <= 0) return;
+    const src      = new Uint8ClampedArray(data);
+    const strength = amount / 100;
+    const numTears = 1 + Math.round(strength * 1.5);
+    const maxShift = Math.max(4, Math.round(height * 0.28 * strength));
+
+    for (let t = 0; t < numTears; t++) {
+      const centerY   = Math.floor(height * (0.15 + Math.random() * 0.70));
+      const dir       = Math.random() < 0.5 ? 1 : -1;
+      const shift     = dir * Math.round(maxShift * (0.45 + Math.random() * 0.55));
+      const wobbleAmp = Math.max(1, Math.round(height * 0.015 * strength));
+
+      for (let x = 0; x < width; x++) {
+        const wobble = Math.round(smoothNoise2D(x, 0, 0.018, 52) * wobbleAmp);
+        const cutY   = clamp(centerY + wobble, 0, height - 1);
+
+        for (let y = cutY; y < height; y++) {
+          const srcY = clamp(y - shift, 0, height - 1);
+          const idx  = (y * width + x) * 4;
+          const si   = (srcY * width + x) * 4;
+          data[idx]   = src[si];
+          data[idx+1] = src[si+1];
+          data[idx+2] = src[si+2];
+          data[idx+3] = src[si+3];
+        }
+        if (Math.random() < 0.65) {
+          const si = (cutY * width + x) * 4;
+          const b  = 185 + Math.random() * 70;
+          data[si] = b; data[si+1] = b; data[si+2] = b; data[si+3] = Math.max(data[si+3], 170);
+        }
+      }
+    }
+  }
+
+  // Image opacity: fades the processed image toward black.
+  // 100 = no change; 0 = solid black.
+  function applyImageOpacity(data, width, height, amount) {
+    if (amount >= 100) return;
+    const a = clamp(amount / 100, 0, 1);
+    for (let i = 0; i < data.length; i += 4) {
+      data[i]   = Math.round(data[i]   * a);
+      data[i+1] = Math.round(data[i+1] * a);
+      data[i+2] = Math.round(data[i+2] * a);
+    }
+  }
+
+  // ---------- Text overlay ----------
+  const TEXT_DISTORT_IDS = ['fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain'];
+  const TEXT_DISTORT_KEYS = { 'fx-stretch':'stretch', 'fx-warp':'warp', 'fx-vtear':'vtear', 'fx-htear':'htear', 'fx-opacity':'opacity', 'fx-glitch':'glitch', 'fx-dissolve':'dissolve', 'fx-txtgrain':'txtgrain' };
+  const TEXT_DISTORT_DEFAULTS = { stretch:50, warp:50, vtear:50, htear:50, opacity:100, glitch:50, dissolve:50, txtgrain:50 };
+  const TEXT_DISTORT_ACTIVE_DEFAULTS = { stretch:false, warp:false, vtear:false, htear:false, opacity:true, glitch:false, dissolve:false, txtgrain:false };
+  const FONT_UPLOAD_OPTION_VALUE = '__upload__';
+  const TEXT_LAYER_DEFAULTS = {
+    enabled: false,
+    content: 'ECHO TRAIL',
+    fontFamily: 'Impact',
+    fontSize: 48,
+    color: '#ffffff',
+    x: 50,
+    y: 50,
+    rotation: 0,
+    opacity: 100,
+    blendMode: 'normal',
+    scaleX: 100,
+    scaleY: 100
+  };
+  // Dedicated offscreen canvas for text metrics; default 300x150 dimensions are
+  // sufficient because measureText depends on the active font, not bitmap size.
+  const textMeasureCanvas = document.createElement('canvas');
+  const textMeasureCtx = textMeasureCanvas.getContext('2d');
+  const textDragState = { active: false, pointerId: null, layerId: null, offsetX: 0, offsetY: 0, moved: false };
+  const clickSuppressDelayMillis = 250;
+  let suppressPreviewClickUntil = 0;
+  let cachedPreviewTextLayouts = [];
+  let cachedPreviewTextLayoutsKey = '';
+  let textLayers = [];
+  let selectedTextLayerId = null;
+  let selectedTextLayerIds = new Set();
+  let nextTextLayerNumber = 1;
+  let pendingFontUploadLayerId = null;
+  // Track which custom font families have already had a load request issued so
+  // we only call document.fonts.load() once per family (system fonts resolve
+  // instantly; site fonts need to be fetched on first canvas use).
+  const requestedFontLoads = new Set();
+
+  function setControlValue(id, value) {
+    const el = $(id);
+    if (!el) return;
+    el.value = String(value);
+    const span = $(id + '-val');
+    if (span) span.textContent = String(value);
+  }
+
+  function createTextLayer(options = {}) {
+    const cloneFrom = options.cloneFrom || null;
+    const number = nextTextLayerNumber++;
+    return {
+      id: 'text-layer-' + number,
+      label: 'Text ' + number,
+      enabled: options.enabled ?? (cloneFrom ? cloneFrom.enabled : TEXT_LAYER_DEFAULTS.enabled),
+      content: options.content ?? (cloneFrom ? cloneFrom.content : TEXT_LAYER_DEFAULTS.content),
+      fontFamily: options.fontFamily ?? (cloneFrom ? cloneFrom.fontFamily : TEXT_LAYER_DEFAULTS.fontFamily),
+      fontSize: options.fontSize ?? (cloneFrom ? cloneFrom.fontSize : TEXT_LAYER_DEFAULTS.fontSize),
+      color: options.color ?? (cloneFrom ? cloneFrom.color : TEXT_LAYER_DEFAULTS.color),
+      x: options.x ?? (cloneFrom ? cloneFrom.x : TEXT_LAYER_DEFAULTS.x),
+      y: options.y ?? (cloneFrom ? cloneFrom.y : TEXT_LAYER_DEFAULTS.y),
+      rotation: options.rotation ?? (cloneFrom ? cloneFrom.rotation : TEXT_LAYER_DEFAULTS.rotation),
+      opacity: options.opacity ?? (cloneFrom ? cloneFrom.opacity : TEXT_LAYER_DEFAULTS.opacity),
+      blendMode: options.blendMode ?? (cloneFrom ? cloneFrom.blendMode : TEXT_LAYER_DEFAULTS.blendMode),
+      scaleX: options.scaleX ?? (cloneFrom ? cloneFrom.scaleX : TEXT_LAYER_DEFAULTS.scaleX),
+      scaleY: options.scaleY ?? (cloneFrom ? cloneFrom.scaleY : TEXT_LAYER_DEFAULTS.scaleY),
+      distort: {
+        ...TEXT_DISTORT_DEFAULTS,
+        ...(cloneFrom ? cloneFrom.distort : {}),
+        ...(options.distort || {})
+      },
+      effectActive: {
+        ...TEXT_DISTORT_ACTIVE_DEFAULTS,
+        ...(cloneFrom ? cloneFrom.effectActive : {}),
+        ...(options.effectActive || {})
+      }
+    };
+  }
+
+  function resetTextLayers() {
+    nextTextLayerNumber = 1;
+    textLayers = [createTextLayer()];
+    selectedTextLayerId = textLayers[0].id;
+    selectedTextLayerIds = new Set([selectedTextLayerId]);
+    renderTextLayerList();
+    syncTextControlsFromSelectedLayer();
+  }
+
+  function getSelectedTextLayer() {
+    if (!textLayers.length) resetTextLayers();
+    const selected = textLayers.find(layer => layer.id === selectedTextLayerId);
+    if (selected) return selected;
+    selectedTextLayerId = textLayers[0].id;
+    selectedTextLayerIds = new Set([selectedTextLayerId]);
+    return textLayers[0];
+  }
+
+  function getTextLayerById(layerId) {
+    return textLayers.find(layer => layer.id === layerId) || null;
+  }
+
+  function selectAndSyncTextLayer(layerId) {
+    if (selectedTextLayerId === layerId && selectedTextLayerIds.size === 1) return false;
+    selectedTextLayerId = layerId;
+    selectedTextLayerIds = new Set([layerId]);
+    renderTextLayerList();
+    syncTextControlsFromSelectedLayer();
+    return true;
+  }
+
+  function getSelectedTextLayers() {
+    if (!selectedTextLayerIds.size) return [getSelectedTextLayer()].filter(Boolean);
+    return textLayers.filter(layer => selectedTextLayerIds.has(layer.id));
+  }
+
+  function formatSelectOptionLabel(value, fallback = 'Custom') {
+    // These labels are assigned via textContent, so the browser handles HTML
+    // escaping; we only normalize non-printable characters for readability.
+    const safeValue = String(value ?? '').replace(/[\u0000-\u001F\u007F]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return safeValue || fallback;
+  }
+
+  function syncSelectOptionsFromTemplate(selectEl, templateId, selectedValue) {
+    const template = $(templateId);
+    if (!selectEl || !template) return;
+    const fragment = document.createDocumentFragment();
+    Array.from(template.options).forEach(option => fragment.appendChild(option.cloneNode(true)));
+    selectEl.replaceChildren(fragment);
+    const hasValue = Array.from(selectEl.options).some(option => option.value === selectedValue);
+    if (!hasValue && selectedValue) {
+      const option = document.createElement('option');
+      option.value = selectedValue;
+      option.textContent = formatSelectOptionLabel(selectedValue);
+      selectEl.appendChild(option);
+    }
+    if (selectedValue != null) selectEl.value = selectedValue;
+    else if (selectEl.options.length) selectEl.value = selectEl.options[0].value;
+    else selectEl.value = '';
+  }
+
+  function setTemplateSelectValue(id, value) {
+    const selectEl = $(id);
+    if (!selectEl) return;
+    if (value && !Array.from(selectEl.options).some(option => option.value === value)) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = formatSelectOptionLabel(value);
+      selectEl.appendChild(option);
+    }
+    selectEl.value = value;
+  }
+
+  function ensureSingleTextLayerSelectedAndSynced(layerId) {
+    // Re-rendering only happens when the active layer changes; if the same layer
+    // stays selected, we still need to mirror its inline font/blend changes back
+    // into the shared slider/color controls.
+    if (!selectAndSyncTextLayer(layerId)) syncTextControlsFromSelectedLayer();
+    scheduleRender();
+  }
+
+  function syncSelectedTextLayerFromControls() {
+    const layer = getSelectedTextLayer();
+    if (!layer) return null;
+    const fontFamily = $('text-font') ? $('text-font').value : TEXT_LAYER_DEFAULTS.fontFamily;
+    const fontSize = $('text-size') ? parseInt($('text-size').value, 10) : TEXT_LAYER_DEFAULTS.fontSize;
+    const color = $('text-color') ? $('text-color').value : TEXT_LAYER_DEFAULTS.color;
+    const rotation = $('text-rotation') ? parseInt($('text-rotation').value, 10) : TEXT_LAYER_DEFAULTS.rotation;
+    const opacity = $('text-opacity') ? parseInt($('text-opacity').value, 10) : TEXT_LAYER_DEFAULTS.opacity;
+    const blendMode = $('text-blend') ? $('text-blend').value : TEXT_LAYER_DEFAULTS.blendMode;
+    const scaleX = $('text-scale-x') ? parseInt($('text-scale-x').value, 10) : TEXT_LAYER_DEFAULTS.scaleX;
+    const scaleY = $('text-scale-y') ? parseInt($('text-scale-y').value, 10) : TEXT_LAYER_DEFAULTS.scaleY;
+    const distortVals = {};
+    const effectActiveVals = {};
+    TEXT_DISTORT_IDS.forEach(id => {
+      const key = TEXT_DISTORT_KEYS[id];
+      distortVals[key] = $(id) ? parseInt($(id).value, 10) : TEXT_DISTORT_DEFAULTS[key];
+      const btn = document.querySelector('.item-toggle[data-target="' + id + '"]');
+      effectActiveVals[key] = btn ? btn.classList.contains('active') : TEXT_DISTORT_ACTIVE_DEFAULTS[key];
+    });
+    // Apply to all selected layers
+    getSelectedTextLayers().forEach(l => {
+      l.fontFamily = fontFamily;
+      l.fontSize = fontSize;
+      l.color = color;
+      l.rotation = rotation;
+      l.opacity = opacity;
+      l.blendMode = blendMode;
+      l.scaleX = scaleX;
+      l.scaleY = scaleY;
+      Object.assign(l.distort, distortVals);
+      Object.assign(l.effectActive, effectActiveVals);
+    });
+    return layer;
+  }
+
+  function syncTextControlsFromSelectedLayer() {
+    const layer = getSelectedTextLayer();
+    if (!layer) return;
+    setTemplateSelectValue('text-font', layer.fontFamily);
+    setControlValue('text-size', layer.fontSize);
+    if ($('text-color')) $('text-color').value = layer.color;
+    setControlValue('text-rotation', layer.rotation);
+    setControlValue('text-opacity', layer.opacity);
+    setTemplateSelectValue('text-blend', layer.blendMode);
+    setControlValue('text-scale-x', layer.scaleX ?? TEXT_LAYER_DEFAULTS.scaleX);
+    setControlValue('text-scale-y', layer.scaleY ?? TEXT_LAYER_DEFAULTS.scaleY);
+    TEXT_DISTORT_IDS.forEach(id => {
+      const key = TEXT_DISTORT_KEYS[id];
+      setControlValue(id, layer.distort[key]);
+      setRowActive(id, !!layer.effectActive[key]);
+    });
+  }
+
+  function renderTextLayerList() {
+    const container = $('text-layer-list');
+    if (!container) return;
+    container.innerHTML = '';
+    textLayers.forEach(layer => {
+      const isPrimary = layer.id === selectedTextLayerId;
+      const isMulti = !isPrimary && selectedTextLayerIds.has(layer.id);
+      const row = document.createElement('div');
+      row.className = 'control-row text-layer-row' + (layer.enabled ? ' row-active' : '');
+      row.style.setProperty('--row-color', '#d8c8f0');
+
+      const selectBtn = document.createElement('button');
+      selectBtn.type = 'button';
+      let btnClass = 'text-layer-select';
+      if (isPrimary) btnClass += ' active';
+      else if (isMulti) btnClass += ' multi-selected';
+      selectBtn.className = btnClass;
+      selectBtn.textContent = isPrimary ? '●' : (isMulti ? '◆' : '○');
+      selectBtn.title = (isPrimary ? 'Selected: ' : 'Select: ') + layer.label + ' (Shift+click to multi-select)';
+      selectBtn.setAttribute('aria-label', 'Select ' + layer.label);
+      selectBtn.addEventListener('click', e => {
+        if (e.shiftKey) {
+          // Shift+click: toggle this layer in multi-selection
+          if (isPrimary) return; // can't deselect primary via shift-click, use regular click on another
+          if (selectedTextLayerIds.has(layer.id)) {
+            selectedTextLayerIds.delete(layer.id);
+          } else {
+            selectedTextLayerIds.add(layer.id);
+          }
+          renderTextLayerList();
+        } else {
+          if (selectAndSyncTextLayer(layer.id)) scheduleRender();
+        }
+      });
+
+      const fontSelect = document.createElement('select');
+      fontSelect.className = 'text-layer-font-select';
+      fontSelect.title = 'Font for ' + layer.label;
+      syncSelectOptionsFromTemplate(fontSelect, 'text-font', layer.fontFamily);
+      fontSelect.addEventListener('change', () => {
+        if (fontSelect.value === FONT_UPLOAD_OPTION_VALUE) {
+          // Revert immediately so a canceled picker leaves the inline control
+          // showing the layer's current font instead of the upload sentinel.
+          pendingFontUploadLayerId = layer.id;
+          fontSelect.value = layer.fontFamily;
+          $('font-upload-input').click();
+          return;
+        }
+        layer.fontFamily = fontSelect.value;
+        ensureFontLoaded(layer.fontFamily);
+        ensureSingleTextLayerSelectedAndSynced(layer.id);
+      });
+
+      const textInput = document.createElement('input');
+      textInput.type = 'text';
+      textInput.className = 'text-input-95 text-layer-text';
+      textInput.value = layer.content;
+      textInput.placeholder = layer.label;
+      textInput.maxLength = 200;
+      textInput.title = layer.label;
+      textInput.setAttribute('aria-label', layer.label + ' text');
+      textInput.addEventListener('focus', () => {
+        if (selectAndSyncTextLayer(layer.id)) scheduleRender();
+      });
+      textInput.addEventListener('input', () => {
+        layer.content = textInput.value;
+        scheduleRender();
+      });
+
+      const blendSelect = document.createElement('select');
+      blendSelect.className = 'text-layer-blend-select';
+      blendSelect.title = 'Blend mode for ' + layer.label;
+      syncSelectOptionsFromTemplate(blendSelect, 'text-blend', layer.blendMode);
+      blendSelect.addEventListener('change', () => {
+        layer.blendMode = blendSelect.value;
+        ensureSingleTextLayerSelectedAndSynced(layer.id);
+      });
+
+      const hideBtn = document.createElement('button');
+      hideBtn.type = 'button';
+      hideBtn.className = 'btn95 text-layer-icon-btn';
+      hideBtn.innerHTML = layer.enabled
+        ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.4-4 7-4 7 4 7 4-2.4 4-7 4-7-4-7-4Z" fill="none" stroke="#000" stroke-width="1.2"/><circle cx="8" cy="8" r="2.1" fill="#000"/></svg>'
+        : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.4-4 7-4 7 4 7 4-2.4 4-7 4-7-4-7-4Z" fill="none" stroke="#000" stroke-width="1.2"/><circle cx="8" cy="8" r="2.1" fill="#000"/><path d="M2 14 14 2" stroke="#000" stroke-width="1.4"/></svg>';
+      hideBtn.title = layer.enabled ? ('Hide ' + layer.label) : ('Show ' + layer.label);
+      hideBtn.setAttribute('aria-label', hideBtn.title);
+      hideBtn.addEventListener('click', () => {
+        layer.enabled = !layer.enabled;
+        renderTextLayerList();
+        scheduleRender();
+      });
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'btn95 text-layer-icon-btn text-layer-del-btn';
+      deleteBtn.textContent = 'X';
+      deleteBtn.title = 'Delete ' + layer.label;
+      deleteBtn.setAttribute('aria-label', deleteBtn.title);
+      deleteBtn.disabled = textLayers.length === 1;
+      deleteBtn.addEventListener('click', () => {
+        if (textLayers.length === 1) return;
+        const idx = textLayers.findIndex(entry => entry.id === layer.id);
+        if (idx === -1) return;
+        textLayers.splice(idx, 1);
+        selectedTextLayerIds.delete(layer.id);
+        if (selectedTextLayerId === layer.id) {
+          const fallback = textLayers[Math.min(idx, textLayers.length - 1)];
+          selectedTextLayerId = fallback.id;
+          if (!selectedTextLayerIds.has(selectedTextLayerId)) {
+            selectedTextLayerIds = new Set([selectedTextLayerId]);
+          }
+          syncTextControlsFromSelectedLayer();
+        }
+        renderTextLayerList();
+        scheduleRender();
+      });
+
+      row.appendChild(selectBtn);
+      row.appendChild(fontSelect);
+      row.appendChild(textInput);
+      row.appendChild(blendSelect);
+      row.appendChild(hideBtn);
+      row.appendChild(deleteBtn);
+      container.appendChild(row);
+    });
+  }
+
+  function addTextLayer() {
+    const source = getSelectedTextLayer();
+    const layer = createTextLayer({
+      cloneFrom: source,
+      enabled: true,
+      x: source ? clamp(source.x + 6, 0, 100) : TEXT_LAYER_DEFAULTS.x,
+      y: source ? clamp(source.y + 6, 0, 100) : TEXT_LAYER_DEFAULTS.y
+    });
+    textLayers.push(layer);
+    selectedTextLayerId = layer.id;
+    selectedTextLayerIds = new Set([layer.id]);
+    renderTextLayerList();
+    syncTextControlsFromSelectedLayer();
+    scheduleRender();
+  }
+
+  function getTextLayerLayoutBox(ts, w, h) {
+    if (!ts || !ts.enabled || !String(ts.content || '').trim() || w <= 0 || h <= 0) return null;
+    if (!textMeasureCtx) return null;
+    const scaleFactor = workingCanvas.height > 0 ? h / workingCanvas.height : 1;
+    const minFontSize = 4;
+    const minTextLayoutPadding = 8;
+    const textLayoutPaddingFactor = 0.2;
+    const fs = Math.max(minFontSize, Math.round(ts.fontSize * scaleFactor));
+    const px = (ts.x / 100) * w;
+    const py = (ts.y / 100) * h;
+    const lines = String(ts.content || '').split('\n');
+    const lineH = fs * 1.2;
+    textMeasureCtx.font = `bold ${fs}px "${escapeFontFamily(ts.fontFamily)}", Impact, sans-serif`;
+    let maxLineW = 0;
+    for (let i = 0; i < lines.length; i++) {
+      maxLineW = Math.max(maxLineW, textMeasureCtx.measureText(lines[i]).width);
+    }
+    const pad = Math.max(minTextLayoutPadding, fs * textLayoutPaddingFactor);
+    const sx = (ts.scaleX ?? 100) / 100;
+    const sy = (ts.scaleY ?? 100) / 100;
+    return {
+      px,
+      py,
+      halfW: Math.max(1, (maxLineW * 0.5 + pad) * sx),
+      halfH: Math.max(1, (lineH * lines.length * 0.5 + pad) * sy),
+      rot: ts.rotation * Math.PI / 180
+    };
+  }
+
+  function isPointInTextLayout(layout, x, y) {
+    if (!layout) return false;
+    const dx = x - layout.px;
+    const dy = y - layout.py;
+    const c = Math.cos(-layout.rot);
+    const s = Math.sin(-layout.rot);
+    const lx = dx * c - dy * s;
+    const ly = dx * s + dy * c;
+    return Math.abs(lx) <= layout.halfW && Math.abs(ly) <= layout.halfH;
+  }
+
+  function clientToPreviewCoords(clientX, clientY) {
+    if (!previewCanvas.width || !previewCanvas.height) return null;
+    const rect = previewCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const scaleX = previewCanvas.width / rect.width;
+    const scaleY = previewCanvas.height / rect.height;
+    const x = clamp((clientX - rect.left) * scaleX, 0, previewCanvas.width - 1);
+    const y = clamp((clientY - rect.top) * scaleY, 0, previewCanvas.height - 1);
+    return { x, y };
+  }
+
+  function setTextPositionFromCanvas(layerId, px, py) {
+    const layer = getTextLayerById(layerId);
+    if (!layer) return;
+    layer.x = clamp(Math.round((px / Math.max(1, previewCanvas.width)) * 100), 0, 100);
+    layer.y = clamp(Math.round((py / Math.max(1, previewCanvas.height)) * 100), 0, 100);
+    scheduleRender();
+  }
+
+  function getCachedPreviewTextLayouts() {
+    const key = [
+      previewCanvas.width,
+      previewCanvas.height,
+      textLayers.map(layer => [layer.id, layer.enabled, layer.content, layer.fontFamily, layer.fontSize, layer.x, layer.y, layer.rotation, layer.scaleX ?? 100, layer.scaleY ?? 100].join('~')).join('|')
+    ].join('|');
+    if (key !== cachedPreviewTextLayoutsKey) {
+      cachedPreviewTextLayoutsKey = key;
+      cachedPreviewTextLayouts = textLayers
+        .map(layer => ({ layerId: layer.id, layout: getTextLayerLayoutBox(layer, previewCanvas.width, previewCanvas.height) }))
+        .filter(entry => !!entry.layout);
+    }
+    return cachedPreviewTextLayouts;
+  }
+
+  function getTextLayoutHit(x, y) {
+    const layouts = getCachedPreviewTextLayouts();
+    for (let i = layouts.length - 1; i >= 0; i--) {
+      if (isPointInTextLayout(layouts[i].layout, x, y)) return layouts[i];
+    }
+    return null;
+  }
+
+  function getActiveTextDistort(layer) {
+    return {
+      stretch: layer.effectActive.stretch ? layer.distort.stretch : 0,
+      warp: layer.effectActive.warp ? layer.distort.warp : 0,
+      vtear: layer.effectActive.vtear ? layer.distort.vtear : 0,
+      htear: layer.effectActive.htear ? layer.distort.htear : 0,
+      opacity: layer.effectActive.opacity ? layer.distort.opacity : 100,
+      glitch: layer.effectActive.glitch ? layer.distort.glitch : 0,
+      dissolve: layer.effectActive.dissolve ? layer.distort.dissolve : 0,
+      txtgrain: layer.effectActive.txtgrain ? layer.distort.txtgrain : 0
+    };
+  }
+
+  function updateTextDragCursor(clientX, clientY) {
+    if (textDragState.active) return;
+    const point = clientToPreviewCoords(clientX, clientY);
+    const hit = point ? getTextLayoutHit(point.x, point.y) : null;
+    previewCanvas.classList.toggle('text-drag-ready', !!hit);
+  }
+
+  // ---------- New text-specific effects ----------
+
+  // Text Glitch: horizontal RGB channel splits on random bands of text pixels.
+  // Independently shifts the R and B channels left/right, leaving G in place,
+  // giving each band a chromatic-aberration glitch look.
+  function applyTextGlitch(data, width, height, amount) {
+    if (amount <= 0) return;
+    const src = new Uint8ClampedArray(data);
+    const strength = amount / 100;
+    const numBands = 2 + Math.round(strength * 6);
+    const maxShift = Math.max(2, Math.round(width * 0.18 * strength));
+
+    for (let b = 0; b < numBands; b++) {
+      const bandH = Math.max(1, Math.round(height * (0.02 + Math.random() * 0.10)));
+      const startY = Math.floor(Math.random() * Math.max(1, height - bandH));
+      const rShift = Math.round((Math.random() * 2 - 1) * maxShift);
+      const bShift = Math.round((Math.random() * 2 - 1) * maxShift);
+      const gShift = Math.round((Math.random() * 2 - 1) * maxShift * 0.3);
+
+      for (let y = startY; y < startY + bandH && y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const idx = (y * width + x) * 4;
+          if (src[idx + 3] === 0) continue;
+          const rxs = clamp(x - rShift, 0, width - 1);
+          const gxs = clamp(x - gShift, 0, width - 1);
+          const bxs = clamp(x - bShift, 0, width - 1);
+          data[idx]   = src[(y * width + rxs) * 4];
+          data[idx+1] = src[(y * width + gxs) * 4 + 1];
+          data[idx+2] = src[(y * width + bxs) * 4 + 2];
+        }
+      }
+
+      // Occasionally invert a sub-band for extra corruption
+      if (Math.random() < strength * 0.4) {
+        const subY = startY + Math.floor(Math.random() * bandH);
+        for (let x = 0; x < width; x++) {
+          const idx = (subY * width + x) * 4;
+          if (data[idx + 3] === 0) continue;
+          data[idx]   = 255 - data[idx];
+          data[idx+1] = 255 - data[idx+1];
+          data[idx+2] = 255 - data[idx+2];
+        }
+      }
+    }
+  }
+
+  // Text Dissolve: noise-based fade that organically eats away at text pixels.
+  // Uses smooth Perlin-style noise so the dissolve has rounded, amoeba-like
+  // edges rather than random salt-and-pepper. Higher amount = more text eaten.
+  function applyTextDissolve(data, width, height, amount) {
+    if (amount <= 0) return;
+    const t = amount / 100;
+    const freq = 0.04 + t * 0.08;
+    for (let y = 0; y < height; y++) {
+      const fy = y * freq;
+      const iy0 = Math.floor(fy);
+      const ty = fade(fy - iy0);
+      for (let x = 0; x < width; x++) {
+        const idx = (y * width + x) * 4;
+        if (data[idx + 3] === 0) continue;
+        const fx = x * freq;
+        const ix0 = Math.floor(fx);
+        const tx = fade(fx - ix0);
+        // noise in [0,1]
+        const n = (bilerpHash(ix0, iy0, tx, ty, 13) + 1) * 0.5;
+        const dropThreshold = t * 0.88;
+        if (n < dropThreshold) {
+          data[idx + 3] = 0;
+        } else {
+          // soft edge: partial transparency near the dissolve boundary
+          const edge = clamp((n - dropThreshold) / Math.max(0.001, 0.18 * (1 - t * 0.5)), 0, 1);
+          data[idx + 3] = Math.round(data[idx + 3] * edge);
+        }
+      }
+    }
+  }
+
+  // Text Grain: applies organic film grain directly to text pixels only.
+  // Adds three independent noise octaves (R, G, B) so the grain is full-color
+  // and reads as film emulsion texture rather than digital pixel noise.
+  function applyTextGrain(data, width, height, amount) {
+    if (amount <= 0) return;
+    const amp = (amount / 100) * 130;
+    const invSize = 1 / 1.2;
+    for (let y = 0; y < height; y++) {
+      const fy = y * invSize;
+      const iy0 = Math.floor(fy);
+      const ty = fade(fy - iy0);
+      for (let x = 0; x < width; x++) {
+        const idx = (y * width + x) * 4;
+        if (data[idx + 3] === 0) continue;
+        const fx = x * invSize;
+        const ix0 = Math.floor(fx);
+        const tx = fade(fx - ix0);
+        const nr = bilerpHash(ix0, iy0, tx, ty, 31) * amp;
+        const ng = bilerpHash(ix0, iy0, tx, ty, 32) * amp;
+        const nb = bilerpHash(ix0, iy0, tx, ty, 33) * amp;
+        data[idx]   = clamp(data[idx]   + nr, 0, 255);
+        data[idx+1] = clamp(data[idx+1] + ng, 0, 255);
+        data[idx+2] = clamp(data[idx+2] + nb, 0, 255);
+      }
+    }
+  }
+
+  // Trigger a one-time load of fontFamily via the Font Loading API so the
+  // canvas can use it on the next render.  System fonts resolve immediately;
+  // custom @font-face families (SiteFont__*) are fetched on first call.
+  // Once loaded, scheduleRender() fires a re-render with the correct glyph.
+  function ensureFontLoaded(fontFamily) {
+    if (!fontFamily || requestedFontLoads.has(fontFamily)) return;
+    requestedFontLoads.add(fontFamily);
+    if (!document.fonts || typeof document.fonts.load !== 'function') return;
+    document.fonts.load(`bold 12px "${escapeFontFamily(fontFamily)}"`)
+      .then(() => scheduleRender())
+      .catch(() => {});
+  }
+
+  function buildTextOverlayCanvas(w, h, ts, distort) {
+    if (!ts.enabled || !ts.content.trim()) return null;
+    const tmp = document.createElement('canvas');
+    tmp.width = w;
+    tmp.height = h;
+    const tctx = tmp.getContext('2d');
+    const scaleFactor = workingCanvas.height > 0 ? h / workingCanvas.height : 1;
+    const fs  = Math.max(4, Math.round(ts.fontSize * scaleFactor));
+    const px  = (ts.x / 100) * w;
+    const py  = (ts.y / 100) * h;
+
+    tctx.save();
+    tctx.translate(px, py);
+    tctx.rotate(ts.rotation * Math.PI / 180);
+    tctx.scale((ts.scaleX ?? 100) / 100, (ts.scaleY ?? 100) / 100);
+    tctx.globalAlpha = clamp(ts.opacity / 100, 0, 1);
+    tctx.font         = `bold ${fs}px "${escapeFontFamily(ts.fontFamily)}", Impact, sans-serif`;
+    // Ensure the font file is loaded; if it isn't yet, a re-render will be
+    // triggered automatically once it becomes available.
+    ensureFontLoaded(ts.fontFamily);
+    tctx.textAlign    = 'center';
+    tctx.textBaseline = 'middle';
+    tctx.fillStyle    = ts.color;
+
+    const lines = ts.content.split('\n');
+    const lineH = fs * 1.2;
+    lines.forEach((line, i) => {
+      tctx.fillText(line, 0, (i - (lines.length - 1) / 2) * lineH);
+    });
+    tctx.restore();
+
+    const imgData = tctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+    applyStretch(data, w, h, distort.stretch);
+    applyWarp(data, w, h, distort.warp);
+    applyVerticalTear(data, w, h, distort.vtear);
+    applyHorizontalTear(data, w, h, distort.htear);
+    applyImageOpacity(data, w, h, distort.opacity);
+    applyTextGlitch(data, w, h, distort.glitch);
+    applyTextDissolve(data, w, h, distort.dissolve);
+    applyTextGrain(data, w, h, distort.txtgrain);
+    tctx.putImageData(imgData, 0, 0);
+    return tmp;
+  }
+
+  // Pixel-level blend for blend modes that canvas globalCompositeOperation
+  // does not natively support (subtractive, division). Renders the distorted
+  // text onto an offscreen canvas first, then blends it into the destination
+  // pixel-by-pixel.
+  //   Subtractive: result = dst − src  (clamped ≥ 0)
+  //   Division:    result = (dst / src) × 255  (clamped ≤ 255; src=0 → 255)
+  function drawTextWithPixelBlend(ctx, textCanvas, blendMode) {
+    const w = textCanvas.width;
+    const h = textCanvas.height;
+    const dstData = ctx.getImageData(0, 0, w, h);
+    const srcData = textCanvas.getContext('2d').getImageData(0, 0, w, h);
+    const dst = dstData.data, src = srcData.data;
+
+    for (let i = 0; i < dst.length; i += 4) {
+      const textAlpha = src[i+3];
+      if (textAlpha === 0) continue;
+      const sa = textAlpha / 255;
+      for (let c = 0; c < 3; c++) {
+        const d = dst[i+c], s = src[i+c];
+        let blended;
+        if (blendMode === 'subtractive') {
+          blended = clamp(d - s, 0, 255);
+        } else {
+          blended = s > 0 ? clamp(Math.floor(d * 255 / s), 0, 255) : d;
+        }
+        dst[i+c] = Math.round(d * (1 - sa) + blended * sa);
+      }
+    }
+    ctx.putImageData(dstData, 0, 0);
+  }
+
+  // Escape a font-family value for safe use inside CSS double-quoted strings.
+  // Replaces backslashes first, then double-quotes, so the result can be
+  // safely interpolated as: `"${escapeFontFamily(name)}"`.
+  function escapeFontFamily(name) {
+    return String(name || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  }
+
+  // Draw the text overlay onto the given canvas 2D context.
+  // Uses native blend modes for normal/additive/exclusion; falls back to
+  // pixel processing for subtractive and division.
+  function drawTextOverlay(ctx, w, h, ts, distort) {
+    const textCanvas = buildTextOverlayCanvas(w, h, ts, distort);
+    if (!textCanvas) return;
+    if (ts.blendMode === 'subtractive' || ts.blendMode === 'division') {
+      drawTextWithPixelBlend(ctx, textCanvas, ts.blendMode);
+      return;
+    }
+
+    ctx.save();
+    switch (ts.blendMode) {
+      case 'additive':  ctx.globalCompositeOperation = 'lighter';    break;
+      case 'exclusion': ctx.globalCompositeOperation = 'exclusion';  break;
+      default:          ctx.globalCompositeOperation = 'source-over'; break;
+    }
+    ctx.drawImage(textCanvas, 0, 0);
+    ctx.restore();
+  }
+
+  // ---------- Font upload ----------
+
+  // Load a user-supplied font file via the FontFace API and add it to the
+  // font selector so it can be used immediately for text overlays.
+  async function loadCustomFont(file) {
+    if (!file) return null;
+    const ext = file.name.replace(/^.*\./, '').toLowerCase();
+    const mimeMap = { ttf:'truetype', otf:'opentype', woff:'woff', woff2:'woff2' };
+    if (!mimeMap[ext]) { alert('Unsupported font format. Use .ttf, .otf, .woff, or .woff2.'); return null; }
+
+    const url      = URL.createObjectURL(file);
+    const baseName = file.name.replace(/\.[^.]+$/, '');
+    // Sanitise to a safe CSS font-family name; append a counter suffix for uniqueness
+    // if multiple fonts are uploaded whose names share the same first 40 characters.
+    const sanitized = baseName.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
+    const family    = 'upload-' + sanitized + '-' + (Date.now() & 0xffff).toString(16);
+
+    try {
+      const font = new FontFace(family, `url(${url}) format("${mimeMap[ext]}")`);
+      await font.load();
+      document.fonts.add(font);
+      // Revoke the blob URL now that the font data is held by the FontFace object
+      URL.revokeObjectURL(url);
+    } catch(err) {
+      URL.revokeObjectURL(url);
+      alert('Could not load font: ' + (err && err.message ? err.message : err));
+      return null;
+    }
+
+    const sel = $('text-font');
+    if (!sel) return;
+    // Remove any previously uploaded font with the same base name
+    const existing = sel.querySelector(`option[data-uploaded="${baseName}"]`);
+    if (existing) sel.removeChild(existing);
+
+    const opt       = document.createElement('option');
+    opt.value       = family;
+    opt.textContent = baseName + ' (uploaded)';
+    opt.dataset.uploaded = baseName;
+    sel.appendChild(opt);
+    sel.value = family;
+    // The font is already loaded via FontFace.load(); mark it in the cache so
+    // ensureFontLoaded skips a redundant load request.
+    requestedFontLoads.add(family);
+    renderTextLayerList();
+    scheduleRender();
+    return family;
+  }
+
+  function syncSiteFontsToTextSelector() {
+    const sel = $('text-font');
+    const fontManager = window.SiteFontManager;
+    if (!sel || !fontManager || typeof fontManager.getAvailableFonts !== 'function') return;
+    const selectedValue = sel.value;
+    sel.querySelectorAll('option[data-site-font="1"]').forEach(option => option.remove());
+    const defaultStack = fontManager.DEFAULT_FONT_STACK || 'Tahoma, "MS Sans Serif", Geneva, sans-serif';
+    fontManager.getAvailableFonts().forEach(font => {
+      if (!font || !font.faceName || !font.label) return;
+      if (Array.from(sel.options).some(option => option.value === font.faceName)) return;
+      const option = document.createElement('option');
+      option.value = font.faceName;
+      option.textContent = font.label;
+      option.dataset.siteFont = '1';
+      option.style.fontFamily = font.fontStack || ('"' + font.faceName + '", ' + defaultStack);
+      sel.appendChild(option);
+    });
+    if (selectedValue && Array.from(sel.options).some(option => option.value === selectedValue)) {
+      sel.value = selectedValue;
+    }
+    renderTextLayerList();
+  }
+
+  // ---------- Canvas pipeline ----------
+  const originalCanvas = document.createElement('canvas');
+  const workingCanvas = document.createElement('canvas');
+  const previewCanvas = $('preview-canvas');
+
+  // Slider shows 1-10 for fine nuance; internally maps to actual grain size 0.05-2.0px
+  function grainSizeFromSlider(v){
+    return 0.05 + (v-1)/9*(2-0.05);
+  }
+
+  // Each control row's name doubles as its own on/off switch. When a row is
+  // inactive, its dialed-in slider/select value is preserved but the render
+  // uses the row's data-off fallback instead, so re-enabling restores it.
+  function rowVal(id){
+    const el = $(id);
+    const isSelect = el.tagName==='SELECT';
+    const btn = document.querySelector('.item-toggle[data-target="'+id+'"]');
+    const live = isSelect ? el.value : parseFloat(el.value);
+    if(!btn || btn.classList.contains('active')) return live;
+    const off = btn.dataset.off;
+    return isSelect ? off : parseFloat(off);
+  }
+  function rowActive(id){
+    const btn = document.querySelector('.item-toggle[data-target="'+id+'"]');
+    return btn ? btn.classList.contains('active') : true;
+  }
+
+  function getOpts(){
+    return {
+      topo:{
+        paletteName: rowVal('topo-palette'),
+        levels: rowVal('topo-levels'),
+        spacing: rowVal('topo-spacing'),
+        thickness: rowVal('topo-thickness'),
+        strength: rowVal('topo-strength')
+      },
+      dither:{
+        active: rowActive('dither-levels'),
+        type: 'ordered',
+        matrixSize: 4,
+        levels: rowVal('dither-levels'),
+        grayscale: false
+      },
+      grain:{
+        intensity: rowVal('grain-intensity'),
+        size: grainSizeFromSlider(rowVal('grain-size')),
+        seed: grainSeed
+      },
+      scan:{
+        lineIntensity: rowVal('scan-intensity'),
+        spacing: rowVal('scan-spacing'),
+        chroma: rowVal('scan-chroma'),
+        tracking: rowVal('scan-tracking'),
+        vignette: rowVal('scan-vignette'),
+        tearAmount: rowVal('scan-tear'),
+        tearShift: rowVal('scan-tear-shift'),
+        tearAsymmetry: rowVal('scan-tear-asym'),
+        vMisalign: rowVal('scan-vmisalign')
+      },
+      echo:{
+        amount: rowVal('echo-amount'),
+        trail: rowVal('echo-trail')
+      },
+      moire:{
+        amount: rowVal('moire-amount'),
+        scale: rowVal('moire-scale')
+      },
+      vm:{
+        amount: rowVal('vm-amount'),
+        dotSize: rowVal('vm-dot-size'),
+        spacing: rowVal('vm-spacing'),
+        glow: rowVal('vm-glow'),
+        chroma: rowVal('vm-chroma')
+      },
+      distort:{
+        stretch: rowVal('fx-stretch'),
+        warp:    rowVal('fx-warp'),
+        vtear:   rowVal('fx-vtear'),
+        htear:   rowVal('fx-htear'),
+        opacity: rowVal('fx-opacity')
+      },
+      infrared: rowActive('infrared'),
+      exposure: rowVal('image-exposure')
+    };
+  }
+
+  function renderToCanvas(srcCanvas, destCanvas, opts){
+    const w=srcCanvas.width, h=srcCanvas.height;
+    if(w===0||h===0) return;
+    destCanvas.width=w; destCanvas.height=h;
+    const sctx = srcCanvas.getContext('2d');
+    const dctx = destCanvas.getContext('2d');
+    const imgData = sctx.getImageData(0,0,w,h);
+    const data = imgData.data;
+    // Topo/Grain/Scanlines all have internal no-op guards (0 = do nothing),
+    // so they can just always run; Dither needs an explicit mode gate.
+    applyExposure(data, opts.exposure);
+    if(opts.infrared) applyInfrared(data, w, h);
+    applyTopographic(data,w,h,opts.topo);
+    if(opts.dither.active){
+      if(opts.dither.type==='fs') applyFloydSteinberg(data,w,h,opts.dither.levels,opts.dither.grayscale);
+      else applyOrderedDither(data,w,h,opts.dither.matrixSize,opts.dither.levels,opts.dither.grayscale);
+    }
+    applyGrain(data,w,h,opts.grain.intensity,opts.grain.size,true,opts.grain.seed);
+    applyScanlines(data,w,h,opts.scan);
+    applyMotionEcho(data,w,h,opts.echo.amount,opts.echo.trail);
+    // Moire runs last, like a print/scan texture over the finished composite
+    applyMoire(data,w,h,opts.moire.amount,opts.moire.scale);
+    // Vending Machine dot-grid overlay applied after all other effects.
+    applyVendingMachine(data,w,h,opts.vm.amount,opts.vm.dotSize,opts.vm.spacing,opts.vm.glow,opts.vm.chroma);
+    dctx.putImageData(imgData,0,0);
+    // Text overlays render after the image stack so each layer can keep its own settings.
+    textLayers.forEach(layer => {
+      drawTextOverlay(dctx, w, h, layer, getActiveTextDistort(layer));
+    });
+    applyLabelMask(dctx, w, h);
+  }
+
+  // 12" record label: 4" (101.6 mm) disc with a 7.24 mm spindle hole.
+  const LABEL_HOLE_RATIO = 7.24 / 101.6;
+  function applyLabelMask(ctx, w, h){
+    const r = Math.min(w,h)/2;
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.beginPath();
+    ctx.arc(w/2, h/2, r, 0, Math.PI*2);
+    ctx.arc(w/2, h/2, r*LABEL_HOLE_RATIO, 0, Math.PI*2, true);
+    ctx.fill('evenodd');
+    ctx.restore();
+  }
+
+  let renderPending=false;
+  let grainSeed=0;
+  function scheduleRender(){
+    if(renderPending) return;
+    renderPending=true;
+    requestAnimationFrame(()=>{ renderPending=false; doRender(); });
+  }
+  function doRender(){
+    renderToCanvas(workingCanvas, previewCanvas, getOpts());
+  }
+
+  function clearOnboardingState(){
+    onboardingActive = false;
+    $('canvas-panel').classList.remove('onboarding');
+    $('drop-hint').style.display='none';
+  }
+
+  function setImage(source, name, options){
+    const opts = options || {};
+    const w0 = source.naturalWidth || source.width;
+    const h0 = source.naturalHeight || source.height;
+    // Labels are square artwork: center-crop the source, then cap the size.
+    const side0 = Math.min(w0,h0);
+    const sx = (w0-side0)/2, sy = (h0-side0)/2;
+    const MAX_DIM = 2400;
+    const w = Math.max(1,Math.round(Math.min(side0,MAX_DIM)));
+    const h = w;
+    originalCanvas.width=w; originalCanvas.height=h;
+    originalCanvas.getContext('2d').drawImage(source,sx,sy,side0,side0,0,0,w,h);
+
+    const PREVIEW_MAX = 700;
+    const pscale = Math.min(1, PREVIEW_MAX/Math.max(w,h));
+    const pw = Math.max(1,Math.round(w*pscale));
+    const ph = Math.max(1,Math.round(h*pscale));
+    workingCanvas.width=pw; workingCanvas.height=ph;
+    workingCanvas.getContext('2d').drawImage(originalCanvas,0,0,pw,ph);
+
+    if(opts.isDefault){
+      onboardingActive = true;
+      $('canvas-panel').classList.add('onboarding');
+      $('drop-hint').style.display='block';
+      $('drop-hint').textContent='Drop to import photo';
+      $('status-main').textContent='Ready — drop to import photo or use the controls';
+    } else {
+      clearOnboardingState();
+      $('status-main').textContent='Ready';
+    }
+    $('status-dims').textContent = w+' × '+h+' px';
+    scheduleRender();
+    updateRandomizeButtonGradient();
+
+    if(name && !opts.isDefault) addToRecent(name, originalCanvas);
+  }
+
+  function isLikelyImageFile(file){
+    if(!file) return false;
+    if(file.type && file.type.startsWith('image/')) return true;
+    return /\.(avif|bmp|gif|jpe?g|png|webp)$/i.test(String(file.name || ''));
+  }
+
+  function inferImageMimeType(name){
+    const lower = String(name || '').toLowerCase();
+    if(lower.endsWith('.png')) return 'image/png';
+    if(lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+    if(lower.endsWith('.gif')) return 'image/gif';
+    if(lower.endsWith('.webp')) return 'image/webp';
+    if(lower.endsWith('.avif')) return 'image/avif';
+    if(lower.endsWith('.bmp')) return 'image/bmp';
+    return '';
+  }
+
+  async function blobCanDecodeAsImage(blob){
+    const IMAGE_DECODE_TIMEOUT_MS = 10000;
+    if(typeof createImageBitmap === 'function'){
+      try{
+        const bitmap = await createImageBitmap(blob);
+        if(bitmap && typeof bitmap.close === 'function') bitmap.close();
+        return true;
+      } catch(_){}
+    }
+    return await new Promise(resolve=>{
+      let settled = false;
+      let blobUrl = '';
+      const done = result => {
+        if(settled) return;
+        settled = true;
+        if(img){
+          img.onload = null;
+          img.onerror = null;
+        }
+        if(blobUrl) URL.revokeObjectURL(blobUrl);
+        resolve(result);
+      };
+      let img;
+      try{
+        img = new Image();
+        blobUrl = URL.createObjectURL(blob);
+      } catch(_){
+        done(false);
+        return;
+      }
+      const timer = setTimeout(()=>done(false), IMAGE_DECODE_TIMEOUT_MS);
+      img.onload = ()=>{ clearTimeout(timer); done(true); };
+      img.onerror = ()=>{ clearTimeout(timer); done(false); };
+      try{ img.src = blobUrl; } catch(_){ clearTimeout(timer); done(false); }
+    });
+  }
+
+  function loadImageFile(file){
+    if(!isLikelyImageFile(file)) return;
+    $('status-main').textContent='Loading image...';
+    const reader = new FileReader();
+    reader.onload = e=>{
+      const img = new Image();
+      img.onload = ()=>{ setImage(img, file.name); };
+      img.onerror = ()=>{ $('status-main').textContent='Could not load image'; };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function loadDefaultImage(){
+    const c = document.createElement('canvas');
+    c.width = c.height = 1200;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff';
+    x.fillRect(0,0,c.width,c.height);
+    setImage(c, DEFAULT_IMAGE_NAME, { isDefault: true });
+  }
+
+  // Desktop-drop URLs may contain URI-encoded names; fall back to the raw value
+  // if decoding fails so a single bad escape sequence does not abort the import.
+  function decodePathPart(value){
+    try{ return decodeURIComponent(value); }
+    catch(err){ return value; }
+  }
+
+  function hasPathTraversal(pathname){
+    let decoded = String(pathname || '');
+    // Three rounds catches common nested encodings (e.g. %252e%252e -> %2e%2e -> ..)
+    // without unbounded decode loops on malformed input.
+    const MAX_DECODE_ITERATIONS = 3;
+    for(let i=0;i<MAX_DECODE_ITERATIONS;i++){
+      const next = decodePathPart(decoded);
+      if(next === decoded) break;
+      decoded = next;
+    }
+    return decoded.replace(/\\/g, '/').split('/').includes('..');
+  }
+
+  function sanitizeFileName(value, fallback){
+    const cleaned = String(value || '')
+      .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\.+/g, '.')
+      .replace(/^\.+|\.+$/g, '');
+    return cleaned || fallback;
+  }
+
+  async function loadImageFromUrl(rawUrl, opts){
+    const options = opts || {};
+    const allowCrossOrigin = !!options.allowCrossOrigin;
+    let parsedUrl;
+    try{
+      parsedUrl = new URL(String(rawUrl || '').trim(), window.location.href);
+    } catch(_){
+      throw new Error('Could not load the dropped image.');
+    }
+    if(!/^https?:$/i.test(parsedUrl.protocol)){
+      throw new Error('Only HTTP(S) image URLs are supported.');
+    }
+    if(!allowCrossOrigin && parsedUrl.origin !== window.location.origin){
+      throw new Error('Cross-origin image drops are not allowed.');
+    }
+    if(hasPathTraversal(parsedUrl.pathname)) throw new Error('Invalid image path.');
+    const res = await fetch(parsedUrl.href);
+    if(!res.ok) throw new Error('Could not load image from dropped URL (HTTP ' + res.status + ').');
+    const blob = await res.blob();
+    const rawName = options.name || parsedUrl.pathname.split('/').pop() || 'image';
+    const name = sanitizeFileName(decodePathPart(rawName), 'image');
+    const inferredType = inferImageMimeType(name);
+    const blobType = (blob.type && blob.type.startsWith('image/')) ? blob.type : '';
+    if(inferredType && blobType && inferredType !== blobType){
+      throw new Error('Dropped image type does not match file extension.');
+    }
+    const detectedType = inferredType || blobType;
+    if(!detectedType) throw new Error('Dropped item is not an image.');
+    if(!(await blobCanDecodeAsImage(blob))) throw new Error('Dropped item is not a valid image.');
+    loadImageFile(new File([blob], name, { type: detectedType }));
+  }
+
+  function getDroppedUrl(dataTransfer){
+    if(!dataTransfer) return '';
+    const uriList = String(dataTransfer.getData('text/uri-list') || '').trim();
+    if(uriList){
+      const first = uriList.split(/\r?\n/).map(line => line.trim()).find(line => line && !line.startsWith('#'));
+      if(first) return first;
+    }
+    const plain = String(dataTransfer.getData('text/plain') || '').trim();
+    if(!plain) return '';
+    // Accept only full http(s) URLs or single-slash absolute paths; reject
+    // protocol-relative values ("//...") and non-http schemes.
+    if(/^(https?:\/\/|\/(?!\/))/i.test(plain)) return plain;
+    return '';
+  }
+
+  // ---------- Open Recent (localStorage-backed, this is a standalone saved
+  // file opened directly in the browser, not a Claude artifact preview) ----------
+  const RECENT_KEY = 'rldRecentImages';
+  const RECENT_MAX = 5;
+
+  function loadRecentList(){
+    try{ return JSON.parse(localStorage.getItem(RECENT_KEY)||'[]'); }
+    catch(e){ return []; }
+  }
+  function saveRecentList(list){
+    try{ localStorage.setItem(RECENT_KEY, JSON.stringify(list)); }
+    catch(e){ /* storage full or unavailable - recent list just won't persist */ }
+  }
+  function makeThumbDataURL(source, maxDim){
+    const w0 = source.naturalWidth || source.width;
+    const h0 = source.naturalHeight || source.height;
+    const scale = Math.min(1, maxDim/Math.max(w0,h0));
+    const tw = Math.max(1,Math.round(w0*scale)), th = Math.max(1,Math.round(h0*scale));
+    const c = document.createElement('canvas');
+    c.width=tw; c.height=th;
+    c.getContext('2d').drawImage(source,0,0,tw,th);
+    return c.toDataURL('image/jpeg',0.7);
+  }
+  function addToRecent(name, source){
+    const thumb = makeThumbDataURL(source, 220);
+    let list = loadRecentList().filter(e=>e.name!==name);
+    list.unshift({ name, dataURL: thumb });
+    if(list.length>RECENT_MAX) list = list.slice(0,RECENT_MAX);
+    saveRecentList(list);
+    renderRecentMenu();
+  }
+  function renderRecentMenu(){
+    const list = loadRecentList();
+    const container = $('recent-list');
+    container.innerHTML='';
+    list.forEach((entry,idx)=>{
+      const item = document.createElement('div');
+      item.className='dropdown-item recent-item';
+      item.dataset.idx = idx;
+      item.textContent = entry.name;
+      container.appendChild(item);
+    });
+    const has = list.length>0;
+    $('recent-header').style.display = has ? '' : 'none';
+    $('recent-sep').style.display = has ? '' : 'none';
+  }
+  function openRecent(idx){
+    const list = loadRecentList();
+    const entry = list[idx];
+    if(!entry) return;
+    const img = new Image();
+    img.onload = ()=>{ setImage(img, entry.name); };
+    img.src = entry.dataURL;
+  }
+
+  // ---------- UI wiring ----------
+  function updateAllSpans(){
+    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity'].forEach(id=>{
+      const span = $(id+'-val');
+      if(span) span.textContent = $(id).value;
+    });
+  }
+
+  function bindRange(id){
+    const el = $(id);
+    el.addEventListener('input', ()=>{
+      const span = $(id+'-val');
+      if(span) span.textContent = el.value;
+      scheduleRender();
+    });
+  }
+
+  function setRowActive(id, isActive){
+    const btn = document.querySelector('.item-toggle[data-target="'+id+'"]');
+    if(btn) btn.classList.toggle('active', isActive);
+    const row = ($(id) || btn)?.closest('.control-row') || null;
+    if(row) row.classList.toggle('row-active', isActive);
+  }
+
+  function setCheckboxRow(id, checked){
+    $(id).checked = checked;
+    const row = $(id).closest('.control-row');
+    if(row) row.classList.toggle('row-active', checked);
+  }
+
+  const ColorUtils = {
+    getLuminance: ({r,g,b}) => 0.299*r + 0.587*g + 0.114*b,
+    darkenRgb: ({r,g,b}) => `rgb(${Math.round(r*0.82)},${Math.round(g*0.82)},${Math.round(b*0.82)})`,
+    toRgb: ({r,g,b}) => `rgb(${r},${g},${b})`
+  };
+  const LUMINANCE_TEXT_SWITCH = 140;
+
+  function updateRandomizeButtonGradient(){
+    const btn = $('btn-randomize');
+    if(!originalCanvas.width || !originalCanvas.height){
+      btn.style.removeProperty('--rnd-bg');
+      btn.style.removeProperty('--rnd-bg-active');
+      btn.style.removeProperty('--rnd-color');
+      return;
+    }
+    // Sample 3 random pixels to get varied color stops from the image's palette
+    const octx = originalCanvas.getContext('2d');
+    const ow = originalCanvas.width, oh = originalCanvas.height;
+    const allPixels = octx.getImageData(0, 0, ow, oh).data;
+    const c = [0,1,2].map(()=>{
+      const i = (Math.floor(Math.random()*oh) * ow + Math.floor(Math.random()*ow)) * 4;
+      return {r:allPixels[i], g:allPixels[i+1], b:allPixels[i+2]};
+    });
+    const averageLuminance = (ColorUtils.getLuminance(c[0]) + ColorUtils.getLuminance(c[1]) + ColorUtils.getLuminance(c[2])) / 3;
+    const grad       = `linear-gradient(135deg, ${ColorUtils.toRgb(c[0])} 0%, ${ColorUtils.toRgb(c[1])} 50%, ${ColorUtils.toRgb(c[2])} 100%)`;
+    const gradActive = `linear-gradient(135deg, ${ColorUtils.darkenRgb(c[0])} 0%, ${ColorUtils.darkenRgb(c[1])} 50%, ${ColorUtils.darkenRgb(c[2])} 100%)`;
+    btn.style.setProperty('--rnd-bg',        grad);
+    btn.style.setProperty('--rnd-bg-active', gradActive);
+    // Switch to white text when the image is too dark for black text to be legible
+    btn.style.setProperty('--rnd-color',     averageLuminance > LUMINANCE_TEXT_SWITCH ? '#000' : '#fff');
+  }
+
+  function randomize(){
+    // Topographic
+    setRowActive('topo-palette', Math.random()>0.15);
+    $('topo-palette').value = ['survey','classic','thermal'][Math.floor(Math.random()*3)]; // 'mono' excluded from random
+    setRowActive('topo-levels', Math.random()>0.15);
+    $('topo-levels').value = 2+Math.floor(Math.random()*6);
+    setRowActive('topo-spacing', Math.random()>0.15);
+    $('topo-spacing').value = 4+Math.floor(Math.random()*30);
+    setRowActive('topo-thickness', Math.random()>0.15);
+    $('topo-thickness').value = 1+Math.floor(Math.random()*3);
+    setRowActive('topo-strength', Math.random()>0.6);
+    $('topo-strength').value = 50+Math.floor(Math.random()*50);
+
+    // Dither
+    setRowActive('dither-levels', Math.random()>0.15);
+    $('dither-levels').value = 2+Math.floor(Math.random()*6);
+
+    // Film Grain
+    setRowActive('grain-intensity', Math.random()>0.2);
+    $('grain-intensity').value = Math.floor(Math.random()*80)+10;
+    setRowActive('grain-size', Math.random()>0.15);
+    $('grain-size').value = 1+Math.floor(Math.random()*10);
+
+    // Scanlines / VHS
+    setRowActive('scan-intensity', Math.random()>0.4);
+    $('scan-intensity').value = Math.floor(Math.random()*70);
+    setRowActive('scan-spacing', Math.random()>0.15);
+    $('scan-spacing').value = 1+Math.floor(Math.random()*5);
+    setRowActive('scan-chroma', Math.random()>0.4);
+    $('scan-chroma').value = Math.floor(Math.random()*8);
+    setRowActive('scan-tracking', Math.random()>0.4);
+    $('scan-tracking').value = Math.floor(Math.random()*50);
+    setRowActive('scan-vignette', Math.random()>0.4);
+    $('scan-vignette').value = Math.floor(Math.random()*60);
+    setRowActive('scan-tear', Math.random()>0.5);
+    $('scan-tear').value = Math.floor(Math.random()*70);
+    setRowActive('scan-tear-shift', Math.random()>0.15);
+    $('scan-tear-shift').value = 15+Math.floor(Math.random()*40);
+    setRowActive('scan-tear-asym', Math.random()>0.15);
+    $('scan-tear-asym').value = Math.floor(Math.random()*201)-100;
+    if(rowActive('scan-tear-shift') || rowActive('scan-tear-asym')) setRowActive('scan-tear', true);
+    // Motion Echo
+    setRowActive('echo-amount', Math.random()>0.5);
+    $('echo-amount').value = Math.floor(Math.random()*80)+10;
+    setRowActive('echo-trail', Math.random()>0.15);
+    $('echo-trail').value = Math.floor(Math.random()*90)+10;
+
+    // Infrared
+    setRowActive('infrared', Math.random()>0.85);
+
+    // Moire
+    setRowActive('moire-amount', Math.random()>0.5);
+    $('moire-amount').value = Math.floor(Math.random()*70)+15;
+    setRowActive('moire-scale', Math.random()>0.15);
+    $('moire-scale').value = Math.floor(Math.random()*100);
+    if(rowActive('moire-scale')) setRowActive('moire-amount', true);
+
+    // Vending Machine
+    setRowActive('vm-amount', Math.random()>0.25);
+    $('vm-amount').value = Math.floor(Math.random()*60)+40;
+    setRowActive('vm-dot-size', true);
+    $('vm-dot-size').value = Math.floor(Math.random()*70)+15;
+    setRowActive('vm-spacing', true);
+    $('vm-spacing').value = Math.floor(Math.random()*21)+80;
+    setRowActive('vm-glow', true);
+    $('vm-glow').value = Math.floor(Math.random()*16)+85;
+    setRowActive('vm-chroma', Math.random()>0.3);
+    $('vm-chroma').value = Math.floor(Math.random()*80)+10;
+    if(rowActive('vm-dot-size') || rowActive('vm-spacing') || rowActive('vm-glow') || rowActive('vm-chroma')) setRowActive('vm-amount', true);
+
+    // New distortions — applied sparingly so they don't swamp every randomize
+    setRowActive('fx-stretch', Math.random()>0.7);
+    $('fx-stretch').value = Math.floor(Math.random()*70)+15;
+    setRowActive('fx-warp', Math.random()>0.65);
+    $('fx-warp').value = Math.floor(Math.random()*60)+10;
+    setRowActive('fx-vtear', Math.random()>0.75);
+    $('fx-vtear').value = Math.floor(Math.random()*70)+15;
+    setRowActive('fx-htear', Math.random()>0.75);
+    $('fx-htear').value = Math.floor(Math.random()*70)+15;
+    setRowActive('fx-opacity', true);
+    $('fx-opacity').value = Math.random()>0.5 ? 100 : Math.floor(Math.random()*40)+60;
+    setRowActive('fx-glitch', Math.random()>0.72);
+    $('fx-glitch').value = Math.floor(Math.random()*80)+10;
+    setRowActive('fx-dissolve', Math.random()>0.72);
+    $('fx-dissolve').value = Math.floor(Math.random()*65)+10;
+    setRowActive('fx-txtgrain', Math.random()>0.68);
+    $('fx-txtgrain').value = Math.floor(Math.random()*70)+10;
+    syncSelectedTextLayerFromControls();
+
+    grainSeed = Math.floor(Math.random() * 65536);
+    updateAllSpans();
+    updateRandomizeButtonGradient();
+    scheduleRender();
+  }
+
+
+  function setZoom(pct){
+    previewCanvas.style.transform = 'scale(' + (pct/100) + ')';
+    $('zoom-val').textContent = pct + '%';
+  }
+
+  function turnAllOff(){
+    document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
+      btn.classList.remove('active');
+      const row = btn.closest('.control-row');
+      if(row) row.classList.remove('row-active');
+    });
+    textLayers.forEach(layer=>{
+      layer.enabled = false;
+      Object.keys(layer.effectActive).forEach(key=>{ layer.effectActive[key] = false; });
+    });
+    renderTextLayerList();
+    syncTextControlsFromSelectedLayer();
+    scheduleRender();
+  }
+
+  function resetAll(){
+    $('image-exposure').value=50;
+    setRowActive('image-exposure', true);
+    $('topo-palette').value='survey';        setRowActive('topo-palette', true);
+    $('topo-levels').value=4;                setRowActive('topo-levels', true);
+    $('topo-spacing').value=14;               setRowActive('topo-spacing', true);
+    $('topo-thickness').value=1;              setRowActive('topo-thickness', true);
+    $('topo-strength').value=100;             setRowActive('topo-strength', false);
+
+    $('dither-levels').value=4;               setRowActive('dither-levels', false);
+
+    $('grain-intensity').value=35;            setRowActive('grain-intensity', true);
+    $('grain-size').value=1;                  setRowActive('grain-size', true);
+
+    $('scan-intensity').value=40;             setRowActive('scan-intensity', false);
+    $('scan-spacing').value=2;                setRowActive('scan-spacing', true);
+    $('scan-chroma').value=2;                 setRowActive('scan-chroma', false);
+    $('scan-tracking').value=15;              setRowActive('scan-tracking', false);
+    $('scan-vignette').value=20;              setRowActive('scan-vignette', false);
+    $('scan-tear').value=0;                   setRowActive('scan-tear', false);
+    $('scan-tear-shift').value=30;            setRowActive('scan-tear-shift', true);
+    $('scan-tear-asym').value=0;              setRowActive('scan-tear-asym', true);
+    $('scan-vmisalign').value=55;             setRowActive('scan-vmisalign', false);
+
+    $('echo-amount').value=50;                setRowActive('echo-amount', true);
+    $('echo-trail').value=40;                 setRowActive('echo-trail', true);
+
+    setRowActive('infrared', false);
+
+    $('moire-amount').value=45;               setRowActive('moire-amount', false);
+    $('moire-scale').value=50;                setRowActive('moire-scale', true);
+
+    $('vm-amount').value=75;                  setRowActive('vm-amount', false);
+    $('vm-dot-size').value=40;                setRowActive('vm-dot-size', true);
+    $('vm-spacing').value=90;                 setRowActive('vm-spacing', true);
+    $('vm-glow').value=25;                    setRowActive('vm-glow', false);
+    $('vm-chroma').value=50;                  setRowActive('vm-chroma', false);
+
+    $('fx-stretch').value=50;                 setRowActive('fx-stretch', false);
+    $('fx-warp').value=50;                    setRowActive('fx-warp', false);
+    $('fx-vtear').value=50;                   setRowActive('fx-vtear', false);
+    $('fx-htear').value=50;                   setRowActive('fx-htear', false);
+    $('fx-opacity').value=100;                setRowActive('fx-opacity', true);
+    $('fx-glitch').value=50;                  setRowActive('fx-glitch', false);
+    $('fx-dissolve').value=50;                setRowActive('fx-dissolve', false);
+    $('fx-txtgrain').value=50;                setRowActive('fx-txtgrain', false);
+
+    resetTextLayers();
+
+    $('zoom-slider').value=100;               setZoom(100);
+
+    updateAllSpans();
+    scheduleRender();
+  }
+
+  function timestampTag(){
+    return new Date().toISOString().slice(0,19).replace('T','-').replace(/:/g,'-');
+  }
+
+  function renderOutputCanvas(){
+    if(!originalCanvas.width || !originalCanvas.height){
+      alert('Load an image first.');
+      return null;
+    }
+    const temp = document.createElement('canvas');
+    renderToCanvas(originalCanvas, temp, getOpts());
+    return temp;
+  }
+
+  function canvasToBlob(canvas, type, quality){
+    return new Promise(resolve=>canvas.toBlob(resolve, type, quality));
+  }
+
+  async function savePNGToDisk(){
+    const temp = renderOutputCanvas();
+    if(!temp) return;
+    const blob = await canvasToBlob(temp, 'image/png');
+    if(!blob){
+      alert('Export failed.');
+      return;
+    }
+    const defaultName = 'rld-label-' + timestampTag() + '.png';
+    if(window.showSaveFilePicker && window.isSecureContext){
+      try{
+        const handle = await window.showSaveFilePicker({
+          suggestedName: defaultName,
+          types: [{ description: 'PNG image', accept: { 'image/png': ['.png'] } }]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return;
+      } catch(err){
+        if(err && err.name === 'AbortError') return;
+        console.warn('showSaveFilePicker failed, falling back to download.', err);
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = defaultName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  async function exportToVirtualDesktop(){
+    if(window.self === window.top){
+      alert('Export to Desktop is only available inside the virtual desktop.');
+      return;
+    }
+    const temp = renderOutputCanvas();
+    if(!temp) return;
+    const defaultName = 'rld-label-' + timestampTag() + '.png';
+    const raw = window.prompt('Export image to virtual desktop as:', defaultName);
+    if(raw === null) return;
+    let fname = sanitizeFileName(raw.trim() || defaultName, defaultName);
+    if(!/\.[a-zA-Z]+$/.test(fname)) fname += '.png';
+    window.parent.postMessage({
+      type: 'rld-save-to-desktop',
+      name: fname,
+      dataUrl: temp.toDataURL('image/png')
+    }, window.location.origin);
+  }
+
+  function closeMenus(){
+    document.querySelectorAll('.menu-item.open').forEach(i=>i.classList.remove('open'));
+  }
+
+  function promptForImageFile(){
+    $('file-input').click();
+  }
+
+  function syncRowClasses(){
+    document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
+      const row = btn.closest('.control-row');
+      if(row) row.classList.toggle('row-active', btn.classList.contains('active'));
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', ()=>{
+    if(embeddedMode){
+      document.body.classList.add('embedded', 'maximized');
+    }
+    resetTextLayers();
+    updateAllSpans();
+    setZoom(parseInt($('zoom-slider').value,10));
+
+    $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
+
+    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity'].forEach(bindRange);
+    $('topo-palette').addEventListener('input', scheduleRender);
+    $('topo-palette').addEventListener('change', scheduleRender);
+
+    // Each control row's name doubles as its own on/off switch
+    document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const isActive = !btn.classList.contains('active');
+        btn.classList.toggle('active', isActive);
+        const row = btn.closest('.control-row');
+        if(row) row.classList.toggle('row-active', isActive);
+        const targetId = btn.dataset.target;
+        if(TEXT_DISTORT_KEYS[targetId]){
+          const layer = getSelectedTextLayer();
+          if(layer) layer.effectActive[TEXT_DISTORT_KEYS[targetId]] = isActive;
+        }
+        if(targetId === 'vm-amount' && isActive){
+          ['vm-dot-size','vm-spacing','vm-glow','vm-chroma'].forEach(id => setRowActive(id, true));
+        }
+        if(isActive){
+          if(targetId === 'moire-scale') setRowActive('moire-amount', true);
+          if(targetId === 'scan-tear-shift' || targetId === 'scan-tear-asym') setRowActive('scan-tear', true);
+          if(['vm-dot-size','vm-spacing','vm-glow','vm-chroma'].includes(targetId)) setRowActive('vm-amount', true);
+        }
+        scheduleRender();
+      });
+    });
+    syncRowClasses();
+
+    // Toolbar
+    $('btn-load').addEventListener('click', promptForImageFile);
+    $('btn-randomize').addEventListener('click', randomize);
+    $('btn-reset').addEventListener('click', resetAll);
+    $('btn-off').addEventListener('click', turnAllOff);
+    $('btn-save').addEventListener('click', savePNGToDisk);
+    ['text','fx'].forEach(mode=>{
+      $('mode-' + mode + '-btn').addEventListener('click', ()=>{
+        document.body.classList.toggle('mobile-text-mode', mode === 'text');
+        $('mode-text-btn').classList.toggle('active', mode === 'text');
+        $('mode-fx-btn').classList.toggle('active', mode === 'fx');
+      });
+    });
+    $('file-input').addEventListener('change', e=>{
+      if(e.target.files[0]) loadImageFile(e.target.files[0]);
+      e.target.value='';
+    });
+
+    // Text overlay controls
+    $('text-layer-add-btn').addEventListener('click', addTextLayer);
+    $('text-color').addEventListener('input',    ()=>{ syncSelectedTextLayerFromControls(); scheduleRender(); });
+
+    // Text color diary picker popup
+    const tcdPopup = $('text-color-diary-popup');
+    const tcdGrid = $('tcd-grid');
+    const TCD_MAX_SWATCHES = 18;
+    function renderTcdGrid() {
+      tcdGrid.innerHTML = '';
+      const colors = diaryColors.slice();
+      const total = Math.min(colors.length, TCD_MAX_SWATCHES);
+      for (let i = 0; i < total; i++) {
+        const c = colors[i];
+        const sw = document.createElement('div');
+        sw.className = 'tcd-swatch';
+        sw.style.background = c.hex;
+        sw.title = c.hex;
+        sw.addEventListener('click', () => {
+          $('text-color').value = c.hex;
+          $('text-color').dispatchEvent(new Event('input'));
+          tcdPopup.classList.remove('show');
+        });
+        tcdGrid.appendChild(sw);
+      }
+      if (!total) {
+        const msg = document.createElement('div');
+        msg.style.cssText = 'font-size:10px;padding:4px;color:#555;white-space:nowrap;';
+        msg.textContent = 'Diary is empty';
+        tcdGrid.appendChild(msg);
+      }
+    }
+    $('text-color-diary-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      renderTcdGrid();
+      if (tcdPopup.classList.contains('show')) {
+        tcdPopup.classList.remove('show');
+        return;
+      }
+      const rect = e.currentTarget.getBoundingClientRect();
+      tcdPopup.classList.add('show');
+      const popupRect = tcdPopup.getBoundingClientRect();
+      const appWindow = document.getElementById('app-window');
+      const appRect = appWindow ? appWindow.getBoundingClientRect() : document.body.getBoundingClientRect();
+      const pad = 6;
+      const minLeft = appRect.left + pad;
+      const maxLeft = appRect.right - popupRect.width - pad;
+      const preferredLeft = rect.right - popupRect.width;
+      // If the popup is wider than the available panel space, anchor it to the
+      // panel's left padding so it stays inside as much as possible instead of
+      // spilling farther out to the right.
+      let left = minLeft;
+      if (maxLeft >= minLeft) {
+        left = Math.min(Math.max(preferredLeft, minLeft), maxLeft);
+      }
+      const minTop = appRect.top + pad;
+      const maxTop = Math.max(minTop, appRect.bottom - popupRect.height - pad);
+      const preferredTop = rect.bottom + 2;
+      const fallbackTop = rect.top - popupRect.height - 2;
+      let top = preferredTop;
+      if (preferredTop > maxTop) {
+        top = Math.max(minTop, Math.min(fallbackTop, maxTop));
+      }
+      tcdPopup.style.left = left + 'px';
+      tcdPopup.style.top = top + 'px';
+    });
+    document.addEventListener('pointerdown', e => {
+      if (!tcdPopup.classList.contains('show')) return;
+      if (!tcdPopup.contains(e.target) && e.target.id !== 'text-color-diary-btn') {
+        tcdPopup.classList.remove('show');
+      }
+    }, true);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && tcdPopup.classList.contains('show')) {
+        tcdPopup.classList.remove('show');
+        $('text-color-diary-btn').focus();
+      }
+    });
+    ['text-size','text-scale-x','text-scale-y','text-rotation','text-opacity',...TEXT_DISTORT_IDS].forEach(id=>{
+      $(id).addEventListener('input', ()=>{ syncSelectedTextLayerFromControls(); });
+    });
+
+    // Font upload
+    $('font-upload-input').addEventListener('change', async e=>{
+      const targetLayerId = pendingFontUploadLayerId;
+      pendingFontUploadLayerId = null;
+      // Canceling the picker is intentionally silent; we only apply a font when
+      // the user actually chooses a file, and loadCustomFont already alerts on
+      // unsupported or failed uploads.
+      if(e.target.files[0]) {
+        const family = await loadCustomFont(e.target.files[0]);
+        const layer = getTextLayerById(targetLayerId) || getSelectedTextLayer();
+        if (family && layer) {
+          layer.fontFamily = family;
+          selectAndSyncTextLayer(layer.id);
+          scheduleRender();
+        }
+      }
+      e.target.value='';
+    });
+    syncSiteFontsToTextSelector();
+    syncTextControlsFromSelectedLayer();
+    if (window.SiteFontManager && window.SiteFontManager.ready) {
+      Promise.resolve(window.SiteFontManager.ready).then(() => {
+        syncSiteFontsToTextSelector();
+        syncTextControlsFromSelectedLayer();
+      });
+      window.addEventListener('sitefontchange', syncSiteFontsToTextSelector);
+    }
+    document.addEventListener('click', e=>{
+      if(onboardingActive && e.target !== previewCanvas) clearOnboardingState();
+    });
+    previewCanvas.addEventListener('click', e=>{
+      if(performance.now() < suppressPreviewClickUntil){
+        return;
+      }
+      if(onboardingActive){
+        clearOnboardingState();
+        return;
+      }
+      const point = clientToPreviewCoords(e.clientX, e.clientY);
+      if(point){
+        const hit = getTextLayoutHit(point.x, point.y);
+        if(hit) return;
+      }
+      const color = samplePreviewColor(e.clientX, e.clientY);
+      if(color) setLastClickedColor(color.r, color.g, color.b);
+    });
+    previewCanvas.addEventListener('pointerdown', e=>{
+      if(e.button !== 0 || onboardingActive) return;
+      const point = clientToPreviewCoords(e.clientX, e.clientY);
+      if(!point) return;
+      const hit = getTextLayoutHit(point.x, point.y);
+      if(!hit) return;
+      if(selectedTextLayerId !== hit.layerId){
+        selectedTextLayerId = hit.layerId;
+        selectedTextLayerIds = new Set([hit.layerId]);
+        renderTextLayerList();
+        syncTextControlsFromSelectedLayer();
+      }
+      textDragState.active = true;
+      textDragState.pointerId = e.pointerId;
+      textDragState.layerId = hit.layerId;
+      textDragState.offsetX = hit.layout.px - point.x;
+      textDragState.offsetY = hit.layout.py - point.y;
+      textDragState.moved = false;
+      previewCanvas.classList.remove('text-drag-ready');
+      previewCanvas.classList.add('text-dragging');
+      if(previewCanvas.setPointerCapture){
+        try{ previewCanvas.setPointerCapture(e.pointerId); } catch(_){}
+      }
+      e.preventDefault();
+    });
+    previewCanvas.addEventListener('pointermove', e=>{
+      if(textDragState.active && e.pointerId === textDragState.pointerId){
+        const point = clientToPreviewCoords(e.clientX, e.clientY);
+        if(!point) return;
+        const layer = getTextLayerById(textDragState.layerId);
+        const prevX = layer ? layer.x : 50;
+        const prevY = layer ? layer.y : 50;
+        setTextPositionFromCanvas(textDragState.layerId, point.x + textDragState.offsetX, point.y + textDragState.offsetY);
+        const movedLayer = getTextLayerById(textDragState.layerId);
+        if(movedLayer && (movedLayer.x !== prevX || movedLayer.y !== prevY)) textDragState.moved = true;
+        e.preventDefault();
+        return;
+      }
+      updateTextDragCursor(e.clientX, e.clientY);
+    });
+    const stopTextDrag = e=>{
+      if(!textDragState.active || e.pointerId !== textDragState.pointerId) return;
+      if(previewCanvas.releasePointerCapture){
+        try{ previewCanvas.releasePointerCapture(e.pointerId); } catch(_){}
+      }
+      if(textDragState.moved) suppressPreviewClickUntil = performance.now() + clickSuppressDelayMillis;
+      textDragState.active = false;
+      textDragState.pointerId = null;
+      textDragState.layerId = null;
+      textDragState.offsetX = 0;
+      textDragState.offsetY = 0;
+      textDragState.moved = false;
+      previewCanvas.classList.remove('text-dragging');
+      updateTextDragCursor(e.clientX, e.clientY);
+    };
+    previewCanvas.addEventListener('pointerup', stopTextDrag);
+    previewCanvas.addEventListener('pointercancel', stopTextDrag);
+    previewCanvas.addEventListener('pointerleave', ()=>{
+      if(textDragState.active) return;
+      previewCanvas.classList.remove('text-drag-ready');
+    });
+    previewCanvas.addEventListener('contextmenu', e=>{
+      e.preventDefault();
+      if(!previewCanvas.width || !previewCanvas.height) return;
+      const color = samplePreviewColor(e.clientX, e.clientY);
+      if(!color) return;
+      setLastClickedColor(color.r, color.g, color.b);
+      closeMenus();
+      hideDiaryCtxMenu();
+      showAppCtxMenu(e, color);
+    });
+
+    // Drag and drop - works anywhere on the window, not just the canvas
+    const panel = $('canvas-panel');
+    const win = $('app-window');
+    win.addEventListener('dragover', e=>{ e.preventDefault(); panel.classList.add('drag-over'); });
+    win.addEventListener('dragleave', e=>{ if(!win.contains(e.relatedTarget)) panel.classList.remove('drag-over'); });
+    win.addEventListener('drop', async e=>{
+      e.preventDefault();
+      panel.classList.remove('drag-over');
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if(f && isLikelyImageFile(f)){ loadImageFile(f); return; }
+      const droppedUrl = getDroppedUrl(e.dataTransfer);
+      if(!droppedUrl){ $('status-main').textContent='Drop an image file or URL.'; return; }
+      try{
+        await loadImageFromUrl(droppedUrl, { allowCrossOrigin: false });
+      } catch(err){
+        console.warn('Image URL drop failed.', err);
+        alert(err && err.message ? err.message : 'Could not load the dropped image.');
+      }
+    });
+
+    // Menus (only items with a dropdown toggle open/close; About opens directly)
+    document.querySelectorAll('.menu-item').forEach(item=>{
+      if(!item.querySelector('.dropdown')) return;
+      item.addEventListener('click', e=>{
+        e.stopPropagation();
+        const wasOpen = item.classList.contains('open');
+        closeMenus();
+        if(!wasOpen) item.classList.add('open');
+      });
+    });
+    document.addEventListener('pointerdown', e => {
+      if(!e.target.closest('.menu-bar')) closeMenus();
+    });
+    $('menu-about').addEventListener('click', e=>{
+      e.stopPropagation();
+      closeMenus();
+      $('about-overlay').classList.add('show');
+    });
+
+    $('mi-load').addEventListener('click', ()=>{ closeMenus(); promptForImageFile(); });
+    $('mi-save').addEventListener('click', ()=>{ closeMenus(); savePNGToDisk(); });
+    $('mi-export').addEventListener('click', ()=>{ closeMenus(); exportToVirtualDesktop(); });
+    $('mi-reset').addEventListener('click', ()=>{ closeMenus(); resetAll(); });
+    $('mi-quit').addEventListener('click', ()=>{ closeMenus(); $('exit-overlay').classList.add('show'); });
+    $('recent-list').addEventListener('click', e=>{
+      const item = e.target.closest('.recent-item');
+      if(!item) return;
+      closeMenus();
+      openRecent(parseInt(item.dataset.idx,10));
+    });
+    renderRecentMenu();
+
+    // Modals
+    [['about-overlay','about-ok'],['exit-overlay','exit-cancel']].forEach(([overlayId, buttonId])=>{
+      $(buttonId).addEventListener('click', ()=>$(overlayId).classList.remove('show'));
+    });
+    $('exit-reset').addEventListener('click', ()=>{ resetAll(); $('exit-overlay').classList.remove('show'); });
+    $('diary-close-btn').addEventListener('click', closeDiary);
+    $('diary-overlay').addEventListener('click', e=>{ if(e.target.id === 'diary-overlay') closeDiary(); });
+    $('diary-clear-btn').addEventListener('click', ()=>{
+      if(!diaryColors.length) return;
+      if(!confirm('Clear all diary colors?')) return;
+      diaryColors = []; saveDiaryColors(); renderDiary();
+    });
+    $('diary-export-btn').addEventListener('click', ()=>{
+      if(!diaryColors.length){ alert('Diary is empty.'); return; }
+      const rows = Math.ceil(diaryColors.length / DIARY_EXPORT_COLS);
+      const cw = DIARY_EXPORT_COLS * DIARY_SW + (DIARY_EXPORT_COLS - 1) * DIARY_GAP + DIARY_PAD * 2;
+      const ch = rows * DIARY_SH + (rows - 1) * DIARY_GAP + DIARY_PAD * 2 + DIARY_HEADER;
+      const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#c0c0c0'; ctx.fillRect(0, 0, cw, ch);
+      ctx.fillStyle = '#000'; ctx.font = window.SiteFontManager?.getCanvasFont(13, 'Tahoma,Arial,sans-serif', { weight: 'bold' }) || 'bold 13px Tahoma,Arial,sans-serif';
+      ctx.textAlign = 'left'; ctx.fillText('Echo Trail — Color Diary', DIARY_PAD, DIARY_PAD + 14);
+      diaryColors.forEach((color, i)=>{
+        const columnIndex = i % DIARY_EXPORT_COLS, rowIndex = Math.floor(i / DIARY_EXPORT_COLS);
+        const x = DIARY_PAD + columnIndex * (DIARY_SW + DIARY_GAP);
+        const y = DIARY_PAD + DIARY_HEADER + rowIndex * (DIARY_SH + DIARY_GAP);
+        ctx.fillStyle = color.hex; ctx.fillRect(x, y, DIARY_SW, DIARY_SH);
+        ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1; ctx.strokeRect(x+0.5, y+0.5, DIARY_SW-1, DIARY_SH-1);
+        const tc = diarySwatchTextColor(color.r, color.g, color.b);
+        ctx.fillStyle = tc; ctx.font = window.SiteFontManager?.getCanvasFont(10, 'Tahoma,Arial,sans-serif', { weight: 'bold' }) || 'bold 10px Tahoma,Arial,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(color.hex, x + DIARY_SW/2, y + DIARY_SH/2 - 6);
+        ctx.font = window.SiteFontManager?.getCanvasFont(9, 'Tahoma,Arial,sans-serif') || '9px Tahoma,Arial,sans-serif'; ctx.fillText(color.r+','+color.g+','+color.b, x + DIARY_SW/2, y + DIARY_SH/2 + 8);
+      });
+      const link = document.createElement('a');
+      link.download = 'echo-trail-diary-' + diaryTimestampTag() + '.jpg';
+      link.href = c.toDataURL('image/jpeg', DIARY_JPEG_QUALITY);
+      link.click();
+    });
+    $('diary-copy-hex-btn').addEventListener('click', e=>{
+      e.stopPropagation();
+      if(diaryCtxColor) copyToClipboard(diaryCtxColor.hex);
+      hideDiaryCtxMenu();
+    });
+    $('diary-delete-btn').addEventListener('click', e=>{
+      e.stopPropagation();
+      if(diaryCtxIdx >= 0){ diaryColors.splice(diaryCtxIdx, 1); saveDiaryColors(); renderDiary(); }
+      hideDiaryCtxMenu();
+    });
+    $('app-add-diary-btn').addEventListener('click', e=>{
+      e.stopPropagation();
+      if(appCtxColor){
+        setLastClickedColor(appCtxColor.r, appCtxColor.g, appCtxColor.b);
+        addToDiary(appCtxColor);
+      }
+      hideAppCtxMenu();
+    });
+    document.addEventListener('click', e=>{
+      ['about-overlay','exit-overlay'].forEach(id=>{
+        const overlay = $(id);
+        if(!overlay.classList.contains('show')) return;
+        const dialog = overlay.querySelector('.window.modal');
+        if(dialog && !dialog.contains(e.target)) overlay.classList.remove('show');
+      });
+      if(!$('diary-ctx-menu').contains(e.target)) hideDiaryCtxMenu();
+      if(!$('app-ctx-menu').contains(e.target)) hideAppCtxMenu();
+    });
+
+    window.addEventListener('message', async e=>{
+      if(!e.data || e.data.type !== 'rld-desktop-drop') return;
+      if(e.origin !== window.location.origin) return;
+      const rawUrl = String(e.data.url || '').trim();
+      if(!rawUrl) return;
+      try{
+        const parsedUrl = new URL(rawUrl, window.location.href);
+        await loadImageFromUrl(parsedUrl.href, { allowCrossOrigin: false, name: parsedUrl.pathname.split('/').pop() || 'image' });
+      } catch(err){
+        console.warn('Desktop image drop failed.', err);
+        alert(err && err.message ? err.message : 'Could not load the dropped desktop image.');
+      }
+    });
+    window.addEventListener('storage', e=>{
+      if(e.key === DIARY_KEY){
+        if(e.newValue === null){ diaryColors = []; }
+        else {
+          try{ diaryColors = JSON.parse(e.newValue) || []; }
+          catch(err){ console.warn('echo-trail: failed to sync diary from localStorage', err); diaryColors = []; }
+        }
+        if($('diary-overlay').classList.contains('show')) renderDiary();
+      }
+    });
+
+    // Title bar controls
+    $('btn-close').addEventListener('click', ()=>$('exit-overlay').classList.add('show'));
+    $('btn-min').addEventListener('click', ()=>{
+      const win = $('app-window');
+      win.classList.add('minimized');
+      setTimeout(()=>win.classList.remove('minimized'), 450);
+    });
+    $('btn-max').addEventListener('click', ()=>{ document.body.classList.toggle('maximized'); });
+
+    loadDefaultImage();
+  });
+})();
+</script>
+</body>
+</html>

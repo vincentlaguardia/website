@@ -286,7 +286,7 @@
     border: none; background: #fff; display: block;
     position: absolute; top: 0; left: 0; transform-origin: top left;
   }
-  .ie-window, .chroma-window, .echo-trail-window { resize: both; overflow: hidden; }
+  .ie-window, .chroma-window, .echo-trail-window, .rld-window { resize: both; overflow: hidden; }
   .static-window { resize: both; overflow: hidden; min-width: 540px; min-height: 420px; }
   .colormixer95-window { overflow: hidden; }
   .colormixer95-resize-handle {
@@ -301,7 +301,7 @@
       linear-gradient(135deg, transparent 0 45%, #808080 45% 55%, transparent 55% 65%, #808080 65% 75%, transparent 75% 85%, #808080 85% 95%, transparent 95%);
   }
   .chroma-frame { border: none; background: #c0c0c0; display: block; width: 100%; height: 100%; }
-  .echo-trail-frame { border: none; background: #c0c0c0; display: block; width: 100%; height: 100%; }
+  .echo-trail-frame, .rld-frame { border: none; background: #c0c0c0; display: block; width: 100%; height: 100%; }
   .chroma-window.chroma-drag-over .chroma-frame { outline: 3px dashed #0078d7; outline-offset: -3px; }
   .echo-trail-window.echo-trail-drag-over .echo-trail-frame { outline: 3px dashed #0078d7; outline-offset: -3px; }
   .desktop-icon-item.chroma-drop-target,
@@ -1114,6 +1114,7 @@
         <div class="menu-item" id="menu-flight">nyc_flight_sim</div>
         <div class="menu-item" id="menu-notes">Notes</div>
         <div class="menu-item" id="menu-echo-trail">Echo Trail</div>
+        <div class="menu-item" id="menu-rld">RLD</div>
         <div class="menu-item" id="menu-macro-diary">Color Diary</div>
         <!-- colormixer95 hidden: <div class="menu-item" id="menu-colormixer95">colormixer95</div> -->
         <div class="menu-item" id="menu-static">static coefficient calculator</div>
@@ -6918,6 +6919,61 @@ function openEchoTrailWindow() {
   bringToFront(id);
 }
 
+function openRldWindow() {
+  const id = 'rld';
+  if (openWindows[id]) {
+    if (openWindows[id].minimized) toggleMinimize(id);
+    else bringToFront(id);
+    return;
+  }
+  const win = document.createElement('div');
+  win.className = 'win98-window bevel-out rld-window';
+  const taskbar = document.getElementById('taskbar');
+  const taskbarHeight = taskbar ? taskbar.offsetHeight : 30;
+  const availW = window.innerWidth;
+  const availH = window.innerHeight - taskbarHeight;
+  const minOpenW = Math.min(720, Math.max(240, availW - 16));
+  const minOpenH = Math.min(560, Math.max(320, availH - 16));
+  const openW = Math.max(minOpenW, availW - 48);
+  const openH = Math.max(minOpenH, availH - 72);
+  win.style.left = Math.max(0, availW - openW - ECHO_TRAIL_RIGHT_MARGIN) + 'px';
+  win.style.top  = Math.max(0, availH - openH - ECHO_TRAIL_BOTTOM_GAP) + 'px';
+  win.style.width = openW + 'px';
+  win.style.height = openH + 'px';
+  win.style.minWidth = minOpenW + 'px';
+  win.style.minHeight = minOpenH + 'px';
+
+  const titlebar = document.createElement('div');
+  titlebar.className = 'win98-titlebar';
+  titlebar.innerHTML = `
+    <span class="title-text">RLD</span>
+    <div class="win-buttons">
+      <div class="win-btn" data-action="min">_</div>
+      <div class="win-btn" data-action="max" role="button" tabindex="0" aria-label="Maximize"><span aria-hidden="true">&#9633;</span></div>
+      <div class="win-btn" data-action="close">&times;</div>
+    </div>
+  `;
+
+  const content = document.createElement('div');
+  content.className = 'win98-content';
+  content.style.cssText = 'padding:0;flex:1;display:flex;flex-direction:column;overflow:hidden;';
+  content.innerHTML = `<iframe class="rld-frame" src="apps/rld/index.html?embedded=1" title="RLD"></iframe>`;
+
+  win.appendChild(titlebar);
+  win.appendChild(content);
+  document.getElementById('desktop').appendChild(win);
+
+  win.addEventListener('mousedown', () => bringToFront(id));
+  titlebar.querySelector('[data-action="close"]').addEventListener('click', () => closeWindow(id));
+  titlebar.querySelector('[data-action="min"]').addEventListener('click', () => toggleMinimize(id));
+  attachMaximizeHandlers(titlebar, id);
+  makeDraggable(win, titlebar);
+
+  openWindows[id] = { el: win, minimized: false, titlebarEl: titlebar };
+  addTaskbarEntry(id, 'RLD', imgIcon(ECHO_TRAIL_SHORTCUT_ICON, 14));
+  bringToFront(id);
+}
+
 function openColorMixer95Window() {
   const id = 'colormixer95';
   if (openWindows[id]) {
@@ -9236,6 +9292,11 @@ document.getElementById('menu-echo-trail').addEventListener('click', () => {
   document.getElementById('start-button').classList.remove('pressed');
   openEchoTrailWindow();
 });
+document.getElementById('menu-rld').addEventListener('click', () => {
+  document.getElementById('start-menu').style.display = 'none';
+  document.getElementById('start-button').classList.remove('pressed');
+  openRldWindow();
+});
 document.getElementById('menu-macro-diary').addEventListener('click', () => {
   document.getElementById('start-menu').style.display = 'none';
   document.getElementById('start-button').classList.remove('pressed');
@@ -9377,12 +9438,14 @@ window.addEventListener('message', function(e) {
   const chromaFrame = document.querySelector('.chroma-frame');
   const diaryFrame = document.querySelector('.chroma-diary-frame');
   const echoTrailFrame = document.querySelector('.echo-trail-frame');
+  const rldFrame = document.querySelector('.rld-frame');
   const colorMixer95Frame = document.querySelector('iframe[title="colormixer95"]');
   const staticFrame = document.querySelector('iframe[title="static coefficient calculator"]');
   const macroDiaryFrame = document.querySelector('.macro-diary-frame');
   const isFromChroma = chromaFrame && e.source === chromaFrame.contentWindow;
   const isFromDiary = diaryFrame && e.source === diaryFrame.contentWindow;
   const isFromEchoTrail = echoTrailFrame && e.source === echoTrailFrame.contentWindow;
+  const isFromRld = rldFrame && e.source === rldFrame.contentWindow;
   const isFromColorMixer95 = colorMixer95Frame && e.source === colorMixer95Frame.contentWindow;
   const isFromStatic = staticFrame && e.source === staticFrame.contentWindow;
   const isFromMacroDiary = macroDiaryFrame && e.source === macroDiaryFrame.contentWindow;
@@ -9413,6 +9476,11 @@ window.addEventListener('message', function(e) {
     const dataUrl = String(e.data.dataUrl || '');
     addCustomPictureToDesktop(name, dataUrl, 'echo_trail');
   }
+  if (e.data.type === 'rld-save-to-desktop' && isFromRld) {
+    const name = String(e.data.name || '').trim() || 'rld-label.png';
+    const dataUrl = String(e.data.dataUrl || '');
+    addCustomPictureToDesktop(name, dataUrl, 'rld');
+  }
   if (e.data.type === 'colormixer95-save-to-desktop' && isFromColorMixer95) {
     const name = String(e.data.name || '').trim() || 'color-mix.png';
     const dataUrl = String(e.data.dataUrl || '');
@@ -9433,6 +9501,7 @@ window.addEventListener('message', function(e) {
     { label: 'Off The Spectrum', category: 'App',     keywords: ['spectrum', 'frequency', 'music', 'sound'], action: () => openSpectrumWindow() },
     { label: 'nyc_flight_sim',   category: 'App',     keywords: ['flight', 'sim', 'game', 'nyc', 'plane'], action: () => openFlightSimWindow() },
     { label: 'Notes',            category: 'App',     keywords: ['notes', 'notepad', 'text', 'write'],    action: () => openNotepadWindow() },
+    { label: 'RLD',               category: 'App',     keywords: ['rld', 'record', 'label', 'vinyl', 'design'], action: () => openRldWindow() },
     { label: 'Echo Trail',       category: 'App',     keywords: ['echo', 'trail', 'draw', 'art'],         action: () => openEchoTrailWindow() },
     { label: 'Color Diary',      category: 'App',     keywords: ['macro', 'diary', 'color', 'palette', 'swatches'], action: () => openMacroDiaryWindow() },
     // { label: 'colormixer95',     category: 'App',     keywords: ['colormixer95', 'color', 'mixer', 'palette', 'mix'], action: () => openColorMixer95Window() }, // hidden

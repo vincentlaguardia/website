@@ -101,7 +101,13 @@
     box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
     padding:5px 12px; font-family:inherit; font-size:12px; cursor:pointer; color:#000;
   }
-  .mode-btn{ display:none; }
+  .mode-btn{ display:inline-block; }
+  .mode-btn.active{
+    box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
+    font-weight:bold;
+  }
+  body:not(.mobile-text-mode) .text-settings-col{ display:none; }
+  body.mobile-text-mode .controls-col:not(.text-settings-col){ display:none; }
   .btn95:active{
     box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
   }
@@ -195,13 +201,6 @@
     .canvas-panel{ flex:0 0 auto; min-height:240px; }
     .controls-panel{ flex:0 0 auto; width:auto; min-height:auto; overflow:visible; }
     .controls-col{ flex:0 0 auto; }
-    .mode-btn{ display:inline-block; }
-    .mode-btn.active{
-      box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
-      font-weight:bold;
-    }
-    body:not(.mobile-text-mode) .text-settings-col{ display:none; }
-    body.mobile-text-mode .controls-col:not(.text-settings-col){ display:none; }
   }
 
   .modal-overlay{ display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); align-items:center; justify-content:center; z-index:100; }

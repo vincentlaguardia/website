@@ -363,12 +363,27 @@
           check('Desktop chroma matching follows ' + source, appWin.getComputedStyle(appDoc.getElementById('cc-match-source-btn')).backgroundColor === rgb &&
             appDoc.getElementById('cc-match-source-btn').textContent.includes(source === 'dot' ? 'Dots' : source[0].toUpperCase() + source.slice(1)));
         }
+        for (const [inputId, buttonId] of [['cc-target-color', 'cc-dots-color-btn'], ['cc-skew-color', 'cc-skew-swatch'], ['cc-focus-color', 'cc-focus-swatch']]) {
+          const input = appDoc.getElementById(inputId);
+          let opened = false;
+          input.showPicker = () => { opened = true; };
+          appDoc.getElementById(buttonId).click();
+          check('Desktop ' + buttonId + ' opens its color picker', opened);
+          delete input.showPicker;
+        }
         setColor('cc-focus-color', '#abcdef');
         check('Desktop chroma matching adapts to source changes', appWin.getComputedStyle(appDoc.getElementById('cc-match-source-btn')).backgroundColor === 'rgb(171, 205, 239)');
         appDoc.getElementById('cc-match-source-btn').click();
         appDoc.querySelector('#cc-match-source-dropdown [data-source="off"]').click();
         check('Desktop chroma matching can be turned off', appDoc.getElementById('cc-match-source-btn').textContent.includes('Off') &&
           appDoc.getElementById('cc-match-sat').getAttribute('aria-pressed') === 'false');
+        const unmatchedCanvas = appDoc.getElementById('cc-canvas').toDataURL();
+        appDoc.getElementById('cc-match-source-btn').click();
+        appDoc.querySelector('#cc-match-source-dropdown [data-source="focus"]').click();
+        check('Desktop chroma matching changes the rendered palette', appDoc.getElementById('cc-canvas').toDataURL() !== unmatchedCanvas);
+        appDoc.getElementById('cc-match-source-btn').click();
+        appDoc.querySelector('#cc-match-source-dropdown [data-source="off"]').click();
+        check('Turning chroma matching off restores the palette', appDoc.getElementById('cc-canvas').toDataURL() === unmatchedCanvas);
         const canvasRect = appDoc.getElementById('cc-canvas').getBoundingClientRect();
         appDoc.getElementById('cc-canvas').dispatchEvent(new appWin.MouseEvent('click', { bubbles: true, clientX: canvasRect.left + 5, clientY: canvasRect.top + 5 }));
         const hexbox = appDoc.getElementById('cc-hexbox');

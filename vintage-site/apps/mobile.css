@@ -114,56 +114,29 @@
   html[data-mobile-app="echo-trail"] .mode-btn { display: inline-block; order: -2; }
   html[data-mobile-app="echo-trail"] #mode-text-btn { order: -3; }
   html[data-mobile-app="echo-trail"] .controls-panel {
-    order: 3;
-    flex: 0 0 auto;
-    display: grid;
-    grid-template-rows: repeat(3, 82px);
-    grid-auto-flow: column;
-    grid-auto-columns: calc((100% - 6px) / 2);
-    gap: 8px 6px;
-    padding: 8px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scroll-snap-type: x mandatory;
+    order: 3; flex: 0 0 auto; display: block; padding: 8px;
+    max-height: 45dvh; overflow-x: hidden; overflow-y: auto;
   }
-  html[data-mobile-app="echo-trail"] .controls-col,
   html[data-mobile-app="echo-trail"] .sub-group { display: contents; }
   html[data-mobile-app="echo-trail"] .text-settings-col { display: none; }
-  html[data-mobile-app="echo-trail"] body.mobile-text-mode .controls-panel {
-    display: block; max-height: 45dvh; overflow-x: hidden; overflow-y: auto;
-  }
   html[data-mobile-app="echo-trail"] body.mobile-text-mode .controls-col:not(.text-settings-col) { display: none; }
   html[data-mobile-app="echo-trail"] body.mobile-text-mode .text-settings-col { display: block; }
-  html[data-mobile-app="echo-trail"] .text-settings-col .control-row {
+  html[data-mobile-app="echo-trail"] .controls-panel .control-row {
     flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0;
   }
-  html[data-mobile-app="echo-trail"] .text-settings-col .control-row > input[type="range"] {
+  html[data-mobile-app="echo-trail"] .controls-panel .control-row > input[type="range"] {
     flex: 1 1 0; width: auto; min-width: 80px;
   }
-  html[data-mobile-app="echo-trail"] .text-settings-col .control-row > label { flex: 0 0 90px; width: 90px !important; font-size: 13px !important; }
-  html[data-mobile-app="echo-trail"] .text-settings-col .control-row > span { flex: 0 0 36px; text-align: right; }
+  html[data-mobile-app="echo-trail"] .controls-panel .control-row > label { flex: 0 0 90px; width: 90px !important; font-size: 13px !important; }
+  html[data-mobile-app="echo-trail"] .controls-panel .control-row > span { flex: 0 0 36px; text-align: right; }
   html[data-mobile-app="echo-trail"] .text-settings-col .control-row:has(> #text-layer-list) { display: block; }
   html[data-mobile-app="echo-trail"] .text-settings-col .btn95 { font-size: 14px !important; }
   html[data-mobile-app="echo-trail"] .topo-setting { order: 1; }
   html[data-mobile-app="echo-trail"] .ctrl-section-label { display: none; }
-  html[data-mobile-app="echo-trail"] .controls-col:not(.text-settings-col) > .control-row,
-  html[data-mobile-app="echo-trail"] .sub-group > .control-row {
-    margin: 0; min-width: 0; flex-direction: column; gap: 2px;
-    justify-content: center; scroll-snap-align: start;
-  }
   html[data-mobile-app="echo-trail"] .controls-panel .item-toggle {
-    width: 100%; min-height: 44px; max-width: 100%;
-    font-size: 14px; line-height: 1.2; text-align: center;
+    flex: 0 0 90px; width: 90px; min-height: 36px; font-size: 13px; line-height: 1.2; text-align: left;
   }
-  html[data-mobile-app="echo-trail"] .text-settings-col .item-toggle {
-    flex: 0 0 90px; width: 90px; min-height: 36px; font-size: 13px; text-align: left;
-  }
-  html[data-mobile-app="echo-trail"] .controls-panel .control-row > label { width: auto !important; }
-  html[data-mobile-app="echo-trail"] .controls-panel .control-row > input[type="range"] {
-    flex: 0 0 32px; width: 100%; margin: 0;
-  }
-  html[data-mobile-app="echo-trail"] .text-settings-col .control-row > input[type="range"] { flex: 1 1 0; width: auto; }
-  html[data-mobile-app="echo-trail"] .control-row input[type="range"] { width: 0; min-width: 44px; }
+  html[data-mobile-app="echo-trail"] .control-row input[type="range"] { min-width: 44px; }
   html[data-mobile-app="echo-trail"] .text-layer-row { flex-wrap: wrap; }
   html[data-mobile-app="echo-trail"] .text-layer-text { flex: 1 0 100%; order: 1; }
   html[data-mobile-app="echo-trail"] .text-layer-icon-btn,

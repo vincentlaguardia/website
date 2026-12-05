@@ -382,18 +382,39 @@
           input.value = value;
           input.dispatchEvent(new appWin.Event('input', { bubbles: true }));
         };
+        const faceColor = appWin.getComputedStyle(appDoc.getElementById('cc-shuffle')).backgroundColor;
+        const isNeutral = id => appWin.getComputedStyle(appDoc.getElementById(id)).backgroundColor === faceColor;
+        check('Desktop inactive Skew and Focus buttons are neutral', ['cc-skew-btn', 'cc-focus-btn'].every(isNeutral));
         for (const [source, inputId, buttonId, value, rgb] of [
           ['dot', 'cc-target-color', 'cc-dots-color-btn', '#112233', 'rgb(17, 34, 51)'],
           ['skew', 'cc-skew-color', 'cc-skew-btn', '#445566', 'rgb(68, 85, 102)'],
           ['focus', 'cc-focus-color', 'cc-focus-btn', '#778899', 'rgb(119, 136, 153)']
         ]) {
           setColor(inputId, value);
+          if (source === 'focus') {
+            check('Desktop Focus stays neutral when its color changes while off', isNeutral(buttonId));
+            appDoc.getElementById(buttonId).click();
+          }
           check('Desktop ' + source + ' button shows its selected color', appWin.getComputedStyle(appDoc.getElementById(buttonId)).backgroundColor === rgb);
           appDoc.getElementById('cc-match-source-btn').click();
           appDoc.querySelector('#cc-match-source-dropdown [data-source="' + source + '"]').click();
           check('Desktop chroma matching follows ' + source, appWin.getComputedStyle(appDoc.getElementById('cc-match-source-btn')).backgroundColor === rgb &&
             appDoc.getElementById('cc-match-source-btn').textContent.includes(source === 'dot' ? 'Dots' : source[0].toUpperCase() + source.slice(1)));
         }
+        for (const id of ['cc-skew-btn', 'cc-focus-btn']) {
+          const button = appDoc.getElementById(id);
+          const activeColor = appWin.getComputedStyle(button).backgroundColor;
+          button.click();
+          check('Desktop ' + id + ' is neutral when off', isNeutral(id));
+          button.click();
+          check('Desktop ' + id + ' restores its color when on', appWin.getComputedStyle(button).backgroundColor === activeColor);
+        }
+        appDoc.querySelector('#dropdown-dots [data-dot-size="off"]').click();
+        check('Desktop Dots button is neutral when dots are off', isNeutral('cc-dots-color-btn'));
+        setColor('cc-target-color', '#223344');
+        check('Desktop Dots button stays neutral when its color changes while off', isNeutral('cc-dots-color-btn'));
+        appDoc.querySelector('#dropdown-dots [data-dot-size="medium"]').click();
+        check('Desktop Dots button restores its color when dots are on', appWin.getComputedStyle(appDoc.getElementById('cc-dots-color-btn')).backgroundColor === 'rgb(34, 51, 68)');
         for (const [inputId, buttonId] of [['cc-target-color', 'cc-dots-color-btn'], ['cc-skew-color', 'cc-skew-swatch'], ['cc-focus-color', 'cc-focus-swatch']]) {
           const input = appDoc.getElementById(inputId);
           let opened = false;

@@ -135,7 +135,7 @@
   .sunken{ box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
   #preview-canvas{ max-width:100%; max-height:100%; image-rendering:auto; transform-origin:center center; flex-shrink:0; }
   #preview-canvas.text-drag-ready{ cursor:move; }
-  #preview-canvas.follow-drawing{ cursor:crosshair; }
+  #preview-canvas.follow-drawing{ cursor:crosshair; touch-action:none; }
   #preview-canvas.text-dragging{ cursor:grabbing; }
   .drop-hint{ position:absolute; bottom:8px; color:#999; text-align:center; font-size:12px; pointer-events:none; line-height:1.6; }
   .canvas-panel.drag-over{ outline:2px dashed #1084d0; outline-offset:-6px; }
@@ -580,7 +580,7 @@
           <div id="follow-panel" hidden>
             <div class="control-row">
               <label style="flex-shrink:0;font-size:11px;" id="follow-title">Line Follow</label>
-              <button type="button" class="btn95" id="follow-draw-btn" style="padding:3px 6px;font-size:10px;" title="Click the image to add points. Drag a point to move it. Right-click or Shift+click a point to delete it.">Done</button>
+              <button type="button" class="btn95" id="follow-draw-btn" style="padding:3px 6px;font-size:10px;" title="Click the image to add points. Hold and drag a point to move it. Double-tap a point to delete it.">Done</button>
               <button type="button" class="btn95" id="follow-close-btn" style="padding:3px 6px;font-size:10px;" title="Connect the last point to the first">Close Shape</button>
               <button type="button" class="btn95" id="follow-clear-btn" style="padding:3px 6px;font-size:10px;" title="Remove all points">Clear</button>
             </div>
@@ -2066,6 +2066,16 @@
   let followDrawing = false;
   let followDragIndex = -1;
   let followDragPointerId = null;
+  // Pending press on a point: becomes a drag after a hold, or a tap (two taps delete).
+  let followPress = null;
+  let followLastTap = { index: -1, time: 0 };
+  const FOLLOW_HOLD_MS = 250;
+  const FOLLOW_DOUBLE_TAP_MS = 400;
+
+  function clearFollowPress() {
+    if (followPress && followPress.timer) clearTimeout(followPress.timer);
+    followPress = null;
+  }
 
   function hasFollowPath(ts) {
     return !!(ts.follow && ts.follow.enabled && ts.follow.points.length >= 2);
@@ -3593,8 +3603,15 @@
         if(idx >= 0 && e.shiftKey){
           deleteFollowPoint(idx);
         } else if(idx >= 0){
-          followDragIndex = idx;
-          followDragPointerId = e.pointerId;
+          clearFollowPress();
+          const pointerId = e.pointerId;
+          followPress = { index: idx, pointerId, x: point.x, y: point.y, timer: setTimeout(()=>{
+            if(!followPress || followPress.pointerId !== pointerId) return;
+            followDragIndex = idx;
+            followDragPointerId = pointerId;
+            followPress.held = true;
+            followLastTap = { index: -1, time: 0 };
+          }, FOLLOW_HOLD_MS) };
           if(previewCanvas.setPointerCapture){
             try{ previewCanvas.setPointerCapture(e.pointerId); } catch(_){}
           }
@@ -3626,6 +3643,12 @@
       e.preventDefault();
     });
     previewCanvas.addEventListener('pointermove', e=>{
+      if(followPress && !followPress.held && e.pointerId === followPress.pointerId){
+        const point = clientToPreviewCoords(e.clientX, e.clientY);
+        if(point && Math.hypot(point.x - followPress.x, point.y - followPress.y) > followHitRadius() / 2) clearFollowPress();
+        e.preventDefault();
+        return;
+      }
       if(followDragIndex >= 0 && e.pointerId === followDragPointerId){
         const point = clientToPreviewCoords(e.clientX, e.clientY);
         if(point) moveFollowPoint(followDragIndex, point.x, point.y);
@@ -3652,6 +3675,24 @@
       updateTextDragCursor(e.clientX, e.clientY);
     });
     const stopTextDrag = e=>{
+      if(followPress && e.pointerId === followPress.pointerId && !followPress.held){
+        const idx = followPress.index;
+        clearFollowPress();
+        if(previewCanvas.releasePointerCapture){
+          try{ previewCanvas.releasePointerCapture(e.pointerId); } catch(_){}
+        }
+        const now = performance.now();
+        if(e.type === 'pointerup'){
+          if(followLastTap.index === idx && now - followLastTap.time <= FOLLOW_DOUBLE_TAP_MS){
+            followLastTap = { index: -1, time: 0 };
+            deleteFollowPoint(idx);
+          } else {
+            followLastTap = { index: idx, time: now };
+          }
+        }
+        return;
+      }
+      if(followPress && e.pointerId === followPress.pointerId) clearFollowPress();
       if(followDragIndex >= 0 && e.pointerId === followDragPointerId){
         followDragIndex = -1;
         followDragPointerId = null;

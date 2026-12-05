@@ -655,8 +655,8 @@
         <div class="menu-option" data-action="import-photo">Import Photo...</div>
         <div class="menu-option" data-action="export-palette">Export Palette (.txt)...</div>
         <div class="menu-sep"></div>
-        <div class="menu-option" data-action="save">Save As PNG...</div>
-        <div class="menu-option" data-action="save-as">Save As JPG...</div>
+        <div class="menu-option" data-action="save">Save to Desktop...</div>
+        <div class="menu-option" data-action="save-as">Save to Your IRL Desktop...</div>
         <div class="menu-sep"></div>
         <div class="menu-option" data-action="exit">Exit</div>
       </div>
@@ -1289,12 +1289,20 @@
   function promptForPhotoImport(){
     document.getElementById('cc-photo-import').click();
   }
-  async function saveCanvasAsPng(canvasEl){
+  function saveCanvasToVirtualDesktop(canvasEl){
+    if(window.self === window.top){
+      alert('Save to Desktop is only available inside the virtual desktop.');
+      return;
+    }
+    const defaultName = 'technochrome-palette-' + timestampTag() + '.png';
+    const raw = window.prompt('Save to virtual desktop as:', defaultName);
+    if(raw === null) return;
+    let name = raw.trim() || defaultName;
+    if(!/\.png$/i.test(name)) name = name.replace(/\.[a-zA-Z0-9]+$/, '') + '.png';
     try{
-      const blob = await canvasToBlob(canvasEl, 'image/png');
-      downloadBlob('technochrome-palette-' + timestampTag() + '.png', blob);
+      window.parent.postMessage({ type: 'chroma-save-to-desktop', name, dataUrl: canvasEl.toDataURL('image/png') }, window.location.origin);
     } catch(err){
-      alertSaveFailure('chroma: save failed', err);
+      alertSaveFailure('chroma: virtual desktop save failed', err);
     }
   }
   async function saveCanvasToDesktop(canvasEl){
@@ -1495,15 +1503,12 @@
   document.querySelector('[data-action="save"]').addEventListener('click', e=>{
     e.stopPropagation();
     closeAllMenus();
-    saveCanvasAsPng(canvas);
+    saveCanvasToVirtualDesktop(canvas);
   });
   document.querySelector('[data-action="save-as"]').addEventListener('click', e=>{
     e.stopPropagation();
     closeAllMenus();
-    const link = document.createElement('a');
-    link.download = 'technochrome-palette-' + timestampTag() + '.jpg';
-    link.href = canvas.toDataURL('image/jpeg', EXPORT_JPEG_QUALITY);
-    link.click();
+    saveCanvasToDesktop(canvas);
   });
   const win = document.querySelector('.window');
   const winbody = document.querySelector('.window > .winbody');

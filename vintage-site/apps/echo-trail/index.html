@@ -101,6 +101,7 @@
     box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
     padding:5px 12px; font-family:inherit; font-size:12px; cursor:pointer;
   }
+  .mode-btn{ display:none; }
   .btn95:active{
     box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
   }
@@ -193,6 +194,13 @@
     .main-area{ flex-direction:column; overflow:auto; }
     .controls-panel{ flex:0 0 auto; width:auto; overflow:visible; }
     .controls-col{ flex:1 1 0; }
+    .mode-btn{ display:inline-block; }
+    .mode-btn.active{
+      box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
+      font-weight:bold;
+    }
+    body:not(.mobile-text-mode) .text-settings-col{ display:none; }
+    body.mobile-text-mode .controls-col:not(.text-settings-col){ display:none; }
   }
 
   .modal-overlay{ display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); align-items:center; justify-content:center; z-index:100; }
@@ -365,9 +373,8 @@
       <button class="btn95" id="btn-randomize">Randomize</button>
       <button class="btn95" id="btn-reset">Reset</button>
       <button class="btn95" id="btn-off">Off</button>
-      <div class="diary-lastswatch sunken" id="diary-last-swatch" title="Last clicked color" role="img" aria-label="Last clicked color swatch"></div>
-      <button class="btn95" id="diary-add-btn" title="Add last clicked color to diary">Add to Diary</button>
-      <button class="btn95" id="diary-open-btn">Diary</button>
+      <button class="btn95 mode-btn" id="mode-text-btn">TEXT</button>
+      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
       <div class="zoom-control">
         <span>Zoom</span>
         <input type="range" id="zoom-slider" min="25" max="300" step="5" value="115">
@@ -822,7 +829,6 @@
   function setLastClickedColor(r, g, b){
     const hex = rgbToHex([r, g, b]);
     diaryLastColor = { r, g, b, hex };
-    $('diary-last-swatch').style.background = hex;
   }
 
   function samplePreviewColor(clientX, clientY){
@@ -3172,8 +3178,13 @@
     $('btn-reset').addEventListener('click', resetAll);
     $('btn-off').addEventListener('click', turnAllOff);
     $('btn-save').addEventListener('click', savePNGToDisk);
-    $('diary-add-btn').addEventListener('click', ()=> addToDiary(diaryLastColor));
-    $('diary-open-btn').addEventListener('click', openDiary);
+    ['text','fx'].forEach(mode=>{
+      $('mode-' + mode + '-btn').addEventListener('click', ()=>{
+        document.body.classList.toggle('mobile-text-mode', mode === 'text');
+        $('mode-text-btn').classList.toggle('active', mode === 'text');
+        $('mode-fx-btn').classList.toggle('active', mode === 'fx');
+      });
+    });
     $('file-input').addEventListener('change', e=>{
       if(e.target.files[0]) loadImageFile(e.target.files[0]);
       e.target.value='';

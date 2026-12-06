@@ -120,8 +120,10 @@
     background:var(--rnd-bg-active, linear-gradient(180deg, #f3d250 0%, #e0bb35 100%));
   }
 
-  .doc-tabs{ display:flex; gap:2px; padding:4px 8px 0; border-bottom:1px solid var(--shadow); }
+  .doc-tabs{ display:flex; align-items:center; flex-wrap:wrap; gap:2px; padding:4px 8px 0; border-bottom:1px solid var(--shadow); }
   .doc-tab{ font:inherit; font-size:12px; padding:3px 14px; background:#c0c0c0; border:2px outset #fff; border-bottom:none; cursor:pointer; margin-bottom:-1px; }
+  .doc-tabs .btn95{ margin-left:6px; padding:3px 12px; }
+  .doc-tabs .btn95 ~ .btn95{ margin-left:0; }
   .doc-tab.active{ font-weight:bold; padding-top:5px; position:relative; z-index:1; }
 
   .zoom-control[hidden]{ display:none; }
@@ -435,12 +437,9 @@
 
     <div class="toolbar">
       <button class="btn95" id="btn-load">Load Image</button>
-      <button class="btn95" id="btn-save">Save</button>
       <button class="btn95" id="btn-randomize">Randomize</button>
       <button class="btn95" id="btn-reset">Reset</button>
       <button class="btn95" id="btn-off">Off</button>
-      <button class="btn95 mode-btn" id="mode-text-btn">TEXT</button>
-      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
       <div class="zoom-control" id="slide-control" hidden>
         <span>Slide</span>
         <input type="range" id="slide-slider" min="0" max="100" step="1" value="35" aria-label="Record slide-out">
@@ -478,6 +477,9 @@
       <button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true">Label</button>
       <button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false">Sleeve</button>
       <button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false">Combined</button>
+      <button class="btn95 mode-btn" id="mode-text-btn">TEXT</button>
+      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
+      <button class="btn95" id="btn-save">Save</button>
     </div>
 
     <div class="main-area">

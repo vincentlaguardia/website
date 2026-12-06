@@ -2096,7 +2096,9 @@
       lineColor.title = 'Line color';
       lineColor.addEventListener('input', () => { layer.follow.lineColor = lineColor.value; scheduleRender(); });
       lineOpts.append('Weight', weightInput, weightVal, 'Color', lineColor);
-      followPanel.append(drawBtn, closeBtn, clearBtn, sideSelect, reverseLabel, flipLabel, printLabel, lineOpts);
+      const optsBreak = document.createElement('div');
+      optsBreak.style.cssText = 'flex:0 0 100%;height:0;';
+      followPanel.append(drawBtn, closeBtn, clearBtn, sideSelect, optsBreak, reverseLabel, flipLabel, printLabel, lineOpts);
 
       const hideBtn = document.createElement('button');
       hideBtn.type = 'button';

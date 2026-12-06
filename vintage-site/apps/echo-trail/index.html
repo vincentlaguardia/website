@@ -268,13 +268,13 @@
     box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
   }
   .text-layer-font-select{
-    flex:0 0 108px;
-    min-width:84px;
+    flex:0 0 88px;
+    min-width:70px;
     font-size:10px;
   }
   .text-layer-blend-select{
-    flex:0 0 92px;
-    min-width:72px;
+    flex:0 0 76px;
+    min-width:60px;
     font-size:10px;
   }
   .text-layer-text{
@@ -297,14 +297,50 @@
     height:12px;
     display:block;
   }
-  .text-layer-del-btn{ font-size:11px; }
+  /* Uniform rectangular controls in layer rows */
+  .text-layer-row{ flex-wrap:wrap; touch-action:pan-y; }
+  .text-layer-row .text-layer-select,
+  .text-layer-row .text-layer-icon-btn,
+  .text-layer-row input[type=color].text-layer-color{
+    box-sizing:border-box; width:22px; min-width:22px; max-width:22px; height:22px; min-height:22px;
+    flex:0 0 22px; padding:0; border-radius:0; align-self:center;
+  }
+  .text-layer-row input[type=color].text-layer-color{
+    background:var(--face); padding:3px; cursor:pointer;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+  }
+  .text-layer-row input[type=color].text-layer-color::-webkit-color-swatch{ border:1px solid #000; }
+  /* Dropdowns: rectangular raised buttons with a small arrow instead of rounded pills */
+  .text-layer-row select{
+    -webkit-appearance:none; appearance:none; border-radius:0; box-sizing:border-box;
+    height:22px; padding:0 18px 0 5px; background-color:var(--face); color:#000; cursor:pointer;
+    background-image:linear-gradient(45deg, transparent 50%, #000 50%), linear-gradient(135deg, #000 50%, transparent 50%);
+    background-position:calc(100% - 9px) 9px, calc(100% - 5px) 9px;
+    background-size:4px 4px, 4px 4px; background-repeat:no-repeat;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+  }
+  .control-row.text-layer-row.row-active select{
+    background-color:var(--face);
+    background-image:linear-gradient(45deg, transparent 50%, #000 50%), linear-gradient(135deg, #000 50%, transparent 50%);
+    background-position:calc(100% - 9px) 9px, calc(100% - 5px) 9px;
+    background-size:4px 4px, 4px 4px; background-repeat:no-repeat;
+  }
+  .text-layer-del-btn{ font-size:11px; display:none; width:auto; padding:3px 8px; color:#fff; background:#c00000; }
+  .text-layer-dup-btn{ font-size:11px; display:none; width:auto; padding:3px 8px; }
+  .text-layer-row.swiped .text-layer-del-btn, .text-layer-row.swiped .text-layer-dup-btn{ display:inline-block; }
+  .text-layer-row.swiped .text-layer-del-btn, .text-layer-row.swiped .text-layer-dup-btn{ width:auto; min-width:0; max-width:none; flex:0 0 auto; padding:0 8px; }
+  .text-layer-row.swiped{ background:#ffd9d9; outline:2px solid #c00000; outline-offset:2px; }
   .text-layer-add-row{ margin-top:2px; }
-  .text-layer-add-btn{ box-sizing:border-box; width:22px; min-width:22px; height:22px; padding:0; font-size:12px; line-height:1; }
+  .text-layer-add-row .text-layer-add-btn{ box-sizing:border-box; width:22px; min-width:22px; height:22px; min-height:22px; padding:0; font-size:12px; line-height:1; }
   input[type=color] {
     flex:1; height:28px; min-height:28px; padding:1px 2px; border:none; cursor:pointer;
     background:#fff;
     box-shadow:inset 1px 1px 0 #808080, inset -1px -1px 0 #fff;
+    -webkit-appearance:none; appearance:none; border-radius:0;
   }
+  input[type=color]::-webkit-color-swatch-wrapper{ padding:0; border-radius:0; }
+  input[type=color]::-webkit-color-swatch{ border:1px solid #000; border-radius:0; }
+  input[type=color]::-moz-color-swatch{ border:1px solid #000; border-radius:0; }
 
   /* Text color diary popup */
   #text-color-diary-popup {
@@ -1942,9 +1978,22 @@
         ensureSingleTextLayerSelectedAndSynced(layer.id);
       });
 
+      const colorInput = document.createElement('input');
+      colorInput.type = 'color';
+      colorInput.className = 'text-layer-color';
+      colorInput.value = layer.color;
+      colorInput.title = 'Color for ' + layer.label;
+      colorInput.setAttribute('aria-label', 'Color for ' + layer.label);
+      colorInput.addEventListener('input', () => {
+        layer.color = colorInput.value;
+        if (layer.id === selectedTextLayerId && $('text-color')) $('text-color').value = layer.color;
+        scheduleRender();
+      });
+      colorInput.addEventListener('change', () => ensureSingleTextLayerSelectedAndSynced(layer.id));
+
       const hideBtn = document.createElement('button');
       hideBtn.type = 'button';
-      hideBtn.className = 'btn95 text-layer-icon-btn';
+      hideBtn.className = 'btn95 text-layer-icon-btn text-layer-hide-btn';
       hideBtn.innerHTML = layer.enabled
         ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.4-4 7-4 7 4 7 4-2.4 4-7 4-7-4-7-4Z" fill="none" stroke="#000" stroke-width="1.2"/><circle cx="8" cy="8" r="2.1" fill="#000"/></svg>'
         : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.4-4 7-4 7 4 7 4-2.4 4-7 4-7-4-7-4Z" fill="none" stroke="#000" stroke-width="1.2"/><circle cx="8" cy="8" r="2.1" fill="#000"/><path d="M2 14 14 2" stroke="#000" stroke-width="1.4"/></svg>';
@@ -1959,7 +2008,7 @@
       const deleteBtn = document.createElement('button');
       deleteBtn.type = 'button';
       deleteBtn.className = 'btn95 text-layer-icon-btn text-layer-del-btn';
-      deleteBtn.textContent = 'X';
+      deleteBtn.textContent = 'Delete';
       deleteBtn.title = 'Delete ' + layer.label;
       deleteBtn.setAttribute('aria-label', deleteBtn.title);
       deleteBtn.disabled = textLayers.length === 1;
@@ -1985,8 +2034,32 @@
       row.appendChild(hideBtn);
       row.appendChild(fontSelect);
       row.appendChild(textInput);
+      const dupBtn = document.createElement('button');
+      dupBtn.type = 'button';
+      dupBtn.className = 'btn95 text-layer-icon-btn text-layer-dup-btn';
+      dupBtn.textContent = 'Duplicate';
+      dupBtn.title = 'Duplicate ' + layer.label;
+      dupBtn.setAttribute('aria-label', dupBtn.title);
+      dupBtn.addEventListener('click', () => duplicateTextLayer(layer.id));
+
       row.appendChild(blendSelect);
+      row.appendChild(colorInput);
+      row.appendChild(dupBtn);
       row.appendChild(deleteBtn);
+
+      // Swipe left on the layer row to reveal Duplicate/Delete; swipe right to hide them.
+      let swipe = null;
+      row.addEventListener('pointerdown', e => {
+        swipe = { x: e.clientX, y: e.clientY };
+      });
+      row.addEventListener('pointerup', e => {
+        if (!swipe) return;
+        const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+        swipe = null;
+        if (Math.abs(dx) < 40 || Math.abs(dy) > Math.abs(dx) / 2) return;
+        row.classList.toggle('swiped', dx < 0);
+      });
+      row.addEventListener('pointercancel', () => { swipe = null; });
       container.appendChild(row);
     });
   }
@@ -2003,6 +2076,24 @@
       }
       el = el.parentElement;
     }
+  }
+
+  function duplicateTextLayer(layerId) {
+    const idx = textLayers.findIndex(entry => entry.id === layerId);
+    if (idx === -1) return;
+    const source = textLayers[idx];
+    const copy = createTextLayer({
+      cloneFrom: source,
+      enabled: true,
+      x: clamp(source.x + 6, 0, 100),
+      y: clamp(source.y + 6, 0, 100)
+    });
+    textLayers.splice(idx + 1, 0, copy);
+    selectedTextLayerId = copy.id;
+    selectedTextLayerIds = new Set([copy.id]);
+    renderTextLayerList();
+    syncTextControlsFromSelectedLayer();
+    scheduleRender();
   }
 
   function addTextLayer() {
@@ -3170,7 +3261,7 @@
 
     // Text overlay controls
     $('text-layer-add-btn').addEventListener('click', addTextLayer);
-    $('text-color').addEventListener('input',    ()=>{ syncSelectedTextLayerFromControls(); scheduleRender(); });
+    $('text-color').addEventListener('input',    ()=>{ syncSelectedTextLayerFromControls(); renderTextLayerList(); scheduleRender(); });
 
     // Text color diary picker popup
     const tcdPopup = $('text-color-diary-popup');

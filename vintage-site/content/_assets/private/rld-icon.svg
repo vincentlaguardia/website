@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="RLD - Record Label Designer">
+  <defs>
+    <radialGradient id="vinyl" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#2a2a2a"/>
+      <stop offset="1" stop-color="#0b0b0b"/>
+    </radialGradient>
+  </defs>
+  <!-- record peeking out of the sleeve -->
+  <circle cx="60" cy="40" r="34" fill="url(#vinyl)" stroke="#000" stroke-width="1"/>
+  <circle cx="60" cy="40" r="30" fill="none" stroke="#3a3a3a" stroke-width="0.8"/>
+  <circle cx="60" cy="40" r="26" fill="none" stroke="#333" stroke-width="0.8"/>
+  <circle cx="60" cy="40" r="22" fill="none" stroke="#3a3a3a" stroke-width="0.8"/>
+  <!-- blank white label -->
+  <circle cx="60" cy="40" r="14" fill="#f4f4f0" stroke="#bbb" stroke-width="0.8"/>
+  <circle cx="60" cy="40" r="2.2" fill="#0b0b0b"/>
+  <!-- tiny hand-written scribble on the label -->
+  <path d="M52 37 q3 -2 6 0 M50 51 q4 2 8 0" fill="none" stroke="#999" stroke-width="0.8" stroke-linecap="round"/>
+  <!-- blank black sleeve -->
+  <path d="M4 26 H50 V92 H4 Z" fill="#111" stroke="#000" stroke-width="1.5"/>
+  <path d="M4 26 H50 V31 H4 Z" fill="#1c1c1c"/>
+  <path d="M50 26 V92" stroke="#2c2c2c" stroke-width="1"/>
+  <path d="M4 26 H50" stroke="#333" stroke-width="1"/>
+  <!-- sleeve cut-out edge highlight -->
+  <path d="M7 34 V89" stroke="#222" stroke-width="1"/>
+</svg>

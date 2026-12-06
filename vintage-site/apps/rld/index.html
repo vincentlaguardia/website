@@ -287,6 +287,12 @@
   }
   .follow-panel{ order:2; flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
   .follow-panel[hidden]{ display:none; }
+  .follow-panel input[type=color].follow-line-color{
+    box-sizing:border-box; flex:0 0 22px; width:22px; min-width:22px; max-width:22px; height:22px; min-height:22px;
+    padding:3px; border:none; cursor:pointer; background:var(--face);
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+  }
+  .follow-panel input[type=color].follow-line-color::-webkit-color-swatch{ border:1px solid #000; }
   .text-layer-orient{ order:4; flex:1 1 100%; display:flex; align-items:center; gap:10px; }
   .follow-panel .btn95{ box-sizing:border-box; height:22px; min-height:22px; padding:0 8px !important; line-height:1; border-radius:0; }
   /* With Line Follow open: dropdowns/buttons, then follow buttons, then the text box. */
@@ -2072,12 +2078,12 @@
       const printLabel = mkCheck('Print line', 'printLine', 'Draw the follow shape as a plain line');
       const lineOpts = document.createElement('span');
       lineOpts.className = 'follow-line-opts';
-      lineOpts.style.cssText = 'align-items:center;gap:4px;font-size:11px;';
+      lineOpts.style.cssText = 'align-items:center;gap:4px;font-size:11px;flex:1 1 100%;';
       const weightInput = document.createElement('input');
       weightInput.type = 'range';
       weightInput.min = '1';
       weightInput.max = '40';
-      weightInput.style.width = '70px';
+      weightInput.style.cssText = 'flex:1 1 0;min-width:70px;width:auto;';
       weightInput.value = layer.follow.lineWeight;
       weightInput.title = 'Line weight';
       const weightVal = document.createElement('span');
@@ -2091,6 +2097,7 @@
       lineColor.type = 'color';
       lineColor.value = layer.follow.lineColor;
       lineColor.title = 'Line color';
+      lineColor.className = 'follow-line-color';
       lineColor.addEventListener('input', () => { layer.follow.lineColor = lineColor.value; scheduleRender(); });
       lineOpts.append('Weight', weightInput, weightVal, 'Color', lineColor);
       followPanel.append(drawBtn, closeBtn, clearBtn, sideSelect, printLabel, lineOpts);

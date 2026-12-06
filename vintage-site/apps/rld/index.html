@@ -124,6 +124,20 @@
   .doc-tab{ font:inherit; font-size:12px; padding:3px 14px; background:#c0c0c0; border:2px outset #fff; border-bottom:none; cursor:pointer; margin-bottom:-1px; }
   .doc-tab.active{ font-weight:bold; padding-top:5px; position:relative; z-index:1; }
 
+  .zoom-control[hidden]{ display:none; }
+  .canvas-panel.checker{
+    background-color:#fff;
+    background-image:linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%),linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%);
+    background-size:16px 16px; background-position:0 0,8px 8px;
+  }
+  body.combined-mode .controls-panel,
+  body.combined-mode .mode-btn,
+  body.combined-mode #btn-randomize,
+  body.combined-mode #btn-reset,
+  body.combined-mode #btn-off,
+  body.combined-mode #btn-load{ display:none; }
+  body.combined-mode #preview-canvas{ pointer-events:none; }
+
   .main-area{ display:flex; flex-direction:row; gap:8px; padding:8px; flex:1; min-height:0; overflow:auto; }
   .canvas-panel{
     flex:1 1 auto; min-width:0; min-height:80px; background:#000;
@@ -427,6 +441,10 @@
       <button class="btn95" id="btn-off">Off</button>
       <button class="btn95 mode-btn" id="mode-text-btn">TEXT</button>
       <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
+      <div class="zoom-control" id="slide-control" hidden>
+        <span>Slide</span>
+        <input type="range" id="slide-slider" min="0" max="100" step="1" value="35" aria-label="Record slide-out">
+      </div>
       <div class="zoom-control">
         <span>Zoom</span>
         <input type="range" id="zoom-slider" min="25" max="300" step="5" value="100">
@@ -459,6 +477,7 @@
     <div class="doc-tabs" role="tablist">
       <button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true">Label</button>
       <button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false">Sleeve</button>
+      <button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false">Combined</button>
     </div>
 
     <div class="main-area">
@@ -3020,6 +3039,11 @@
       ctx.beginPath();
       ctx.arc(w/2, h/2, r*SLEEVE_HOLE_RATIO, 0, Math.PI*2);
       ctx.fill();
+      // Thin black edge around the cutout so the vinyl surface reads against the sleeve
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = Math.max(1, r*0.006);
+      ctx.stroke();
       ctx.restore();
       return;
     }
@@ -3039,6 +3063,11 @@
     requestAnimationFrame(()=>{ renderPending=false; doRender(); });
   }
   function doRender(){
+    if(docMode === 'combined'){
+      previewCanvas.width = combinedCanvas.width; previewCanvas.height = combinedCanvas.height;
+      previewCanvas.getContext('2d').drawImage(combinedCanvas,0,0);
+      return;
+    }
     renderToCanvas(workingCanvas, previewCanvas, getOpts());
     if(followDrawing) drawFollowGuide(previewCanvas.getContext('2d'), previewCanvas.width, previewCanvas.height);
   }
@@ -3561,21 +3590,70 @@
     updateAllSpans();
     setImage(d.orig, null, { isDefault: d.onboarding });
   }
-  function switchDoc(mode){
-    if(mode === docMode) return;
-    parkedDocs[docMode] = snapshotDoc();
+  // Combined view: 12" black vinyl (with the label on it) sliding out of the sleeve.
+  const combinedCanvas = document.createElement('canvas');
+  function renderDocOutput(mode){
     docMode = mode;
-    ['label','sleeve'].forEach(m=>{
-      const t = $('tab-' + m);
-      t.classList.toggle('active', m === mode);
-      t.setAttribute('aria-selected', m === mode ? 'true' : 'false');
-    });
     if(parkedDocs[mode]){
       restoreDoc(parkedDocs[mode]);
     } else {
       resetAll();
       loadDefaultImage();
+      parkedDocs[mode] = snapshotDoc();
     }
+    return renderOutputCanvas();
+  }
+  let combinedParts = null;
+  function buildCombined(reuse){
+    if(!reuse || !combinedParts){
+      combinedParts = { label: renderDocOutput('label'), sleeve: renderDocOutput('sleeve') };
+      docMode = 'combined';
+    }
+    const label = combinedParts.label, sleeve = combinedParts.sleeve;
+    const S = Math.min(1600, Math.max(sleeve.width, 600));
+    const vr = S * (12 / 12.375) / 2;
+    const slide = parseInt($('slide-slider').value,10) / 100;
+    const cx = S/2 + slide * S * 0.6, cy = S/2;
+    const W = Math.ceil(Math.max(S, cx + vr) + S*0.02);
+    combinedCanvas.width = W; combinedCanvas.height = S;
+    const c = combinedCanvas.getContext('2d');
+    c.clearRect(0,0,W,S);
+    c.fillStyle = '#0c0c0c';
+    c.beginPath(); c.arc(cx,cy,vr,0,Math.PI*2); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = Math.max(1, S*0.002);
+    for(let r = vr*0.38; r < vr*0.97; r += vr*0.045){
+      c.beginPath(); c.arc(cx,cy,r,0,Math.PI*2); c.stroke();
+    }
+    const lr = S * (4 / 12.375) / 2;
+    c.drawImage(label, cx-lr, cy-lr, lr*2, lr*2);
+    c.drawImage(sleeve, 0, 0, S, S);
+    // Drop shadow-ish edge of the sleeve
+    c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = Math.max(1, S*0.003);
+    c.strokeRect(0,0,S,S);
+  }
+  function switchDoc(mode){
+    if(mode === docMode) return;
+    if(docMode !== 'combined') parkedDocs[docMode] = snapshotDoc();
+    if(mode === 'combined'){
+      buildCombined();
+    } else if(parkedDocs[mode]){
+      docMode = mode;
+      restoreDoc(parkedDocs[mode]);
+    } else {
+      docMode = mode;
+      resetAll();
+      loadDefaultImage();
+    }
+    docMode = mode;
+    ['label','sleeve','combined'].forEach(m=>{
+      const t = $('tab-' + m);
+      t.classList.toggle('active', m === mode);
+      t.setAttribute('aria-selected', m === mode ? 'true' : 'false');
+    });
+    document.body.classList.toggle('combined-mode', mode === 'combined');
+    $('slide-control').hidden = mode !== 'combined';
+    $('canvas-panel').classList.toggle('checker', mode !== 'label');
+    if(mode === 'combined') $('status-dims').textContent = combinedCanvas.width+' × '+combinedCanvas.height+' px';
     scheduleRender();
   }
 
@@ -3584,6 +3662,7 @@
   }
 
   function renderOutputCanvas(){
+    if(docMode === 'combined') return combinedCanvas.width ? combinedCanvas : null;
     if(!originalCanvas.width || !originalCanvas.height){
       alert('Load an image first.');
       return null;
@@ -3712,6 +3791,8 @@
     $('btn-save').addEventListener('click', savePNGToDisk);
     $('tab-label').addEventListener('click', ()=>switchDoc('label'));
     $('tab-sleeve').addEventListener('click', ()=>switchDoc('sleeve'));
+    $('tab-combined').addEventListener('click', ()=>switchDoc('combined'));
+    $('slide-slider').addEventListener('input', ()=>{ if(docMode === 'combined'){ buildCombined(true); scheduleRender(); } });
     ['text','fx'].forEach(mode=>{
       $('mode-' + mode + '-btn').addEventListener('click', ()=>{
         document.body.classList.toggle('mobile-text-mode', mode === 'text');

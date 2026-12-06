@@ -2355,7 +2355,7 @@
 
   // Plain stroke of the user's follow shape, independent of the text's opacity, blend and distortion.
   function drawFollowLine(ctx, w, h, ts) {
-    if (!ts.enabled || !ts.follow.printLine || !hasFollowPath(ts)) return;
+    if (!ts.follow.printLine || !hasFollowPath(ts)) return;
     const { segs } = getFollowSegments(ts, w, h);
     if (!segs.length) return;
     const scaleFactor = workingCanvas.height > 0 ? h / workingCanvas.height : 1;

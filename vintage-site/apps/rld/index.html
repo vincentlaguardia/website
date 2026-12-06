@@ -3590,6 +3590,8 @@
       }
       textDragState.active = true;
       textDragState.pointerId = e.pointerId;
+      textDragState.clientX = e.clientX;
+      textDragState.clientY = e.clientY;
       textDragState.layerId = hit.layerId;
       textDragState.offsetX = hit.layout.px - point.x;
       textDragState.offsetY = hit.layout.py - point.y;
@@ -3634,6 +3636,46 @@
       }
       updateTextDragCursor(e.clientX, e.clientY);
     });
+    // Pinch-to-resize: a second finger while moving text scales the font size.
+    const textPinch = { pointerId: null, x: 0, y: 0, startDist: 0, startSize: 0 };
+    previewCanvas.addEventListener('pointerdown', e=>{
+      if(!textDragState.active || e.pointerId === textDragState.pointerId || textPinch.pointerId !== null) return;
+      const layer = getTextLayerById(textDragState.layerId);
+      if(!layer) return;
+      textPinch.pointerId = e.pointerId;
+      textPinch.x = e.clientX; textPinch.y = e.clientY;
+      textPinch.px = textDragState.clientX; textPinch.py = textDragState.clientY;
+      textPinch.startDist = Math.hypot(textPinch.x - textPinch.px, textPinch.y - textPinch.py);
+      textPinch.startSize = layer.fontSize;
+      textDragState.moved = true;
+      try{ previewCanvas.setPointerCapture(e.pointerId); } catch(_){}
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+    previewCanvas.addEventListener('pointermove', e=>{
+      if(!textDragState.active) return;
+      if(e.pointerId === textDragState.pointerId){
+        textDragState.clientX = e.clientX; textDragState.clientY = e.clientY;
+      } else if(e.pointerId === textPinch.pointerId){
+        textPinch.x = e.clientX; textPinch.y = e.clientY;
+      } else return;
+      if(textPinch.pointerId === null || !textPinch.startDist) return;
+      const dist = Math.hypot(textPinch.x - textPinch.px, textPinch.y - textPinch.py);
+      const layer = getTextLayerById(textDragState.layerId);
+      if(!layer) return;
+      const size = clamp(Math.round(textPinch.startSize * dist / textPinch.startDist), 8, 200);
+      if(size === layer.fontSize) return;
+      layer.fontSize = size;
+      setControlValue('text-size', size);
+      scheduleRender();
+    }, true);
+    const endTextPinch = e=>{
+      if(e.pointerId !== textPinch.pointerId) return;
+      textPinch.pointerId = null;
+      try{ previewCanvas.releasePointerCapture(e.pointerId); } catch(_){}
+    };
+    previewCanvas.addEventListener('pointerup', endTextPinch, true);
+    previewCanvas.addEventListener('pointercancel', endTextPinch, true);
     const textDragScrollLock = e=>{ if(textDragState.active && e.cancelable) e.preventDefault(); };
     previewCanvas.addEventListener('touchstart', e=>{
       if(onboardingActive || e.touches.length !== 1) return;

@@ -349,7 +349,10 @@
   .text-layer-row.row-active select{ background-color:var(--face); }
   .text-layer-row{ touch-action:pan-y; }
   .text-layer-del-btn{ font-size:11px; display:none; width:auto; padding:3px 8px; color:#fff; background:#c00000; }
-  .text-layer-row.swiped .text-layer-del-btn{ display:inline-block; }
+  .text-layer-dup-btn{ font-size:11px; display:none; width:auto; padding:3px 8px; }
+  .text-layer-row.swiped .text-layer-del-btn, .text-layer-row.swiped .text-layer-dup-btn{ display:inline-block; }
+  .text-layer-row.swiped .text-layer-del-btn, .text-layer-row.swiped .text-layer-dup-btn{ width:auto; min-width:0; max-width:none; flex:0 0 auto; padding:0 8px; }
+  .text-layer-row.swiped{ background:#ffd9d9; outline:2px solid #c00000; outline-offset:2px; }
   .text-layer-add-row{ margin-top:2px; }
   .text-layer-add-row .text-layer-add-btn{ box-sizing:border-box; width:22px; min-width:22px; height:22px; min-height:22px; padding:0; font-size:12px; line-height:1; }
   input[type=color] {
@@ -2150,6 +2153,15 @@
       row.appendChild(blendSelect);
       row.appendChild(colorInput);
       row.appendChild(followBtn);
+      const dupBtn = document.createElement('button');
+      dupBtn.type = 'button';
+      dupBtn.className = 'btn95 text-layer-icon-btn text-layer-dup-btn';
+      dupBtn.textContent = 'Duplicate';
+      dupBtn.title = 'Duplicate ' + layer.label;
+      dupBtn.setAttribute('aria-label', dupBtn.title);
+      dupBtn.addEventListener('click', () => duplicateTextLayer(layer.id));
+
+      row.appendChild(dupBtn);
       row.appendChild(deleteBtn);
       row.appendChild(followPanel);
       row.appendChild(orientRow);
@@ -2164,7 +2176,7 @@
         const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
         swipe = null;
         if (Math.abs(dx) < 40 || Math.abs(dy) > Math.abs(dx) / 2) return;
-        row.classList.toggle('swiped', dx < 0 && textLayers.length > 1);
+        row.classList.toggle('swiped', dx < 0);
       });
       row.addEventListener('pointercancel', () => { swipe = null; });
       container.appendChild(row);
@@ -2184,6 +2196,24 @@
       }
       el = el.parentElement;
     }
+  }
+
+  function duplicateTextLayer(layerId) {
+    const idx = textLayers.findIndex(entry => entry.id === layerId);
+    if (idx === -1) return;
+    const source = textLayers[idx];
+    const copy = createTextLayer({
+      cloneFrom: source,
+      enabled: true,
+      x: clamp(source.x + 6, 0, 100),
+      y: clamp(source.y + 6, 0, 100)
+    });
+    textLayers.splice(idx + 1, 0, copy);
+    selectedTextLayerId = copy.id;
+    selectedTextLayerIds = new Set([copy.id]);
+    renderTextLayerList();
+    syncTextControlsFromSelectedLayer();
+    scheduleRender();
   }
 
   function addTextLayer() {

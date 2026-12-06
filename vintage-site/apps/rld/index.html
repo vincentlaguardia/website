@@ -122,9 +122,19 @@
 
   .doc-tabs{ display:flex; align-items:center; flex-wrap:wrap; gap:2px; padding:4px 8px 0; border-bottom:1px solid var(--shadow); }
   .doc-tab{ font:inherit; font-size:12px; padding:3px 14px; background:#c0c0c0; border:2px outset #fff; border-bottom:none; cursor:pointer; margin-bottom:-1px; }
-  .doc-tabs .btn95{ margin-left:6px; padding:3px 12px; }
-  .doc-tabs .btn95 ~ .btn95{ margin-left:0; }
-  .doc-tab, .doc-tabs #btn-save{ color:#3b1c54; }
+  .doc-tabs > .btn95{ margin-left:6px; padding:3px 12px; }
+  .doc-tabs > .btn95 ~ .btn95{ margin-left:0; }
+  .doc-tab, .doc-tabs #btn-file{ color:#3b1c54; }
+  .file-dd{ position:relative; margin-left:6px; }
+  .file-dd .btn95{ margin-left:0; }
+  .file-dd-menu{ position:absolute; top:100%; left:0; z-index:50; min-width:160px; background:var(--face);
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf; padding:3px; }
+  .file-dd-menu[hidden]{ display:none; }
+  .file-dd-menu .dropdown-item{ white-space:nowrap; }
+  .shift-control{ display:flex; align-items:center; gap:6px; }
+  .shift-control input[type=color]{ width:28px; height:24px; padding:0; border:2px inset #fff; background:var(--face); cursor:pointer; }
+  .shift-control input[type=range]{ width:80px; cursor:pointer; }
+  body.combined-mode .shift-control{ display:none; }
   .doc-tabs .mode-btn{ background:#3b1c54; color:var(--face); }
   .doc-tabs .mode-btn.active{ background:#5a2d80; color:#fff; }
   .doc-tab.active{ font-weight:bold; padding-top:5px; position:relative; z-index:1; }
@@ -439,13 +449,19 @@
     </div>
 
     <div class="toolbar">
-      <button class="btn95" id="btn-load">Load Image</button>
       <button class="btn95" id="btn-randomize">Randomize</button>
       <button class="btn95" id="btn-reset">Reset</button>
       <button class="btn95" id="btn-off">Off</button>
       <div class="zoom-control" id="slide-control" hidden>
         <span>Slide</span>
         <input type="range" id="slide-slider" min="0" max="100" step="1" value="35" aria-label="Record slide-out">
+      </div>
+      <div class="shift-control" id="shift-control">
+        <span>Color shift</span>
+        <input type="color" id="shift-color" value="#ff4fa3" aria-label="Color shift target">
+        <button type="button" class="btn95" id="shift-diary-btn">Diary</button>
+        <input type="range" id="shift-amount" min="0" max="100" step="1" value="0" aria-label="Color shift amount">
+        <span id="shift-amount-val">0</span>
       </div>
       <div class="zoom-control">
         <span>Zoom</span>
@@ -482,7 +498,15 @@
       <button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false">Combined</button>
       <button class="btn95 mode-btn" id="mode-text-btn">TEXT</button>
       <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
-      <button class="btn95" id="btn-save">Save</button>
+      <div class="file-dd" id="file-dd">
+        <button type="button" class="btn95" id="btn-file" aria-haspopup="true" aria-expanded="false">File &#9662;</button>
+        <div class="file-dd-menu" id="file-dd-menu" hidden>
+          <div class="dropdown-item" id="fd-save-desktop">Save to desktop</div>
+          <div class="dropdown-item" id="fd-save-irl">Save to irl desktop</div>
+          <div class="dropdown-item" id="fd-load">Load image</div>
+          <div class="dropdown-item" id="fd-reset">Reset</div>
+        </div>
+      </div>
     </div>
 
     <div class="main-area">
@@ -833,7 +857,8 @@
       const div = document.createElement('div');
       div.className = 'diary-swatch';
       div.style.background = c.hex;
-      div.title = c.hex + ' — right-click to delete';
+      div.title = c.hex + ' — click to use for color shift, right-click to delete';
+      div.addEventListener('click', ()=>{ pickShiftColor(c.hex); });
       const hexSpan = document.createElement('span');
       hexSpan.className = 'dsw-hex';
       hexSpan.style.color = tc;
@@ -876,6 +901,15 @@
   function hideAppCtxMenu(){
     $('app-ctx-menu').style.display = 'none';
     appCtxColor = null;
+  }
+
+  function pickShiftColor(hex){
+    $('shift-color').value = hex;
+    if(parseInt($('shift-amount').value,10) === 0){
+      $('shift-amount').value = 50; $('shift-amount-val').textContent = '50';
+    }
+    closeDiary();
+    scheduleRender();
   }
 
   function openDiary(){
@@ -2994,8 +3028,40 @@
         opacity: rowVal('fx-opacity')
       },
       infrared: rowActive('infrared'),
-      exposure: rowVal('image-exposure')
+      exposure: rowVal('image-exposure'),
+      shift: { color: $('shift-color').value, amount: parseFloat($('shift-amount').value) }
     };
+  }
+
+  // Pulls every pixel's hue (and a little saturation) toward the chosen color, keeping lightness.
+  function applyColorShift(data, hex, amount){
+    const t = amount / 100;
+    if(t <= 0) return;
+    const tr = parseInt(hex.slice(1,3),16)/255, tg = parseInt(hex.slice(3,5),16)/255, tb = parseInt(hex.slice(5,7),16)/255;
+    const th = rgbToHsl(tr,tg,tb);
+    const hueT = Math.min(1, t * 1.2);
+    for(let i=0;i<data.length;i+=4){
+      const p = rgbToHsl(data[i]/255, data[i+1]/255, data[i+2]/255);
+      let dh = th[0] - p[0];
+      if(dh > 0.5) dh -= 1; else if(dh < -0.5) dh += 1;
+      const h = (p[0] + dh * hueT + 1) % 1;
+      const sat = p[1] + (Math.max(p[1], th[1]) - p[1]) * t * 0.7;
+      const rgb = hslToRgb(h, sat, p[2]);
+      data[i] = rgb[0]; data[i+1] = rgb[1]; data[i+2] = rgb[2];
+    }
+  }
+  function rgbToHsl(r,g,b){
+    const mx = Math.max(r,g,b), mn = Math.min(r,g,b), l = (mx+mn)/2;
+    if(mx === mn) return [0,0,l];
+    const d = mx - mn, s = l > 0.5 ? d/(2-mx-mn) : d/(mx+mn);
+    let h = mx === r ? (g-b)/d + (g<b?6:0) : mx === g ? (b-r)/d + 2 : (r-g)/d + 4;
+    return [h/6, s, l];
+  }
+  function hslToRgb(h,s,l){
+    if(s === 0){ const v = Math.round(l*255); return [v,v,v]; }
+    const q = l < 0.5 ? l*(1+s) : l+s-l*s, p = 2*l-q;
+    const f = t=>{ t=(t+1)%1; return t<1/6 ? p+(q-p)*6*t : t<1/2 ? q : t<2/3 ? p+(q-p)*(2/3-t)*6 : p; };
+    return [Math.round(f(h+1/3)*255), Math.round(f(h)*255), Math.round(f(h-1/3)*255)];
   }
 
   function renderToCanvas(srcCanvas, destCanvas, opts){
@@ -3022,6 +3088,7 @@
     applyMoire(data,w,h,opts.moire.amount,opts.moire.scale);
     // Vending Machine dot-grid overlay applied after all other effects.
     applyVendingMachine(data,w,h,opts.vm.amount,opts.vm.dotSize,opts.vm.spacing,opts.vm.glow,opts.vm.chroma);
+    applyColorShift(data, opts.shift.color, opts.shift.amount);
     dctx.putImageData(imgData,0,0);
     // Text overlays render after the image stack so each layer can keep its own settings.
     textLayers.forEach(layer => {
@@ -3550,6 +3617,8 @@
 
     resetTextLayers();
 
+    $('shift-amount').value=0;                $('shift-amount-val').textContent='0';
+
     const dz = docMode === 'sleeve' ? 90 : 100;
     $('zoom-slider').value=dz;                setZoom(dz);
 
@@ -3785,11 +3854,27 @@
     syncRowClasses();
 
     // Toolbar
-    $('btn-load').addEventListener('click', promptForImageFile);
     $('btn-randomize').addEventListener('click', randomize);
     $('btn-reset').addEventListener('click', resetAll);
+    $('shift-color').addEventListener('input', ()=>{
+      if(parseInt($('shift-amount').value,10) === 0){ $('shift-amount').value = 50; $('shift-amount-val').textContent = '50'; }
+      scheduleRender();
+    });
+    $('shift-amount').addEventListener('input', ()=>{ $('shift-amount-val').textContent = $('shift-amount').value; scheduleRender(); });
+    $('shift-diary-btn').addEventListener('click', openDiary);
+    const fileMenu = $('file-dd-menu');
+    const closeFileMenu = ()=>{ fileMenu.hidden = true; $('btn-file').setAttribute('aria-expanded','false'); };
+    $('btn-file').addEventListener('click', e=>{
+      e.stopPropagation();
+      fileMenu.hidden = !fileMenu.hidden;
+      $('btn-file').setAttribute('aria-expanded', String(!fileMenu.hidden));
+    });
+    document.addEventListener('pointerdown', e=>{ if(!e.target.closest('#file-dd')) closeFileMenu(); });
+    $('fd-save-desktop').addEventListener('click', ()=>{ closeFileMenu(); exportToVirtualDesktop(); });
+    $('fd-save-irl').addEventListener('click', ()=>{ closeFileMenu(); savePNGToDisk(); });
+    $('fd-load').addEventListener('click', ()=>{ closeFileMenu(); promptForImageFile(); });
+    $('fd-reset').addEventListener('click', ()=>{ closeFileMenu(); resetAll(); });
     $('btn-off').addEventListener('click', turnAllOff);
-    $('btn-save').addEventListener('click', savePNGToDisk);
     $('tab-label').addEventListener('click', ()=>switchDoc('label'));
     $('tab-sleeve').addEventListener('click', ()=>switchDoc('sleeve'));
     $('tab-combined').addEventListener('click', ()=>switchDoc('combined'));

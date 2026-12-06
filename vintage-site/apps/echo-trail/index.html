@@ -263,6 +263,7 @@
     background:var(--face); border:none;
     box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
   }
+  .text-layer-select svg{ width:19px; height:19px; display:block; margin:auto; pointer-events:none; }
   .text-layer-select.active{
     box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
   }
@@ -574,11 +575,11 @@
             <input type="color" id="text-color" value="#39ff14">
             <button type="button" class="btn95" id="text-color-diary-btn" style="padding:3px 6px;font-size:10px;flex-shrink:0;white-space:nowrap;" title="Pick from Color Diary">Diary</button>
           </div>
-          <div class="control-row">
-            <div id="text-layer-list" class="text-layer-stack"></div>
-          </div>
           <div class="control-row text-layer-add-row">
             <button type="button" class="btn95 text-layer-add-btn" id="text-layer-add-btn" title="Add text layer">+</button>
+          </div>
+          <div class="control-row">
+            <div id="text-layer-list" class="text-layer-stack"></div>
           </div>
           <div class="control-row" style="--row-color:#E8C890;">
             <label style="width:80px;flex-shrink:0;font-size:11px;">Font Size</label>
@@ -1866,7 +1867,8 @@
     const container = $('text-layer-list');
     if (!container) return;
     container.innerHTML = '';
-    textLayers.forEach(layer => {
+    // Top of the list is the front-most layer, so the newest layer shows first.
+    textLayers.map((layer, i) => [layer, i]).reverse().forEach(([layer, layerIndex]) => {
       const isPrimary = layer.id === selectedTextLayerId;
       const isMulti = !isPrimary && selectedTextLayerIds.has(layer.id);
       const row = document.createElement('div');
@@ -1879,7 +1881,7 @@
       if (isPrimary) btnClass += ' active';
       else if (isMulti) btnClass += ' multi-selected';
       selectBtn.className = btnClass;
-      selectBtn.textContent = isPrimary ? '●' : (isMulti ? '◆' : '○');
+      selectBtn.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="#fff" stroke="#000"/><path d="M9.5 1.5v3h3" fill="#dfdfdf" stroke="#000"/><text x="8" y="12.6" text-anchor="middle" font-size="' + (layerIndex >= 9 ? 6 : 7.5) + '" font-family="Arial,sans-serif" font-weight="bold" fill="#000">' + (layerIndex + 1) + '</text></svg>';
       selectBtn.title = (isPrimary ? 'Selected: ' : 'Select: ') + layer.label + ' (Shift+click to multi-select)';
       selectBtn.setAttribute('aria-label', 'Select ' + layer.label);
       selectBtn.addEventListener('click', e => {
@@ -1987,6 +1989,20 @@
       row.appendChild(deleteBtn);
       container.appendChild(row);
     });
+  }
+
+  // Scroll the add-layer row just out of view; pulling down reveals it.
+  function hideAddLayerRow() {
+    const list = $('text-layer-list');
+    let el = list && list.parentElement;
+    while (el && el !== document.documentElement) {
+      const oy = getComputedStyle(el).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight) {
+        el.scrollTop += list.getBoundingClientRect().top - el.getBoundingClientRect().top;
+        return;
+      }
+      el = el.parentElement;
+    }
   }
 
   function addTextLayer() {
@@ -3144,6 +3160,7 @@
         document.body.classList.toggle('mobile-text-mode', mode === 'text');
         $('mode-text-btn').classList.toggle('active', mode === 'text');
         $('mode-fx-btn').classList.toggle('active', mode === 'fx');
+        if (mode === 'text') hideAddLayerRow();
       });
     });
     $('file-input').addEventListener('change', e=>{

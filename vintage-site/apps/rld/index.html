@@ -134,6 +134,14 @@
   .shift-control{ display:flex; align-items:center; gap:6px; }
   .shift-control input[type=color]{ width:28px; height:24px; padding:0; border:2px inset #fff; background:var(--face); cursor:pointer; }
   .shift-control input[type=range]{ width:80px; cursor:pointer; }
+  .shift-control .btn95.active{ font-weight:bold; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
+  @media (max-width:768px){
+    .doc-tabs{ flex-wrap:nowrap; gap:1px; padding:4px 4px 0; }
+    .doc-tab{ font-size:11px; padding:3px 6px; min-width:0; }
+    .doc-tab.active{ padding-top:5px; }
+    .doc-tabs > .btn95, .file-dd .btn95{ font-size:11px; padding:3px 6px; min-width:0; }
+    .file-dd{ margin-left:1px; }
+  }
   body.combined-mode .shift-control{ display:none; }
   .doc-tabs .mode-btn{ background:#3b1c54; color:var(--face); }
   .doc-tabs .mode-btn.active{ background:#5a2d80; color:#fff; }
@@ -149,7 +157,6 @@
   body.combined-mode .mode-btn,
   body.combined-mode #btn-randomize,
   body.combined-mode #btn-reset,
-  body.combined-mode #btn-off,
   body.combined-mode #btn-load{ display:none; }
   body.combined-mode #preview-canvas{ pointer-events:none; }
 
@@ -451,17 +458,15 @@
     <div class="toolbar">
       <button class="btn95" id="btn-randomize">Randomize</button>
       <button class="btn95" id="btn-reset">Reset</button>
-      <button class="btn95" id="btn-off">Off</button>
       <div class="zoom-control" id="slide-control" hidden>
         <span>Slide</span>
         <input type="range" id="slide-slider" min="0" max="100" step="1" value="35" aria-label="Record slide-out">
       </div>
       <div class="shift-control" id="shift-control">
-        <span>Color shift</span>
-        <input type="color" id="shift-color" value="#ff4fa3" aria-label="Color shift target">
-        <button type="button" class="btn95" id="shift-diary-btn">Diary</button>
-        <input type="range" id="shift-amount" min="0" max="100" step="1" value="0" aria-label="Color shift amount">
-        <span id="shift-amount-val">0</span>
+        <button type="button" class="btn95" id="shift-btn" aria-pressed="false">Color shift</button>
+        <input type="color" id="shift-color" value="#ff4fa3" aria-label="Color shift target" hidden>
+        <input type="range" id="shift-amount" min="0" max="100" step="1" value="60" aria-label="Color shift amount" hidden>
+        <span id="shift-amount-val" hidden>60</span>
       </div>
       <div class="zoom-control">
         <span>Zoom</span>
@@ -504,6 +509,8 @@
           <div class="dropdown-item" id="fd-save-desktop">Save to desktop</div>
           <div class="dropdown-item" id="fd-save-irl">Save to irl desktop</div>
           <div class="dropdown-item" id="fd-load">Load image</div>
+          <div class="dropdown-item" id="fd-diary">Color diary</div>
+          <div class="dropdown-item" id="fd-off">Off</div>
           <div class="dropdown-item" id="fd-reset">Reset</div>
         </div>
       </div>
@@ -903,11 +910,26 @@
     appCtxColor = null;
   }
 
+  let shiftOn = false;
+  function setShiftOn(on){
+    shiftOn = on;
+    const btn = $('shift-btn');
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+    ['shift-color','shift-amount','shift-amount-val'].forEach(id=>{ $(id).hidden = !on; });
+    updateShiftBtn();
+  }
+  // Like the Technochrome button, the button itself becomes the color it's shifting toward.
+  function updateShiftBtn(){
+    const btn = $('shift-btn'), hex = $('shift-color').value;
+    if(!shiftOn){ btn.style.background = ''; btn.style.color = ''; return; }
+    const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+    btn.style.background = hex;
+    btn.style.color = (r*299 + g*587 + b*114) / 1000 > 140 ? '#000' : '#fff';
+  }
   function pickShiftColor(hex){
     $('shift-color').value = hex;
-    if(parseInt($('shift-amount').value,10) === 0){
-      $('shift-amount').value = 50; $('shift-amount-val').textContent = '50';
-    }
+    setShiftOn(true);
     closeDiary();
     scheduleRender();
   }
@@ -3029,7 +3051,7 @@
       },
       infrared: rowActive('infrared'),
       exposure: rowVal('image-exposure'),
-      shift: { color: $('shift-color').value, amount: parseFloat($('shift-amount').value) }
+      shift: { color: $('shift-color').value, amount: shiftOn ? parseFloat($('shift-amount').value) : 0 }
     };
   }
 
@@ -3617,7 +3639,8 @@
 
     resetTextLayers();
 
-    $('shift-amount').value=0;                $('shift-amount-val').textContent='0';
+    $('shift-amount').value=60;               $('shift-amount-val').textContent='60';
+    setShiftOn(false);
 
     const dz = docMode === 'sleeve' ? 90 : 100;
     $('zoom-slider').value=dz;                setZoom(dz);
@@ -3856,12 +3879,9 @@
     // Toolbar
     $('btn-randomize').addEventListener('click', randomize);
     $('btn-reset').addEventListener('click', resetAll);
-    $('shift-color').addEventListener('input', ()=>{
-      if(parseInt($('shift-amount').value,10) === 0){ $('shift-amount').value = 50; $('shift-amount-val').textContent = '50'; }
-      scheduleRender();
-    });
+    $('shift-btn').addEventListener('click', ()=>{ setShiftOn(!shiftOn); scheduleRender(); });
+    $('shift-color').addEventListener('input', ()=>{ updateShiftBtn(); scheduleRender(); });
     $('shift-amount').addEventListener('input', ()=>{ $('shift-amount-val').textContent = $('shift-amount').value; scheduleRender(); });
-    $('shift-diary-btn').addEventListener('click', openDiary);
     const fileMenu = $('file-dd-menu');
     const closeFileMenu = ()=>{ fileMenu.hidden = true; $('btn-file').setAttribute('aria-expanded','false'); };
     $('btn-file').addEventListener('click', e=>{
@@ -3873,8 +3893,9 @@
     $('fd-save-desktop').addEventListener('click', ()=>{ closeFileMenu(); exportToVirtualDesktop(); });
     $('fd-save-irl').addEventListener('click', ()=>{ closeFileMenu(); savePNGToDisk(); });
     $('fd-load').addEventListener('click', ()=>{ closeFileMenu(); promptForImageFile(); });
+    $('fd-diary').addEventListener('click', ()=>{ closeFileMenu(); openDiary(); });
+    $('fd-off').addEventListener('click', ()=>{ closeFileMenu(); turnAllOff(); });
     $('fd-reset').addEventListener('click', ()=>{ closeFileMenu(); resetAll(); });
-    $('btn-off').addEventListener('click', turnAllOff);
     $('tab-label').addEventListener('click', ()=>switchDoc('label'));
     $('tab-sleeve').addEventListener('click', ()=>switchDoc('sleeve'));
     $('tab-combined').addEventListener('click', ()=>switchDoc('combined'));

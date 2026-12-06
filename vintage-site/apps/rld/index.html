@@ -120,6 +120,10 @@
     background:var(--rnd-bg-active, linear-gradient(180deg, #f3d250 0%, #e0bb35 100%));
   }
 
+  .doc-tabs{ display:flex; gap:2px; padding:4px 8px 0; border-bottom:1px solid var(--shadow); }
+  .doc-tab{ font:inherit; font-size:12px; padding:3px 14px; background:#c0c0c0; border:2px outset #fff; border-bottom:none; cursor:pointer; margin-bottom:-1px; }
+  .doc-tab.active{ font-weight:bold; padding-top:5px; position:relative; z-index:1; }
+
   .main-area{ display:flex; flex-direction:row; gap:8px; padding:8px; flex:1; min-height:0; overflow:auto; }
   .canvas-panel{
     flex:1 1 auto; min-width:0; min-height:80px; background:#000;
@@ -450,6 +454,11 @@
         <option value="exclusion">Exclusion</option>
         <option value="division">Division</option>
       </select>
+    </div>
+
+    <div class="doc-tabs" role="tablist">
+      <button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true">Label</button>
+      <button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false">Sleeve</button>
     </div>
 
     <div class="main-area">
@@ -3000,9 +3009,20 @@
 
   // 12" record label: 4" (101.6 mm) disc with a 7.24 mm spindle hole.
   const LABEL_HOLE_RATIO = 7.24 / 101.6;
+  // 12.375" square sleeve with a die-cut window (3.75") showing the center label.
+  const SLEEVE_HOLE_RATIO = 3.75 / 12.375;
+  let docMode = 'label';
   function applyLabelMask(ctx, w, h){
     const r = Math.min(w,h)/2;
     ctx.save();
+    if(docMode === 'sleeve'){
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(w/2, h/2, r*SLEEVE_HOLE_RATIO, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
     ctx.globalCompositeOperation = 'destination-in';
     ctx.beginPath();
     ctx.arc(w/2, h/2, r, 0, Math.PI*2);
@@ -3507,6 +3527,58 @@
     scheduleRender();
   }
 
+  // Label and Sleeve are separate documents; the inactive one is parked here.
+  const parkedDocs = {};
+  function snapshotDoc(){
+    const orig = document.createElement('canvas');
+    orig.width = originalCanvas.width; orig.height = originalCanvas.height;
+    orig.getContext('2d').drawImage(originalCanvas,0,0);
+    const values = {};
+    document.querySelectorAll('.main-area input[id], .main-area select[id]').forEach(el=>{
+      if(el.type !== 'file') values[el.id] = el.value;
+    });
+    const active = {};
+    document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
+      active[btn.dataset.target] = btn.classList.contains('active');
+    });
+    return { orig, values, active, textLayers, selectedTextLayerId,
+      selectedTextLayerIds: new Set(selectedTextLayerIds), nextTextLayerNumber, onboarding: onboardingActive,
+      zoom: $('zoom-slider').value };
+  }
+  function restoreDoc(d){
+    Object.keys(d.values).forEach(id=>{ const el = $(id); if(el) el.value = d.values[id]; });
+    document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
+      if(btn.dataset.target in d.active) btn.classList.toggle('active', d.active[btn.dataset.target]);
+    });
+    syncRowClasses();
+    textLayers = d.textLayers;
+    selectedTextLayerId = d.selectedTextLayerId;
+    selectedTextLayerIds = d.selectedTextLayerIds;
+    nextTextLayerNumber = d.nextTextLayerNumber;
+    renderTextLayerList();
+    syncTextControlsFromSelectedLayer();
+    $('zoom-slider').value = d.zoom; setZoom(parseInt(d.zoom,10));
+    updateAllSpans();
+    setImage(d.orig, null, { isDefault: d.onboarding });
+  }
+  function switchDoc(mode){
+    if(mode === docMode) return;
+    parkedDocs[docMode] = snapshotDoc();
+    docMode = mode;
+    ['label','sleeve'].forEach(m=>{
+      const t = $('tab-' + m);
+      t.classList.toggle('active', m === mode);
+      t.setAttribute('aria-selected', m === mode ? 'true' : 'false');
+    });
+    if(parkedDocs[mode]){
+      restoreDoc(parkedDocs[mode]);
+    } else {
+      resetAll();
+      loadDefaultImage();
+    }
+    scheduleRender();
+  }
+
   function timestampTag(){
     return new Date().toISOString().slice(0,19).replace('T','-').replace(/:/g,'-');
   }
@@ -3533,7 +3605,7 @@
       alert('Export failed.');
       return;
     }
-    const defaultName = 'rld-label-' + timestampTag() + '.png';
+    const defaultName = 'rld-' + docMode + '-' + timestampTag() + '.png';
     if(window.showSaveFilePicker && window.isSecureContext){
       try{
         const handle = await window.showSaveFilePicker({
@@ -3566,7 +3638,7 @@
     }
     const temp = renderOutputCanvas();
     if(!temp) return;
-    const defaultName = 'rld-label-' + timestampTag() + '.png';
+    const defaultName = 'rld-' + docMode + '-' + timestampTag() + '.png';
     const raw = window.prompt('Export image to virtual desktop as:', defaultName);
     if(raw === null) return;
     let fname = sanitizeFileName(raw.trim() || defaultName, defaultName);
@@ -3638,6 +3710,8 @@
     $('btn-reset').addEventListener('click', resetAll);
     $('btn-off').addEventListener('click', turnAllOff);
     $('btn-save').addEventListener('click', savePNGToDisk);
+    $('tab-label').addEventListener('click', ()=>switchDoc('label'));
+    $('tab-sleeve').addEventListener('click', ()=>switchDoc('sleeve'));
     ['text','fx'].forEach(mode=>{
       $('mode-' + mode + '-btn').addEventListener('click', ()=>{
         document.body.classList.toggle('mobile-text-mode', mode === 'text');

@@ -137,6 +137,8 @@
   #preview-canvas.text-drag-ready{ cursor:move; }
   #preview-canvas.follow-drawing{ cursor:crosshair; touch-action:none; }
   #preview-canvas.text-dragging{ cursor:grabbing; }
+  html.text-drag-lock, html.text-drag-lock body{ overflow:hidden !important; overscroll-behavior:none; }
+  html.text-drag-lock #preview-canvas{ touch-action:none; }
   .drop-hint{ position:absolute; bottom:8px; color:#999; text-align:center; font-size:12px; pointer-events:none; line-height:1.6; }
   .canvas-panel.drag-over{ outline:2px dashed #1084d0; outline-offset:-6px; }
 
@@ -3594,6 +3596,7 @@
       textDragState.moved = false;
       previewCanvas.classList.remove('text-drag-ready');
       previewCanvas.classList.add('text-dragging');
+      document.documentElement.classList.add('text-drag-lock');
       if(previewCanvas.setPointerCapture){
         try{ previewCanvas.setPointerCapture(e.pointerId); } catch(_){}
       }
@@ -3631,6 +3634,16 @@
       }
       updateTextDragCursor(e.clientX, e.clientY);
     });
+    const textDragScrollLock = e=>{ if(textDragState.active && e.cancelable) e.preventDefault(); };
+    previewCanvas.addEventListener('touchstart', e=>{
+      if(onboardingActive || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const point = clientToPreviewCoords(t.clientX, t.clientY);
+      if(point && getTextLayoutHit(point.x, point.y) && e.cancelable) e.preventDefault();
+    }, {passive:false});
+    document.addEventListener('touchmove', textDragScrollLock, {passive:false});
+    document.addEventListener('wheel', textDragScrollLock, {passive:false});
+    document.addEventListener('scroll', ()=>{ if(textDragState.active) window.scrollTo(0, 0); });
     const stopTextDrag = e=>{
       if(followPress && e.pointerId === followPress.pointerId && !followPress.held){
         const idx = followPress.index;
@@ -3670,6 +3683,7 @@
       textDragState.offsetY = 0;
       textDragState.moved = false;
       previewCanvas.classList.remove('text-dragging');
+      document.documentElement.classList.remove('text-drag-lock');
       updateTextDragCursor(e.clientX, e.clientY);
     };
     previewCanvas.addEventListener('pointerup', stopTextDrag);

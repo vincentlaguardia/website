@@ -1723,7 +1723,7 @@
         flip: false,
         printLine: false,
         lineWeight: 2,
-        lineColor: '#ffffff',
+        lineColor: '#000000',
         ...(cloneFrom ? { ...cloneFrom.follow, points: cloneFrom.follow.points.map(p => ({ ...p })) } : {})
       },
       distort: {
@@ -2046,7 +2046,7 @@
       const printLabel = mkCheck('Print line', 'printLine', 'Draw the line/shape the text follows');
       const lineOpts = document.createElement('span');
       lineOpts.className = 'follow-line-opts';
-      lineOpts.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11px;';
+      lineOpts.style.cssText = 'align-items:center;gap:4px;font-size:11px;';
       const weightInput = document.createElement('input');
       weightInput.type = 'range';
       weightInput.min = '1';
@@ -2188,7 +2188,7 @@
       const close = panel.querySelector('.follow-close-btn');
       close.textContent = l.follow.closed ? 'Open Shape' : 'Close Shape';
       close.disabled = l.follow.points.length < 3;
-      panel.querySelector('.follow-line-opts').hidden = !l.follow.printLine;
+      panel.querySelector('.follow-line-opts').style.display = l.follow.printLine ? 'inline-flex' : 'none';
     });
     previewCanvas.classList.toggle('follow-drawing', followDrawing);
     document.querySelectorAll('.text-layer-follow-btn').forEach(btn => {
@@ -2306,7 +2306,7 @@
     if (ts.follow.printLine) {
       const scaleFactor = workingCanvas.height > 0 ? h / workingCanvas.height : 1;
       tctx.save();
-      tctx.strokeStyle = ts.follow.lineColor || '#ffffff';
+      tctx.strokeStyle = ts.follow.lineColor || '#000000';
       tctx.lineWidth = Math.max(0.5, (ts.follow.lineWeight || 2) * scaleFactor);
       tctx.lineJoin = 'round';
       tctx.lineCap = 'round';
@@ -2608,7 +2608,9 @@
   }
 
   function buildTextOverlayCanvas(w, h, ts, distort) {
-    if (!ts.enabled || !ts.content.trim()) return null;
+    // A printed follow line still shows when the text itself is empty.
+    const lineOnly = hasFollowPath(ts) && ts.follow.printLine;
+    if (!ts.enabled || (!ts.content.trim() && !lineOnly)) return null;
     const tmp = document.createElement('canvas');
     tmp.width = w;
     tmp.height = h;

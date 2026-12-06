@@ -346,7 +346,12 @@
     background-size:4px 4px, 4px 4px; background-repeat:no-repeat;
     box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
   }
-  .text-layer-row.row-active select{ background-color:var(--face); }
+  .control-row.text-layer-row.row-active select{
+    background-color:var(--face);
+    background-image:linear-gradient(45deg, transparent 50%, #000 50%), linear-gradient(135deg, #000 50%, transparent 50%);
+    background-position:calc(100% - 9px) 9px, calc(100% - 5px) 9px;
+    background-size:4px 4px, 4px 4px; background-repeat:no-repeat;
+  }
   .text-layer-row{ touch-action:pan-y; }
   .text-layer-del-btn{ font-size:11px; display:none; width:auto; padding:3px 8px; color:#fff; background:#c00000; }
   .text-layer-dup-btn{ font-size:11px; display:none; width:auto; padding:3px 8px; }

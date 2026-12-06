@@ -295,6 +295,7 @@
   .text-layer-row.follow-open .text-layer-color,
   .text-layer-row.follow-open .text-layer-follow-btn,
   .text-layer-row.follow-open .text-layer-icon-btn{ order:1; }
+  .text-layer-row.follow-open .text-layer-hide-btn{ order:0; }
   .text-layer-text{
     flex:1;
     min-width:0;
@@ -2099,7 +2100,7 @@
 
       const hideBtn = document.createElement('button');
       hideBtn.type = 'button';
-      hideBtn.className = 'btn95 text-layer-icon-btn';
+      hideBtn.className = 'btn95 text-layer-icon-btn text-layer-hide-btn';
       hideBtn.innerHTML = layer.enabled
         ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.4-4 7-4 7 4 7 4-2.4 4-7 4-7-4-7-4Z" fill="none" stroke="#000" stroke-width="1.2"/><circle cx="8" cy="8" r="2.1" fill="#000"/></svg>'
         : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.4-4 7-4 7 4 7 4-2.4 4-7 4-7-4-7-4Z" fill="none" stroke="#000" stroke-width="1.2"/><circle cx="8" cy="8" r="2.1" fill="#000"/><path d="M2 14 14 2" stroke="#000" stroke-width="1.4"/></svg>';
@@ -2137,12 +2138,12 @@
       });
 
       row.appendChild(selectBtn);
+      row.appendChild(hideBtn);
       row.appendChild(fontSelect);
       row.appendChild(textInput);
       row.appendChild(blendSelect);
       row.appendChild(colorInput);
       row.appendChild(followBtn);
-      row.appendChild(hideBtn);
       row.appendChild(deleteBtn);
       row.appendChild(followPanel);
 

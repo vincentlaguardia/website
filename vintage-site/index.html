@@ -1251,7 +1251,7 @@ const items = {
   // is just making a new folder inside content/desktop/easy/albums/ on GitHub;
   // adding a track is dropping an mp3 into ".../tracks/". See
   // loadSyncChildren() / openSyncFolder() for how this recurses.
-  easy:         { type: 'folder', name: 'easy',            iconType: 'folder',   syncFolder: 'content/desktop/easy', children: [], modified: '2026-06-12' },
+  Talazuri:     { type: 'folder', name: 'Talazuri',        iconType: 'folder',   syncFolder: 'content/desktop/Talazuri', children: [], modified: '2026-06-12' },
   audio:        { type: 'folder', name: 'audio',           iconType: 'folder',   children: ['audio_monday', 'audio_tuesday', 'audio_wednesday', 'audio_thursday', 'audio_friday'], modified: '2026-07-08' },
   audio_monday:    { type: 'audio', name: 'monday.mp3',    iconType: 'audio', file: 'audio/monday.mp3', modified: '2026-07-08' },
   audio_tuesday:   { type: 'audio', name: 'tuesday.mp3',   iconType: 'audio', file: 'audio/tuesday.mp3', modified: '2026-07-08' },
@@ -3438,7 +3438,7 @@ function slugifyPath(s) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 }
 
-const DESKTOP_SYNC_ROOT_NAMES = ['catscans', 'collage', 'easy', 'eyes', 'interface', 'miscbooks', 'miscinfo', 'pics-unsorted', 'purplestuff', 'thoughts', 'ui-web-design', 'watchthisbabyyyyyyyy'];
+const DESKTOP_SYNC_ROOT_NAMES = ['catscans', 'collage', 'Talazuri', 'eyes', 'interface', 'miscbooks', 'miscinfo', 'pics-unsorted', 'purplestuff', 'thoughts', 'ui-web-design', 'watchthisbabyyyyyyyy'];
 function migrateDesktopSyncIdToDesktopPath(id) {
   if (typeof id !== 'string' || !id.startsWith('sync__')) return id;
   for (const root of DESKTOP_SYNC_ROOT_NAMES) {

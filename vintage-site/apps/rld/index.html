@@ -127,7 +127,7 @@
   .doc-tab, .doc-tabs #btn-file{ color:#3b1c54; }
   .file-dd{ position:relative; margin-left:6px; }
   .file-dd .btn95{ margin-left:0; }
-  .file-dd-menu{ position:absolute; top:100%; left:0; z-index:50; min-width:160px; background:var(--face);
+  .file-dd-menu{ position:absolute; top:100%; right:0; z-index:50; min-width:160px; background:var(--face);
     box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf; padding:3px; }
   .file-dd-menu[hidden]{ display:none; }
   .file-dd-menu .dropdown-item{ white-space:nowrap; }
@@ -136,6 +136,7 @@
   .shift-control input[type=range]{ width:80px; cursor:pointer; }
   .shift-control .btn95.active{ font-weight:bold; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
   @media (max-width:768px){
+    .file-dd-menu{ right:0; }
     .doc-tabs{ flex-wrap:nowrap; gap:1px; padding:4px 4px 0; }
     .doc-tab{ font-size:11px; padding:3px 6px; min-width:0; }
     .doc-tab.active{ padding-top:5px; }
@@ -242,7 +243,8 @@
   .status-field{ flex:1; padding:3px 8px; box-shadow: inset 1px 1px 0 #808080, inset -1px -1px 0 #fff; margin:3px; font-size:11px; }
   .status-field:last-child{ flex:0 0 auto; min-width:120px; }
   .zoom-control{ display:flex; align-items:center; gap:6px; }
-  .toolbar .zoom-control{ margin-left:auto; padding-left:4px; }
+  .toolbar .zoom-control, .doc-tabs .zoom-control{ margin-left:auto; padding-left:4px; }
+  .doc-tabs .zoom-control{ padding-right:6px; }
   .zoom-control input[type=range]{ width:92px; cursor:pointer; }
   .zoom-control span:last-child{ width:36px; text-align:right; flex-shrink:0; }
   .palette-system.row-active select{
@@ -479,7 +481,7 @@
         <input type="range" id="shift-amount" min="0" max="100" step="1" value="60" aria-label="Color shift amount" hidden>
         <span id="shift-amount-val" hidden>60</span>
       </div>
-      <div class="zoom-control">
+      <div class="zoom-control" id="zoom-control">
         <span>Zoom</span>
         <input type="range" id="zoom-slider" min="25" max="300" step="5" value="90">
         <span id="zoom-val">90%</span>
@@ -3866,6 +3868,15 @@
     resetTextLayers();
     updateAllSpans();
     setZoom(parseInt($('zoom-slider').value,10));
+    // Zoom lives in the tab row (before File) on wide screens; phones keep it in the toolbar so the tab row fits.
+    const zoomCtl = $('zoom-control'), toolbarEl = document.querySelector('.toolbar');
+    const narrowMq = window.matchMedia('(max-width: 768px)');
+    const placeZoom = ()=>{
+      if(narrowMq.matches) toolbarEl.appendChild(zoomCtl);
+      else $('file-dd').parentNode.insertBefore(zoomCtl, $('file-dd'));
+    };
+    placeZoom();
+    narrowMq.addEventListener('change', placeZoom);
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
 

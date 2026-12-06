@@ -3039,11 +3039,6 @@
       ctx.beginPath();
       ctx.arc(w/2, h/2, r*SLEEVE_HOLE_RATIO, 0, Math.PI*2);
       ctx.fill();
-      // Thin black edge around the cutout so the vinyl surface reads against the sleeve
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = '#000';
-      ctx.lineWidth = Math.max(1, r*0.006);
-      ctx.stroke();
       ctx.restore();
       return;
     }
@@ -3550,7 +3545,8 @@
 
     resetTextLayers();
 
-    $('zoom-slider').value=100;               setZoom(100);
+    const dz = docMode === 'sleeve' ? 90 : 100;
+    $('zoom-slider').value=dz;                setZoom(dz);
 
     updateAllSpans();
     scheduleRender();
@@ -3614,7 +3610,7 @@
     const vr = S * (12 / 12.375) / 2;
     const slide = parseInt($('slide-slider').value,10) / 100;
     const cx = S/2 + slide * S * 0.6, cy = S/2;
-    const W = Math.ceil(Math.max(S, cx + vr) + S*0.02);
+    const W = Math.ceil(Math.max(S, cx + vr));
     combinedCanvas.width = W; combinedCanvas.height = S;
     const c = combinedCanvas.getContext('2d');
     c.clearRect(0,0,W,S);

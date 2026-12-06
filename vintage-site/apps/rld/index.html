@@ -2043,7 +2043,7 @@
         return label;
       };
       const flipLabel = mkCheck('Flip', 'flip', 'Mirror the text to the other side of the line');
-      const printLabel = mkCheck('Print line', 'printLine', 'Draw the line/shape the text follows');
+      const printLabel = mkCheck('Print line', 'printLine', 'Draw the follow shape as a plain line');
       const lineOpts = document.createElement('span');
       lineOpts.className = 'follow-line-opts';
       lineOpts.style.cssText = 'align-items:center;gap:4px;font-size:11px;';
@@ -2303,21 +2303,6 @@
   function drawTextAlongPath(tctx, ts, w, h, fs) {
     const { segs, total } = getFollowSegments(ts, w, h);
     if (!segs.length) return;
-    if (ts.follow.printLine) {
-      const scaleFactor = workingCanvas.height > 0 ? h / workingCanvas.height : 1;
-      tctx.save();
-      tctx.strokeStyle = ts.follow.lineColor || '#000000';
-      tctx.lineWidth = Math.max(0.5, (ts.follow.lineWeight || 2) * scaleFactor);
-      tctx.lineJoin = 'round';
-      tctx.lineCap = 'round';
-      tctx.beginPath();
-      segs.forEach((s, i) => {
-        if (i === 0) tctx.moveTo(s.a.x, s.a.y);
-        tctx.lineTo(s.b.x, s.b.y);
-      });
-      tctx.stroke();
-      tctx.restore();
-    }
     const text = String(ts.content).replace(/\s*\n\s*/g, ' ');
     // Reversed travel flips glyphs, so swap the baseline to keep the text on the chosen screen side.
     const glyphsAbove = (ts.follow.side === 'top') !== ts.follow.reverse;
@@ -2366,6 +2351,26 @@
       tctx.restore();
       pos += cw;
     }
+  }
+
+  // Plain stroke of the user's follow shape, independent of the text's opacity, blend and distortion.
+  function drawFollowLine(ctx, w, h, ts) {
+    if (!ts.enabled || !ts.follow.printLine || !hasFollowPath(ts)) return;
+    const { segs } = getFollowSegments(ts, w, h);
+    if (!segs.length) return;
+    const scaleFactor = workingCanvas.height > 0 ? h / workingCanvas.height : 1;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = ts.follow.lineColor || '#000000';
+    ctx.lineWidth = Math.max(0.5, (ts.follow.lineWeight || 2) * scaleFactor);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(segs[0].a.x, segs[0].a.y);
+    segs.forEach(s => ctx.lineTo(s.b.x, s.b.y));
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawFollowGuide(ctx, w, h) {
@@ -2608,9 +2613,7 @@
   }
 
   function buildTextOverlayCanvas(w, h, ts, distort) {
-    // A printed follow line still shows when the text itself is empty.
-    const lineOnly = hasFollowPath(ts) && ts.follow.printLine;
-    if (!ts.enabled || (!ts.content.trim() && !lineOnly)) return null;
+    if (!ts.enabled || !ts.content.trim()) return null;
     const tmp = document.createElement('canvas');
     tmp.width = w;
     tmp.height = h;
@@ -2909,6 +2912,7 @@
     // Text overlays render after the image stack so each layer can keep its own settings.
     textLayers.forEach(layer => {
       drawTextOverlay(dctx, w, h, layer, getActiveTextDistort(layer));
+      drawFollowLine(dctx, w, h, layer);
     });
     applyLabelMask(dctx, w, h);
   }

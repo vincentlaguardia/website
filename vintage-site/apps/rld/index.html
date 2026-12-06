@@ -1720,6 +1720,10 @@
         closed: false,
         side: 'top',
         reverse: false,
+        flip: false,
+        printLine: false,
+        lineWeight: 2,
+        lineColor: '#ffffff',
         ...(cloneFrom ? { ...cloneFrom.follow, points: cloneFrom.follow.points.map(p => ({ ...p })) } : {})
       },
       distort: {
@@ -2022,7 +2026,48 @@
       reverseCb.addEventListener('change', () => { layer.follow.reverse = reverseCb.checked; scheduleRender(); });
       reverseLabel.appendChild(reverseCb);
       reverseLabel.appendChild(document.createTextNode(' Reverse'));
-      followPanel.append(drawBtn, closeBtn, clearBtn, sideSelect, reverseLabel);
+      const mkCheck = (text, key, title) => {
+        const label = document.createElement('label');
+        label.style.cssText = 'font-size:11px;white-space:nowrap;';
+        label.title = title;
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = layer.follow[key];
+        cb.addEventListener('change', () => {
+          layer.follow[key] = cb.checked;
+          updateFollowButtons();
+          scheduleRender();
+        });
+        label.appendChild(cb);
+        label.appendChild(document.createTextNode(' ' + text));
+        return label;
+      };
+      const flipLabel = mkCheck('Flip', 'flip', 'Mirror the text to the other side of the line');
+      const printLabel = mkCheck('Print line', 'printLine', 'Draw the line/shape the text follows');
+      const lineOpts = document.createElement('span');
+      lineOpts.className = 'follow-line-opts';
+      lineOpts.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11px;';
+      const weightInput = document.createElement('input');
+      weightInput.type = 'range';
+      weightInput.min = '1';
+      weightInput.max = '40';
+      weightInput.style.width = '70px';
+      weightInput.value = layer.follow.lineWeight;
+      weightInput.title = 'Line weight';
+      const weightVal = document.createElement('span');
+      weightVal.textContent = layer.follow.lineWeight;
+      weightInput.addEventListener('input', () => {
+        layer.follow.lineWeight = Number(weightInput.value);
+        weightVal.textContent = weightInput.value;
+        scheduleRender();
+      });
+      const lineColor = document.createElement('input');
+      lineColor.type = 'color';
+      lineColor.value = layer.follow.lineColor;
+      lineColor.title = 'Line color';
+      lineColor.addEventListener('input', () => { layer.follow.lineColor = lineColor.value; scheduleRender(); });
+      lineOpts.append('Weight', weightInput, weightVal, 'Color', lineColor);
+      followPanel.append(drawBtn, closeBtn, clearBtn, sideSelect, reverseLabel, flipLabel, printLabel, lineOpts);
 
       const hideBtn = document.createElement('button');
       hideBtn.type = 'button';
@@ -2143,6 +2188,7 @@
       const close = panel.querySelector('.follow-close-btn');
       close.textContent = l.follow.closed ? 'Open Shape' : 'Close Shape';
       close.disabled = l.follow.points.length < 3;
+      panel.querySelector('.follow-line-opts').hidden = !l.follow.printLine;
     });
     previewCanvas.classList.toggle('follow-drawing', followDrawing);
     document.querySelectorAll('.text-layer-follow-btn').forEach(btn => {
@@ -2257,15 +2303,34 @@
   function drawTextAlongPath(tctx, ts, w, h, fs) {
     const { segs, total } = getFollowSegments(ts, w, h);
     if (!segs.length) return;
+    if (ts.follow.printLine) {
+      const scaleFactor = workingCanvas.height > 0 ? h / workingCanvas.height : 1;
+      tctx.save();
+      tctx.strokeStyle = ts.follow.lineColor || '#ffffff';
+      tctx.lineWidth = Math.max(0.5, (ts.follow.lineWeight || 2) * scaleFactor);
+      tctx.lineJoin = 'round';
+      tctx.lineCap = 'round';
+      tctx.beginPath();
+      segs.forEach((s, i) => {
+        if (i === 0) tctx.moveTo(s.a.x, s.a.y);
+        tctx.lineTo(s.b.x, s.b.y);
+      });
+      tctx.stroke();
+      tctx.restore();
+    }
     const text = String(ts.content).replace(/\s*\n\s*/g, ' ');
     // Reversed travel flips glyphs, so swap the baseline to keep the text on the chosen screen side.
     const glyphsAbove = (ts.follow.side === 'top') !== ts.follow.reverse;
     tctx.textAlign = 'center';
     tctx.textBaseline = glyphsAbove ? 'alphabetic' : 'top';
     const sx = (ts.scaleX ?? 100) / 100;
-    const sy = (ts.scaleY ?? 100) / 100;
-    const boxTop = (glyphsAbove ? -fs * 0.8 : 0) * sy;
-    const boxBottom = (glyphsAbove ? fs * 0.2 : fs * 0.95) * sy;
+    // Flip mirrors glyphs across the line, so they sit on the opposite side.
+    const flip = ts.follow.flip ? -1 : 1;
+    const sy = (ts.scaleY ?? 100) / 100 * flip;
+    const edgeA = (glyphsAbove ? -fs * 0.8 : 0) * sy;
+    const edgeB = (glyphsAbove ? fs * 0.2 : fs * 0.95) * sy;
+    const boxTop = Math.min(edgeA, edgeB);
+    const boxBottom = Math.max(edgeA, edgeB);
     const placed = [];
     let pos = 0;
     let segIdx = 0;
@@ -2386,7 +2451,7 @@
     const key = [
       previewCanvas.width,
       previewCanvas.height,
-      textLayers.map(layer => [layer.id, layer.enabled, layer.content, layer.fontFamily, layer.fontSize, layer.x, layer.y, layer.rotation, layer.scaleX ?? 100, layer.scaleY ?? 100, layer.follow.enabled, layer.follow.points.length].join('~')).join('|')
+      textLayers.map(layer => [layer.id, layer.enabled, layer.content, layer.fontFamily, layer.fontSize, layer.x, layer.y, layer.rotation, layer.scaleX ?? 100, layer.scaleY ?? 100, layer.follow.enabled, layer.follow.points.length, layer.follow.flip, layer.follow.printLine, layer.follow.lineWeight, layer.follow.lineColor].join('~')).join('|')
     ].join('|');
     if (key !== cachedPreviewTextLayoutsKey) {
       cachedPreviewTextLayoutsKey = key;

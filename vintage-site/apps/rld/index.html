@@ -3745,7 +3745,27 @@
     }
     const lr = S * (4 / 12.375) / 2;
     c.drawImage(label, cx-lr, cy-lr, lr*2, lr*2);
-    c.drawImage(sleeve, 0, 0, S, S);
+    // Open the die-cut window a few px wider than the label so the vinyl shows in a thin ring around it.
+    const gap = Math.max(4, S * 0.007);
+    const holeR = lr + gap;
+    const jacket = document.createElement('canvas');
+    jacket.width = jacket.height = S;
+    const jc = jacket.getContext('2d');
+    jc.drawImage(sleeve, 0, 0, S, S);
+    jc.globalCompositeOperation = 'destination-out';
+    jc.beginPath(); jc.arc(S/2, S/2, holeR, 0, Math.PI*2); jc.fill();
+    // Shadow the jacket's edge casts down onto the label/vinyl, so it reads as sitting above them.
+    c.save();
+    c.beginPath(); c.arc(S/2, S/2, holeR, 0, Math.PI*2); c.clip();
+    c.shadowColor = 'rgba(0,0,0,0.6)';
+    c.shadowBlur = Math.max(6, S * 0.018);
+    c.shadowOffsetX = S * 0.004; c.shadowOffsetY = S * 0.007;
+    c.drawImage(jacket, 0, 0);
+    c.restore();
+    c.drawImage(jacket, 0, 0);
+    // Thin light rim on the cut edge for a hint of paper thickness.
+    c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = Math.max(1, S * 0.002);
+    c.beginPath(); c.arc(S/2, S/2, holeR + c.lineWidth/2, 0, Math.PI*2); c.stroke();
     // Drop shadow-ish edge of the sleeve
     c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = Math.max(1, S*0.003);
     c.strokeRect(0,0,S,S);

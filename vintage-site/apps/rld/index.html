@@ -287,6 +287,7 @@
   }
   .follow-panel{ order:2; flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
   .follow-panel[hidden]{ display:none; }
+  .text-layer-orient{ order:4; flex:1 1 100%; display:flex; align-items:center; gap:10px; }
   .follow-panel .btn95{ box-sizing:border-box; height:22px; min-height:22px; padding:0 8px !important; line-height:1; border-radius:0; }
   /* With Line Follow open: dropdowns/buttons, then follow buttons, then the text box. */
   .text-layer-row{ flex-wrap:wrap; }
@@ -2047,14 +2048,6 @@
       });
       sideSelect.value = layer.follow.side;
       sideSelect.addEventListener('change', () => { layer.follow.side = sideSelect.value; scheduleRender(); });
-      const reverseLabel = document.createElement('label');
-      reverseLabel.style.cssText = 'font-size:11px;white-space:nowrap;';
-      const reverseCb = document.createElement('input');
-      reverseCb.type = 'checkbox';
-      reverseCb.checked = layer.follow.reverse;
-      reverseCb.addEventListener('change', () => { layer.follow.reverse = reverseCb.checked; scheduleRender(); });
-      reverseLabel.appendChild(reverseCb);
-      reverseLabel.appendChild(document.createTextNode(' Reverse'));
       const mkCheck = (text, key, title) => {
         const label = document.createElement('label');
         label.style.cssText = 'font-size:11px;white-space:nowrap;';
@@ -2071,7 +2064,11 @@
         label.appendChild(document.createTextNode(' ' + text));
         return label;
       };
-      const flipLabel = mkCheck('Flip', 'flip', 'Mirror the text to the other side of the line');
+      const reverseLabel = mkCheck('Reverse', 'reverse', 'Mirror the text left-to-right (reverses direction along a followed line)');
+      const flipLabel = mkCheck('Flip', 'flip', 'Mirror the text top-to-bottom (to the other side of a followed line)');
+      const orientRow = document.createElement('div');
+      orientRow.className = 'text-layer-orient';
+      orientRow.append(reverseLabel, flipLabel);
       const printLabel = mkCheck('Print line', 'printLine', 'Draw the follow shape as a plain line');
       const lineOpts = document.createElement('span');
       lineOpts.className = 'follow-line-opts';
@@ -2096,9 +2093,7 @@
       lineColor.title = 'Line color';
       lineColor.addEventListener('input', () => { layer.follow.lineColor = lineColor.value; scheduleRender(); });
       lineOpts.append('Weight', weightInput, weightVal, 'Color', lineColor);
-      const optsBreak = document.createElement('div');
-      optsBreak.style.cssText = 'flex:0 0 100%;height:0;';
-      followPanel.append(drawBtn, closeBtn, clearBtn, sideSelect, optsBreak, reverseLabel, flipLabel, printLabel, lineOpts);
+      followPanel.append(drawBtn, closeBtn, clearBtn, sideSelect, printLabel, lineOpts);
 
       const hideBtn = document.createElement('button');
       hideBtn.type = 'button';
@@ -2148,6 +2143,7 @@
       row.appendChild(followBtn);
       row.appendChild(deleteBtn);
       row.appendChild(followPanel);
+      row.appendChild(orientRow);
 
       // Swipe left on the layer row to reveal Delete; swipe right to hide it.
       let swipe = null;
@@ -2487,7 +2483,7 @@
     const key = [
       previewCanvas.width,
       previewCanvas.height,
-      textLayers.map(layer => [layer.id, layer.enabled, layer.content, layer.fontFamily, layer.fontSize, layer.x, layer.y, layer.rotation, layer.scaleX ?? 100, layer.scaleY ?? 100, layer.follow.enabled, layer.follow.points.length, layer.follow.flip, layer.follow.printLine, layer.follow.lineWeight, layer.follow.lineColor].join('~')).join('|')
+      textLayers.map(layer => [layer.id, layer.enabled, layer.content, layer.fontFamily, layer.fontSize, layer.x, layer.y, layer.rotation, layer.scaleX ?? 100, layer.scaleY ?? 100, layer.follow.enabled, layer.follow.points.length, layer.follow.reverse, layer.follow.flip, layer.follow.printLine, layer.follow.lineWeight, layer.follow.lineColor].join('~')).join('|')
     ].join('|');
     if (key !== cachedPreviewTextLayoutsKey) {
       cachedPreviewTextLayoutsKey = key;
@@ -2678,6 +2674,7 @@
     } else {
       const lines = ts.content.split('\n');
       const lineH = fs * 1.2;
+      tctx.scale(ts.follow.reverse ? -1 : 1, ts.follow.flip ? -1 : 1);
       lines.forEach((line, i) => {
         tctx.fillText(line, 0, (i - (lines.length - 1) / 2) * lineH);
       });

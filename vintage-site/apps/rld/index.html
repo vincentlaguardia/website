@@ -137,6 +137,9 @@
   .shift-control .btn95.active{ font-weight:bold; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
   @media (max-width:768px){
     .file-dd-menu{ right:0; }
+    .doc-tabs .zoom-control{ flex:1 1 0; min-width:0; padding:0 4px; gap:0; }
+    .doc-tabs .zoom-control > span{ display:none; }
+    .doc-tabs .zoom-control input[type=range]{ width:100%; min-width:40px; }
     .doc-tabs{ flex-wrap:nowrap; gap:1px; padding:4px 4px 0; }
     .doc-tab{ font-size:11px; padding:3px 6px; min-width:0; }
     .doc-tab.active{ padding-top:5px; }
@@ -483,7 +486,7 @@
       </div>
       <div class="zoom-control" id="zoom-control">
         <span>Zoom</span>
-        <input type="range" id="zoom-slider" min="25" max="300" step="5" value="90">
+        <input type="range" id="zoom-slider" aria-label="Zoom" min="25" max="300" step="5" value="90">
         <span id="zoom-val">90%</span>
       </div>
       <input type="file" id="file-input" accept="image/*" hidden>
@@ -3868,15 +3871,7 @@
     resetTextLayers();
     updateAllSpans();
     setZoom(parseInt($('zoom-slider').value,10));
-    // Zoom lives in the tab row (before File) on wide screens; phones keep it in the toolbar so the tab row fits.
-    const zoomCtl = $('zoom-control'), toolbarEl = document.querySelector('.toolbar');
-    const narrowMq = window.matchMedia('(max-width: 768px)');
-    const placeZoom = ()=>{
-      if(narrowMq.matches) toolbarEl.appendChild(zoomCtl);
-      else $('file-dd').parentNode.insertBefore(zoomCtl, $('file-dd'));
-    };
-    placeZoom();
-    narrowMq.addEventListener('change', placeZoom);
+    $('file-dd').parentNode.insertBefore($('zoom-control'), $('file-dd'));
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
 

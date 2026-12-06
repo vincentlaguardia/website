@@ -3322,8 +3322,8 @@
       }
       updateTextDragCursor(e.clientX, e.clientY);
     });
-    // Pinch-to-resize: a second finger while moving text scales the font size.
-    const textPinch = { pointerId: null, x: 0, y: 0, startDist: 0, startSize: 0 };
+    // Pinch-to-resize/rotate: a second finger while moving text scales the font size and rotates it.
+    const textPinch = { pointerId: null, x: 0, y: 0, startDist: 0, startSize: 0, startAngle: 0, startRotation: 0 };
     previewCanvas.addEventListener('pointerdown', e=>{
       if(!textDragState.active || e.pointerId === textDragState.pointerId || textPinch.pointerId !== null) return;
       const layer = getTextLayerById(textDragState.layerId);
@@ -3332,7 +3332,9 @@
       textPinch.x = e.clientX; textPinch.y = e.clientY;
       textPinch.px = textDragState.clientX; textPinch.py = textDragState.clientY;
       textPinch.startDist = Math.hypot(textPinch.x - textPinch.px, textPinch.y - textPinch.py);
+      textPinch.startAngle = Math.atan2(textPinch.y - textPinch.py, textPinch.x - textPinch.px);
       textPinch.startSize = layer.fontSize;
+      textPinch.startRotation = layer.rotation;
       textDragState.moved = true;
       try{ previewCanvas.setPointerCapture(e.pointerId); } catch(_){}
       e.preventDefault();
@@ -3350,9 +3352,14 @@
       const layer = getTextLayerById(textDragState.layerId);
       if(!layer) return;
       const size = clamp(Math.round(textPinch.startSize * dist / textPinch.startDist), 8, 200);
-      if(size === layer.fontSize) return;
+      const angle = Math.atan2(textPinch.y - textPinch.py, textPinch.x - textPinch.px);
+      let rot = textPinch.startRotation + (angle - textPinch.startAngle) * 180 / Math.PI;
+      rot = Math.round(((rot + 180) % 360 + 360) % 360 - 180);
+      if(size === layer.fontSize && rot === layer.rotation) return;
       layer.fontSize = size;
+      layer.rotation = rot;
       setControlValue('text-size', size);
+      setControlValue('text-rotation', rot);
       scheduleRender();
     }, true);
     const endTextPinch = e=>{

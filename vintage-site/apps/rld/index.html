@@ -1805,8 +1805,8 @@
   const TEXT_DISTORT_ACTIVE_DEFAULTS = { stretch:false, warp:false, vtear:false, htear:false, opacity:true, glitch:false, dissolve:false, txtgrain:false };
   const FONT_UPLOAD_OPTION_VALUE = '__upload__';
   const TEXT_LAYER_DEFAULTS = {
-    enabled: false,
-    content: 'ECHO TRAIL',
+    enabled: true,
+    content: 'Talazuri',
     fontFamily: 'Impact',
     fontSize: 48,
     color: '#39ff14',
@@ -2489,12 +2489,48 @@
     return true;
   }
 
+  function pointInPolygon(px, py, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      if ((a.y > py) !== (b.y > py) && px < (b.x - a.x) * (py - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  }
+
+  function segmentsCross(p1, p2, p3, p4) {
+    const d = (p2.x - p1.x) * (p4.y - p3.y) - (p2.y - p1.y) * (p4.x - p3.x);
+    if (Math.abs(d) < 1e-9) return false;
+    const t = ((p3.x - p1.x) * (p4.y - p3.y) - (p3.y - p1.y) * (p4.x - p3.x)) / d;
+    const u = ((p3.x - p1.x) * (p2.y - p1.y) - (p3.y - p1.y) * (p2.x - p1.x)) / d;
+    return t > 0 && t < 1 && u > 0 && u < 1;
+  }
+
+  // True when a glyph box stays clear of every line of the shape (and inside it, for closed shapes).
+  function glyphBoxFits(box, segs, polygon) {
+    if (polygon && !box.every(p => pointInPolygon(p.x, p.y, polygon))) return false;
+    for (let i = 0; i < 4; i++) {
+      const p = box[i], q = box[(i + 1) % 4];
+      for (const sg of segs) if (segmentsCross(p, q, sg.a, sg.b)) return false;
+    }
+    return true;
+  }
+
   function drawTextAlongPath(tctx, ts, w, h, fs) {
     const { segs, total } = getFollowSegments(ts, w, h);
     if (!segs.length) return;
     const text = String(ts.content).replace(/\s*\n\s*/g, ' ');
     // Reversed travel flips glyphs, so swap the baseline to keep the text on the chosen screen side.
-    const glyphsAbove = (ts.follow.side === 'top') !== ts.follow.reverse;
+    let glyphsAbove = (ts.follow.side === 'top') !== ts.follow.reverse;
+    // Closed shapes keep their text inside: the side is chosen automatically, never crossing the outline.
+    const polygon = ts.follow.closed && segs.length > 2 ? segs.map(sg => sg.a) : null;
+    if (polygon) {
+      const s0 = segs[0];
+      const mx = (s0.a.x + s0.b.x) / 2, my = (s0.a.y + s0.b.y) / 2;
+      const nudge = Math.max(2, fs * 0.05);
+      const insideUp = pointInPolygon(mx + Math.sin(s0.angle) * nudge, my - Math.cos(s0.angle) * nudge, polygon);
+      glyphsAbove = insideUp !== !!ts.follow.flip;
+    }
     tctx.textAlign = 'center';
     tctx.textBaseline = glyphsAbove ? 'alphabetic' : 'top';
     const sx = (ts.scaleX ?? 100) / 100;
@@ -2523,6 +2559,9 @@
         const x = s.a.x + (s.b.x - s.a.x) * t;
         const y = s.a.y + (s.b.y - s.a.y) * t;
         const box = glyphBox(x, y, s.angle, cw, boxTop, boxBottom);
+        // Slightly inset copy for line tests so the box resting on its own baseline isn't counted as crossing it.
+        const inset = glyphBox(x, y, s.angle, Math.max(1, cw - 2), boxTop + 1.5, boxBottom - 1.5);
+        if (!glyphBoxFits(inset, segs, polygon)) continue;
         const recent = placed.slice(-8);
         const head = ts.follow.closed ? placed.slice(0, 8) : [];
         if (!recent.concat(head).some(o => boxesOverlap(box, o, 1.5))) {

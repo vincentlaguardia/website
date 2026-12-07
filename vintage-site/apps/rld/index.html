@@ -416,21 +416,19 @@
   .layer-dd-menu{ position:absolute; top:100%; left:0; z-index:60; min-width:300px; max-width:calc(100vw - 8px); max-height:60vh; overflow:auto;
     background:var(--face); padding:3px; color:#000; font-size:11px;
     box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf; }
-  .layer-dd[data-kind=text] .layer-dd-menu, .layer-dd[data-kind=fx] .layer-dd-menu{ left:auto; right:0; }
+  .layer-dd[data-kind=text] .layer-dd-menu{ left:auto; right:0; }
   .layer-dd-menu[hidden]{ display:none; }
   .layer-dd-row{ display:flex; align-items:center; gap:4px; padding:2px 0; }
-  .layer-dd-row:not(.on) .layer-dd-opacity, .layer-dd-row:not(.on) .layer-dd-name{ opacity:.55; }
+  .layer-dd-row:not(.on) .layer-dd-opacity{ opacity:.55; }
   .layer-dd-toggle{ min-width:34px; padding:2px 4px; font-size:11px; }
   .layer-dd-toggle.active{ font-weight:bold; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
   .layer-dd-opacity{ display:flex; align-items:center; gap:3px; flex:1 1 80px; min-width:60px; }
   .layer-dd-opacity input[type=range]{ flex:1 1 auto; width:100%; min-width:40px; }
   .layer-dd-opacity span{ width:26px; text-align:right; flex-shrink:0; }
-  .layer-dd-name{ flex:0 1 90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .layer-dd-mini{ width:22px; min-width:22px; height:22px; min-height:22px; padding:0; line-height:1; font-size:13px; }
   .layer-dd-add{ margin-top:2px; border-top:1px solid var(--shadow); cursor:pointer; }
-  .layer-dd-add-select{ width:100%; margin-top:3px; font-size:11px; }
   .layer-dd .text-layer-blend-select{ flex:0 0 84px; min-width:70px; }
-  body.combined-mode .layer-dd[data-kind=text], body.combined-mode .layer-dd[data-kind=fx]{ display:none; }
+  body.combined-mode .layer-dd[data-kind=text]{ display:none; }
   input[type=color] {
     flex:1; height:28px; min-height:28px; padding:1px 2px; border:none; cursor:pointer;
     background:#fff;
@@ -538,7 +536,7 @@
       <div class="layer-dd" data-kind="sleeve"><button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Sleeve &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false">Both</button>
       <div class="layer-dd" data-kind="text"><button class="btn95 mode-btn" id="mode-text-btn" aria-haspopup="true" aria-expanded="false">TEXT &#9662;</button><div class="layer-dd-menu" hidden></div></div>
-      <div class="layer-dd" data-kind="fx"><button class="btn95 mode-btn active" id="mode-fx-btn" aria-haspopup="true" aria-expanded="false">FX &#9662;</button><div class="layer-dd-menu" hidden></div></div>
+      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
       <div class="file-dd" id="file-dd">
         <button type="button" class="btn95" id="btn-file" aria-haspopup="true" aria-expanded="false">File &#9662;</button>
         <div class="file-dd-menu" id="file-dd-menu" hidden>
@@ -2228,13 +2226,7 @@
 
   // ---------- Layer dropdowns (Label / Sleeve / TEXT / FX) ----------
   const PAPER_ICON = n => '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="#fff" stroke="#000"/><path d="M9.5 1.5v3h3" fill="#dfdfdf" stroke="#000"/><text x="8" y="12.6" text-anchor="middle" font-size="' + (n >= 10 ? 6 : 7.5) + '" font-family="Arial,sans-serif" font-weight="bold" fill="#000">' + n + '</text></svg>';
-  const LAYER_MENU_KINDS = { label: ['text', 'fx'], sleeve: ['text', 'fx'], text: ['text'], fx: ['fx'] };
   let openLayerMenu = null;
-
-  function fxLayerToggles() {
-    return Array.from(document.querySelectorAll('.controls-col:not(.text-settings-col) .item-toggle[data-target]'))
-      .filter(btn => $(btn.dataset.target) && $(btn.dataset.target).type === 'range' && !btn.closest('.sub-group'));
-  }
 
   function makeLayerToggle(on, label, onClick) {
     const b = document.createElement('button');
@@ -2335,66 +2327,12 @@
     menu.appendChild(add);
   }
 
-  function appendFxLayerMenuItems(menu) {
-    const header = document.createElement('div');
-    header.className = 'dropdown-header';
-    header.textContent = 'FX layers';
-    menu.appendChild(header);
-    const toggles = fxLayerToggles();
-    const active = toggles.filter(b => b.classList.contains('active'));
-    active.forEach((btn, i) => {
-      const id = btn.dataset.target;
-      const input = $(id);
-      const name = btn.textContent.trim();
-      const row = document.createElement('div');
-      row.className = 'layer-dd-row on';
-      const icon = makeLayerIcon(i + 1, name, false, () => {
-        const target = input.closest('.control-row');
-        if (target) target.scrollIntoView({ block: 'nearest' });
-      });
-      const label = document.createElement('span');
-      label.className = 'layer-dd-name';
-      label.textContent = name;
-      const toggle = makeLayerToggle(true, name, () => btn.click());
-      const amount = makeLayerSlider(input.value, 'Amount for ' + name, v => {
-        input.value = v;
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-      }, Number(input.min), Number(input.max));
-      row.append(icon, toggle, amount, label);
-      menu.appendChild(row);
-    });
-    const inactive = toggles.filter(b => !b.classList.contains('active'));
-    if (inactive.length) {
-      const add = document.createElement('select');
-      add.className = 'layer-dd-add-select';
-      add.title = 'Add FX layer';
-      const first = document.createElement('option');
-      first.value = '';
-      first.textContent = '+ Add FX layer\u2026';
-      add.appendChild(first);
-      inactive.forEach(btn => {
-        const o = document.createElement('option');
-        o.value = btn.dataset.target;
-        o.textContent = btn.textContent.trim();
-        add.appendChild(o);
-      });
-      add.addEventListener('change', () => {
-        const btn = document.querySelector('.item-toggle[data-target="' + add.value + '"]');
-        if (btn) btn.click();
-      });
-      menu.appendChild(add);
-    }
-  }
-
   function renderLayerMenus() {
     document.querySelectorAll('.layer-dd').forEach(dd => {
       const menu = dd.querySelector('.layer-dd-menu');
       if (!menu || menu.hidden) return;
       menu.innerHTML = '';
-      LAYER_MENU_KINDS[dd.dataset.kind].forEach(kind => {
-        if (kind === 'text') appendTextLayerMenuItems(menu);
-        else appendFxLayerMenuItems(menu);
-      });
+      appendTextLayerMenuItems(menu);
     });
   }
 
@@ -4137,9 +4075,8 @@
     $('tab-sleeve').addEventListener('click', ()=>{ switchDoc('sleeve'); toggleLayerMenu('sleeve'); });
     $('tab-combined').addEventListener('click', ()=>{ switchDoc('combined'); closeLayerMenus(); });
     document.addEventListener('pointerdown', e=>{ if(!e.target.closest('.layer-dd')) closeLayerMenus(); });
-    // Keep open FX/Text dropdowns in sync with changes made elsewhere (toggles, randomize, reset).
     document.addEventListener('click', e=>{
-      if(e.target.closest('.item-toggle, #btn-randomize, #btn-reset, #fd-reset, #fd-off')) setTimeout(renderLayerMenus, 0);
+      if(e.target.closest('#btn-randomize, #btn-reset, #fd-reset, #fd-off')) setTimeout(renderLayerMenus, 0);
     });
     $('slide-slider').addEventListener('input', ()=>{ if(docMode === 'combined'){ buildCombined(true); scheduleRender(); } });
     ['text','fx'].forEach(mode=>{
@@ -4147,7 +4084,7 @@
         document.body.classList.toggle('mobile-text-mode', mode === 'text');
         $('mode-text-btn').classList.toggle('active', mode === 'text');
         $('mode-fx-btn').classList.toggle('active', mode === 'fx');
-        toggleLayerMenu(mode);
+        if(mode === 'text') toggleLayerMenu('text'); else closeLayerMenus();
       });
     });
     $('file-input').addEventListener('change', e=>{

@@ -457,6 +457,10 @@
   .doc-tabs{ position:relative; }
   .layer-dd[data-kind=label], .layer-dd[data-kind=sleeve]{ position:static; }
   .layer-dd[data-kind=label] .layer-dd-menu, .layer-dd[data-kind=sleeve] .layer-dd-menu{ left:50%; right:auto; transform:translateX(-50%); width:min(360px, calc(100% - 8px)); box-sizing:border-box; }
+  @media (max-width:768px){
+    .layer-dd[data-kind=text]{ position:static; }
+    .layer-dd[data-kind=text] .layer-dd-menu{ left:50%; right:auto; transform:translateX(-50%); width:min(360px, calc(100% - 8px)); box-sizing:border-box; }
+  }
   .layer-dd-menu[hidden]{ display:none; }
   .layer-dd-row{ display:flex; align-items:center; gap:4px; padding:2px 0; }
   .layer-dd-row:not(.on) .layer-dd-opacity{ opacity:.55; }

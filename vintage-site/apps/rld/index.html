@@ -4186,10 +4186,12 @@
     $('slide-slider').addEventListener('input', ()=>{ if(docMode === 'combined'){ buildCombined(true); scheduleRender(); } });
     ['text','fx'].forEach(mode=>{
       $('mode-' + mode + '-btn').addEventListener('click', ()=>{
+        const wasText = document.body.classList.contains('mobile-text-mode');
         document.body.classList.toggle('mobile-text-mode', mode === 'text');
         $('mode-text-btn').classList.toggle('active', mode === 'text');
         $('mode-fx-btn').classList.toggle('active', mode === 'fx');
-        if(mode === 'text') toggleLayerMenu('text'); else closeLayerMenus();
+        // First click only switches mode; a second click on TEXT opens its layer menu.
+        if(mode === 'text' && wasText) toggleLayerMenu('text'); else closeLayerMenus();
       });
     });
     $('file-input').addEventListener('change', e=>{

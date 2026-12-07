@@ -3439,11 +3439,29 @@
     scheduleRender();
   }
   function initImageEdit(){
-    let drag = null;
+    let drag = null, pinch = null;
+    const touches = new Map();
     const pt = e=>clientToPreviewCoords(e.clientX, e.clientY);
+    const pinchGeom = ()=>{
+      const [a, b] = [...touches.values()];
+      return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), mx: (a.x + b.x)/2, my: (a.y + b.y)/2 };
+    };
     previewCanvas.addEventListener('pointerdown', e=>{
       if(e.button !== 0 || onboardingActive || followDrawing || docMode === 'combined' || !imgLayer) return;
       const p = pt(e); if(!p) return;
+      if(e.pointerType === 'touch'){
+        touches.set(e.pointerId, p);
+        if(touches.size === 2 && (drag || imgSelected)){
+          const g = pinchGeom();
+          pinch = { d0: g.d, mx: g.mx, my: g.my, x: imgLayer.x, y: imgLayer.y, s: imgLayer.s };
+          if(drag){ imgLayer.x = drag.x; imgLayer.y = drag.y; drag = null; }
+          pinch.x = imgLayer.x; pinch.y = imgLayer.y;
+          imgSelected = true;
+          e.preventDefault();
+          return;
+        }
+        if(touches.size > 1) return;
+      }
       if(getTextLayoutHit(p.x, p.y)) return;
       const pw = previewCanvas.width, R = imgRect(pw);
       let mode = null;
@@ -3461,6 +3479,17 @@
       scheduleRender();
     });
     previewCanvas.addEventListener('pointermove', e=>{
+      if(touches.has(e.pointerId)){
+        const q = pt(e); if(q) touches.set(e.pointerId, q);
+        if(pinch && touches.size >= 2){
+          const g = pinchGeom(), pw = previewCanvas.width;
+          imgLayer.s = clamp(pinch.s * g.d / pinch.d0, 0.1, 8);
+          imgLayer.x = pinch.x + (g.mx - pinch.mx) / pw;
+          imgLayer.y = pinch.y + (g.my - pinch.my) / pw;
+          applyImageLayer(false);
+          return;
+        }
+      }
       if(!drag || e.pointerId !== drag.id) return;
       const p = pt(e); if(!p) return;
       const pw = previewCanvas.width;
@@ -3476,6 +3505,15 @@
       applyImageLayer(false);
     });
     const end = e=>{
+      touches.delete(e.pointerId);
+      if(pinch){
+        if(touches.size < 2){
+          pinch = null; touches.clear();
+          applyImageLayer(true);
+          suppressPreviewClickUntil = performance.now() + clickSuppressDelayMillis;
+        }
+        return;
+      }
       if(!drag || e.pointerId !== drag.id) return;
       const d = drag; drag = null;
       if(d.moved){ applyImageLayer(true); suppressPreviewClickUntil = performance.now() + clickSuppressDelayMillis; }

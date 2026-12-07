@@ -155,6 +155,10 @@
   .doc-tab.active{ font-weight:bold; padding-top:5px; position:relative; z-index:1; }
 
   .zoom-control[hidden]{ display:none; }
+  .bg-select{ font:inherit; font-size:12px; height:26px; min-width:0; max-width:90px; }
+  .bg-select[hidden]{ display:none; }
+  /* Preview-only shadow so the sleeve lifts off the backdrop (not baked into exports). */
+  body:not(.label-doc):not(.combined-mode) #preview-canvas{ filter:drop-shadow(2px 4px 6px rgba(0,0,0,0.45)); }
   .canvas-panel.checker{
     background-color:#fff;
     background-image:linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%),linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%);
@@ -501,6 +505,10 @@
     <div class="toolbar">
       <button class="btn95" id="btn-randomize">Randomize</button>
       <button class="btn95" id="btn-reset">Reset</button>
+      <select id="sleeve-color" class="bg-select" aria-label="Blank sleeve color" title="Blank sleeve color" hidden>
+        <option value="#ffffff">Sleeve: White</option>
+        <option value="#141414">Sleeve: Black</option>
+      </select>
       <div class="zoom-control" id="slide-control" hidden>
         <span>Slide</span>
         <input type="range" id="slide-slider" min="0" max="100" step="1" value="35" aria-label="Record slide-out">
@@ -3282,6 +3290,10 @@
       return;
     }
     renderToCanvas(workingCanvas, previewCanvas, getOpts());
+    if(docMode === 'sleeve'){
+      const S = previewCanvas.width;
+      addJacketTexture(previewCanvas.getContext('2d'), S, S/2, S/2, S * (12 / 12.375) / 2);
+    }
     if(docMode === 'label'){
       const pc = previewCanvas.getContext('2d');
       addLabelTexture(pc, previewCanvas.width/2, previewCanvas.height/2, previewCanvas.width/2);
@@ -3404,7 +3416,7 @@
     const c = document.createElement('canvas');
     c.width = c.height = 1200;
     const x = c.getContext('2d');
-    x.fillStyle = '#fff';
+    x.fillStyle = docMode === 'sleeve' ? $('sleeve-color').value : '#fff';
     x.fillRect(0,0,c.width,c.height);
     setImage(c, DEFAULT_IMAGE_NAME, { isDefault: true });
   }
@@ -3834,19 +3846,22 @@
     return renderOutputCanvas();
   }
   // Paper-board look for the jacket: grain, ring wear where the record sits, worn edges and a soft sheen.
+  let jacketGrainTile = null;
   function addJacketTexture(jc, S, cx, cy, vr){
     jc.save();
     jc.globalCompositeOperation = 'source-atop';
-    const t = document.createElement('canvas');
-    t.width = t.height = 256;
-    const tc = t.getContext('2d'), id = tc.createImageData(256,256);
-    for(let i=0;i<id.data.length;i+=4){
-      const v = Math.random() < 0.5 ? 0 : 255;
-      id.data[i]=id.data[i+1]=id.data[i+2]=v;
-      id.data[i+3]=Math.random()*26;
+    if(!jacketGrainTile){
+      jacketGrainTile = document.createElement('canvas');
+      jacketGrainTile.width = jacketGrainTile.height = 256;
+      const tc = jacketGrainTile.getContext('2d'), id = tc.createImageData(256,256);
+      for(let i=0;i<id.data.length;i+=4){
+        const v = Math.random() < 0.5 ? 0 : 255;
+        id.data[i]=id.data[i+1]=id.data[i+2]=v;
+        id.data[i+3]=Math.random()*26;
+      }
+      tc.putImageData(id,0,0);
     }
-    tc.putImageData(id,0,0);
-    jc.fillStyle = jc.createPattern(t,'repeat');
+    jc.fillStyle = jc.createPattern(jacketGrainTile,'repeat');
     jc.fillRect(0,0,S,S);
     const lw = Math.max(2, S*0.012);
     jc.lineWidth = lw;
@@ -3866,6 +3881,20 @@
       g.addColorStop(0,'rgba(235,225,205,0.28)');
       g.addColorStop(1,'rgba(235,225,205,0)');
       jc.fillStyle = g; jc.fillRect(rx,ry,rw,rh);
+    }
+    // Scuffed corners: lighter, frayed paper plus a faint dark crease just inside.
+    const cr = S*0.07;
+    for(const [x,y] of [[0,0],[S,0],[0,S],[S,S]]){
+      g = jc.createRadialGradient(x,y,0,x,y,cr);
+      g.addColorStop(0,'rgba(240,232,215,0.38)');
+      g.addColorStop(0.6,'rgba(240,232,215,0.12)');
+      g.addColorStop(1,'rgba(240,232,215,0)');
+      jc.fillStyle = g; jc.fillRect(x ? S-cr : 0, y ? S-cr : 0, cr, cr);
+      g = jc.createRadialGradient(x,y,cr*0.4,x,y,cr*0.55);
+      g.addColorStop(0,'rgba(0,0,0,0)');
+      g.addColorStop(0.5,'rgba(0,0,0,0.05)');
+      g.addColorStop(1,'rgba(0,0,0,0)');
+      jc.fillStyle = g; jc.fillRect(x ? S-cr : 0, y ? S-cr : 0, cr, cr);
     }
     jc.restore();
   }
@@ -3945,7 +3974,7 @@
     jacket.width = jacket.height = S;
     const jc = jacket.getContext('2d');
     jc.drawImage(sleeve, 0, 0, S, S);
-    addJacketTexture(jc, S, cx, cy, vr);
+    addJacketTexture(jc, S, S/2, S/2, vr);
     jc.globalCompositeOperation = 'destination-out';
     jc.beginPath(); jc.arc(S/2, S/2, holeR, 0, Math.PI*2); jc.fill();
     // Shadow the jacket's edge casts down onto the label/vinyl, so it reads as sitting above them.
@@ -3985,6 +4014,7 @@
     });
     document.body.classList.toggle('combined-mode', mode === 'combined');
     $('slide-control').hidden = mode !== 'combined';
+    $('sleeve-color').hidden = mode !== 'sleeve';
     $('canvas-panel').classList.add('checker');
     document.body.classList.toggle('label-doc', mode === 'label');
     if(mode === 'combined') $('status-dims').textContent = combinedCanvas.width+' × '+combinedCanvas.height+' px';
@@ -4137,6 +4167,14 @@
     $('fd-load').addEventListener('click', ()=>{ closeFileMenu(); promptForImageFile(); });
     $('fd-diary').addEventListener('click', ()=>{ closeFileMenu(); openDiary(); });
     $('fd-off').addEventListener('click', ()=>{ closeFileMenu(); turnAllOff(); });
+    $('sleeve-color').addEventListener('change', ()=>{
+      const c = document.createElement('canvas');
+      c.width = c.height = 1200;
+      const x = c.getContext('2d');
+      x.fillStyle = $('sleeve-color').value;
+      x.fillRect(0,0,c.width,c.height);
+      setImage(c, null, { isDefault: false });
+    });
     $('fd-reset').addEventListener('click', ()=>{ closeFileMenu(); resetAll(); });
     $('tab-label').addEventListener('click', ()=>{ switchDoc('label'); toggleLayerMenu('label'); });
     $('tab-sleeve').addEventListener('click', ()=>{ switchDoc('sleeve'); toggleLayerMenu('sleeve'); });

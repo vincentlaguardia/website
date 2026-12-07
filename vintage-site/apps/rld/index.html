@@ -3869,6 +3869,9 @@
     g.addColorStop(0.5,'rgba(255,255,255,0)');
     g.addColorStop(1,'rgba(0,0,0,0.10)');
     jc.fillStyle = g; jc.fillRect(0,0,S,S);
+    // Dark sleeves keep just the grain: pale edge and corner scuffs look too obvious on black.
+    const px = jc.getImageData(Math.floor(S*0.5), Math.floor(S*0.01), 1, 1).data;
+    if(px[3] > 0 && (px[0]+px[1]+px[2])/3 < 60){ jc.restore(); return; }
     const e = S*0.05;
     for(const [x0,y0,x1,y1,rx,ry,rw,rh] of [[0,0,e,0,0,0,e,S],[S,0,S-e,0,S-e,0,e,S],[0,0,0,e,0,0,S,e],[0,S,0,S-e,0,S-e,S,e]]){
       g = jc.createLinearGradient(x0,y0,x1,y1);

@@ -164,6 +164,7 @@
     background-image:linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%),linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%);
     background-size:16px 16px; background-position:0 0,8px 8px;
   }
+  body.combined-mode .canvas-panel.checker{ background:#1f1f1e; background-image:none; }
   body.combined-mode .controls-panel,
   body.combined-mode .mode-btn,
   body.combined-mode #btn-randomize,
@@ -3949,9 +3950,9 @@
     const slide = parseInt($('slide-slider').value,10) / 100;
     const cx = S/2 + slide * S * 0.6, cy = S/2;
     const W = Math.ceil(Math.max(S, cx + vr));
-    combinedCanvas.width = W; combinedCanvas.height = S;
-    const c = combinedCanvas.getContext('2d');
-    c.clearRect(0,0,W,S);
+    const scene = document.createElement('canvas');
+    scene.width = W; scene.height = S;
+    const c = scene.getContext('2d');
     c.fillStyle = '#0c0c0c';
     c.beginPath(); c.arc(cx,cy,vr,0,Math.PI*2); c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = Math.max(1, S*0.002);
@@ -3992,6 +3993,123 @@
     // Drop shadow-ish edge of the sleeve
     c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = Math.max(1, S*0.003);
     c.strokeRect(0,0,S,S);
+    composeShelfScene(scene, S);
+  }
+  // Brutalist poured-concrete wall: layered noise, formwork seams, tie holes and water stains.
+  // Built once per size from a seeded PRNG so the texture stays put while the record slides.
+  let concreteWallCache = null;
+  function getConcreteWall(w, h, S){
+    if(concreteWallCache && concreteWallCache.w === w && concreteWallCache.h === h) return concreteWallCache.canvas;
+    let seed = 1234567;
+    const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const x = cv.getContext('2d');
+    x.fillStyle = '#8c8b87';
+    x.fillRect(0,0,w,h);
+    // Multi-scale mottling
+    for(const [div, alpha] of [[5,0.30],[14,0.26],[40,0.2],[120,0.14]]){
+      const nw = Math.max(2, Math.ceil(w/div)), nh = Math.max(2, Math.ceil(h/div));
+      const n = document.createElement('canvas');
+      n.width = nw; n.height = nh;
+      const nc = n.getContext('2d'), id = nc.createImageData(nw, nh);
+      for(let i=0;i<id.data.length;i+=4){
+        const v = 80 + rnd()*100;
+        id.data[i]=id.data[i+1]=id.data[i+2]=v; id.data[i+3]=255;
+      }
+      nc.putImageData(id,0,0);
+      x.save();
+      x.globalCompositeOperation = 'overlay';
+      x.globalAlpha = alpha;
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+      x.drawImage(n,0,0,w,h);
+      x.restore();
+    }
+    // Fine sandy grain
+    const gt = document.createElement('canvas');
+    gt.width = gt.height = 256;
+    const gc = gt.getContext('2d'), gid = gc.createImageData(256,256);
+    for(let i=0;i<gid.data.length;i+=4){
+      const v = rnd() < 0.5 ? 0 : 255;
+      gid.data[i]=gid.data[i+1]=gid.data[i+2]=v; gid.data[i+3]=rnd()*40;
+    }
+    gc.putImageData(gid,0,0);
+    x.fillStyle = x.createPattern(gt,'repeat');
+    x.fillRect(0,0,w,h);
+    // Water stains and streaks
+    for(let i=0;i<22;i++){
+      const sx = rnd()*w, sy = rnd()*h, r = S*(0.05 + rnd()*0.18);
+      x.save();
+      x.translate(sx, sy); x.scale(0.55 + rnd()*0.4, 1.4 + rnd()*1.2);
+      const g = x.createRadialGradient(0,0,0,0,0,r);
+      const dark = rnd() < 0.7;
+      g.addColorStop(0, dark ? 'rgba(40,38,34,0.16)' : 'rgba(235,232,224,0.12)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g;
+      x.beginPath(); x.arc(0,0,r,0,Math.PI*2); x.fill();
+      x.restore();
+    }
+    // Formwork panel seams and tie holes
+    const pw = S*0.9, ph = S*0.6, lw = Math.max(1, S*0.0025);
+    for(let px = pw*0.35; px < w; px += pw){
+      x.fillStyle = 'rgba(0,0,0,0.28)'; x.fillRect(px, 0, lw, h);
+      x.fillStyle = 'rgba(255,255,255,0.10)'; x.fillRect(px+lw, 0, lw, h);
+    }
+    for(let py = ph*0.45; py < h; py += ph){
+      x.fillStyle = 'rgba(0,0,0,0.28)'; x.fillRect(0, py, w, lw);
+      x.fillStyle = 'rgba(255,255,255,0.10)'; x.fillRect(0, py+lw, w, lw);
+    }
+    const hr = S*0.0125;
+    for(let px = pw*0.35 + pw*0.5; px < w; px += pw){
+      for(let py = ph*0.45 + ph*0.5; py < h; py += ph){
+        const sg = x.createLinearGradient(0, py, 0, py + S*0.3);
+        sg.addColorStop(0,'rgba(30,28,24,0.18)'); sg.addColorStop(1,'rgba(30,28,24,0)');
+        x.fillStyle = sg; x.fillRect(px - hr*0.8, py, hr*1.6, S*0.3);
+        x.fillStyle = 'rgba(0,0,0,0.5)';
+        x.beginPath(); x.arc(px, py, hr, 0, Math.PI*2); x.fill();
+        x.strokeStyle = 'rgba(255,255,255,0.22)'; x.lineWidth = lw;
+        x.beginPath(); x.arc(px, py, hr + lw, 0.15*Math.PI, 0.85*Math.PI); x.stroke();
+      }
+    }
+    // Soft top light, darker toward the bottom and edges
+    const vg = x.createLinearGradient(0,0,0,h);
+    vg.addColorStop(0,'rgba(255,255,255,0.10)'); vg.addColorStop(1,'rgba(0,0,0,0.22)');
+    x.fillStyle = vg; x.fillRect(0,0,w,h);
+    concreteWallCache = { w, h, canvas: cv };
+    return cv;
+  }
+  // Sit the sleeve and record on a concrete shelf against a concrete wall.
+  function composeShelfScene(scene, S){
+    const W = scene.width;
+    const padX = Math.round(S*0.12), padTop = Math.round(S*0.12);
+    const slabH = Math.round(S*0.07), below = Math.round(S*0.14);
+    const outW = W + padX*2, outH = padTop + S + slabH + below;
+    // Wall is generated at the widest size the slider can reach so sliding never re-rolls the texture.
+    const wallW = Math.ceil(S*1.6 + S*0.6 + padX*2), wall = getConcreteWall(wallW, outH, S);
+    combinedCanvas.width = outW; combinedCanvas.height = outH;
+    const c = combinedCanvas.getContext('2d');
+    c.drawImage(wall, 0, 0, outW, outH, 0, 0, outW, outH);
+    const top = padTop + S;
+    // Shelf slab: concrete face with a lit top edge and a shadow thrown onto the wall below.
+    let g = c.createLinearGradient(0, top + slabH, 0, top + slabH + below);
+    g.addColorStop(0,'rgba(0,0,0,0.55)'); g.addColorStop(1,'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, top + slabH, outW, below);
+    c.save();
+    c.beginPath(); c.rect(0, top, outW, slabH); c.clip();
+    c.drawImage(wall, 0, top - S*0.2, outW, slabH, 0, top, outW, slabH);
+    g = c.createLinearGradient(0, top, 0, top + slabH);
+    g.addColorStop(0,'rgba(255,255,255,0.28)'); g.addColorStop(0.12,'rgba(255,255,255,0.06)'); g.addColorStop(1,'rgba(0,0,0,0.35)');
+    c.fillStyle = g; c.fillRect(0, top, outW, slabH);
+    c.restore();
+    c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(0, top, outW, Math.max(1, S*0.003));
+    c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(0, top + slabH - Math.max(1, S*0.003), outW, Math.max(1, S*0.003));
+    // Sleeve and record, with the shadow they cast on the wall
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.55)';
+    c.shadowBlur = S*0.05;
+    c.shadowOffsetX = S*0.025; c.shadowOffsetY = S*0.012;
+    c.drawImage(scene, padX, padTop);
+    c.restore();
   }
   function switchDoc(mode){
     if(mode === docMode) return;

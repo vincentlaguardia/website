@@ -3859,6 +3859,32 @@
     }
     jc.restore();
   }
+  // A touch of age on the printed label: faint grain, a worn rim and a soft diagonal sheen.
+  function addLabelWear(c, cx, cy, lr){
+    c.save();
+    c.beginPath(); c.arc(cx, cy, lr, 0, Math.PI*2); c.clip();
+    const t = document.createElement('canvas');
+    t.width = t.height = 128;
+    const tc = t.getContext('2d'), id = tc.createImageData(128,128);
+    for(let i=0;i<id.data.length;i+=4){
+      const v = Math.random() < 0.5 ? 0 : 255;
+      id.data[i]=id.data[i+1]=id.data[i+2]=v;
+      id.data[i+3]=Math.random()*14;
+    }
+    tc.putImageData(id,0,0);
+    c.fillStyle = c.createPattern(t,'repeat');
+    c.fillRect(cx-lr, cy-lr, lr*2, lr*2);
+    let g = c.createRadialGradient(cx, cy, lr*0.82, cx, cy, lr);
+    g.addColorStop(0,'rgba(235,225,205,0)');
+    g.addColorStop(1,'rgba(235,225,205,0.12)');
+    c.fillStyle = g; c.fillRect(cx-lr, cy-lr, lr*2, lr*2);
+    g = c.createLinearGradient(cx-lr, cy-lr, cx+lr, cy+lr);
+    g.addColorStop(0,'rgba(255,255,255,0.06)');
+    g.addColorStop(0.5,'rgba(255,255,255,0)');
+    g.addColorStop(1,'rgba(0,0,0,0.06)');
+    c.fillStyle = g; c.fillRect(cx-lr, cy-lr, lr*2, lr*2);
+    c.restore();
+  }
   let combinedParts = null;
   function buildCombined(reuse){
     if(!reuse || !combinedParts){
@@ -3882,6 +3908,7 @@
     }
     const lr = S * (4 / 12.375) / 2;
     c.drawImage(label, cx-lr, cy-lr, lr*2, lr*2);
+    addLabelWear(c, cx, cy, lr);
     // Open the die-cut window a few px wider than the label so the vinyl shows in a thin ring around it.
     const gap = Math.max(4, S * 0.007);
     const holeR = lr + gap;

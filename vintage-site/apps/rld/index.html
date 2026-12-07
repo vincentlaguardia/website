@@ -318,6 +318,32 @@
   .diary-footer{
     display:flex; align-items:center; gap:8px; padding:4px 4px 2px; flex:0 0 auto;
   }
+  /* ---- Win95-style color picker ---- */
+  #picker-overlay{ z-index:120; }
+  #picker-overlay .window.modal{ width:400px; max-width:94vw; }
+  .picker-body{ display:flex; flex-direction:column; gap:8px; padding:8px; font-size:11px; }
+  .picker-label{ margin:0 0 3px; font-size:11px; }
+  .picker-grid{ display:grid; grid-template-columns:repeat(8,1fr); gap:2px; padding:3px; background:var(--face);
+    box-shadow:inset 1px 1px 0 #808080, inset -1px -1px 0 #fff; }
+  #picker-basic{ grid-template-columns:repeat(16,1fr); }
+  .picker-grid.diary{ max-height:76px; overflow-y:auto; align-content:start; min-height:26px; }
+  .picker-sw{ aspect-ratio:1; min-height:14px; border:1px solid #000; box-shadow:inset 1px 1px 0 rgba(255,255,255,.5); cursor:pointer; padding:0; }
+  .picker-sw.sel{ outline:2px dotted #000; outline-offset:1px; }
+  .picker-empty{ grid-column:1 / -1; color:#555; font-style:italic; padding:3px; }
+  .picker-custom{ display:flex; gap:8px; align-items:stretch; }
+  .picker-spectrum{ position:relative; width:180px; height:120px; flex:0 0 auto; cursor:crosshair;
+    box-shadow:inset 1px 1px 0 #808080, inset -1px -1px 0 #fff; padding:2px; background:var(--face); touch-action:none; }
+  .picker-spectrum canvas, .picker-lum canvas{ display:block; width:100%; height:100%; }
+  .picker-lum{ position:relative; width:18px; height:120px; flex:0 0 auto; cursor:ns-resize;
+    box-shadow:inset 1px 1px 0 #808080, inset -1px -1px 0 #fff; padding:2px; background:var(--face); touch-action:none; }
+  .picker-cross{ position:absolute; width:9px; height:9px; margin:-4px 0 0 -4px; border:1px solid #000; background:rgba(255,255,255,.7); pointer-events:none; border-radius:50%; }
+  .picker-arrow{ position:absolute; left:-1px; right:-1px; height:0; border-top:2px solid #000; pointer-events:none; }
+  .picker-side{ flex:1; display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .picker-preview{ height:34px; border:1px solid #000; box-shadow:inset 1px 1px 0 #808080, inset -1px -1px 0 #fff; }
+  .picker-hex{ display:flex; align-items:center; gap:4px; }
+  .picker-hex input{ flex:1; min-width:0; font-family:inherit; font-size:12px; padding:2px 4px; background:#fff; border:none;
+    box-shadow:inset 1px 1px 0 #808080, inset -1px -1px 0 #fff; }
+  .picker-actions{ display:flex; gap:6px; justify-content:flex-end; }
   /* ---- Advanced text overlay + distortion additions ---- */
   .ctrl-section-label {
     font-size:10px; color:#555; padding:4px 5px 2px; margin:6px 0 2px;
@@ -516,6 +542,7 @@
       </div>
       <div class="shift-control" id="shift-control">
         <button type="button" class="btn95" id="shift-btn" aria-pressed="false">Color shift</button>
+        <button type="button" class="btn95" id="shift-diary-btn" title="Pick a shift color from your Color Diary" hidden>Diary</button>
         <input type="color" id="shift-color" value="#ff4fa3" aria-label="Color shift target" hidden>
         <input type="range" id="shift-amount" min="0" max="100" step="1" value="60" aria-label="Color shift amount" hidden>
         <span id="shift-amount-val" hidden>60</span>
@@ -861,6 +888,39 @@
       </div>
     </div>
   </div>
+  <div class="modal-overlay" id="picker-overlay">
+    <div class="window modal">
+      <div class="title-bar">
+        <div class="title-bar-text">Color</div>
+        <div class="title-bar-controls">
+          <button id="picker-close-btn" title="Close">&times;</button>
+        </div>
+      </div>
+      <div class="picker-body">
+        <div>
+          <p class="picker-label">Basic colors:</p>
+          <div class="picker-grid" id="picker-basic"></div>
+        </div>
+        <div>
+          <p class="picker-label">Color Diary:</p>
+          <div class="picker-grid diary" id="picker-diary"></div>
+        </div>
+        <div class="picker-custom">
+          <div class="picker-spectrum" id="picker-spectrum"><canvas width="176" height="116"></canvas><div class="picker-cross" id="picker-cross"></div></div>
+          <div class="picker-lum" id="picker-lum"><canvas width="14" height="116"></canvas><div class="picker-arrow" id="picker-arrow"></div></div>
+          <div class="picker-side">
+            <div class="picker-preview" id="picker-preview"></div>
+            <div class="picker-hex"><label for="picker-hex">Hex:</label><input type="text" id="picker-hex" maxlength="7" spellcheck="false"></div>
+            <button type="button" class="btn95" id="picker-add-diary">Add to Diary</button>
+          </div>
+        </div>
+        <div class="picker-actions">
+          <button type="button" class="btn95" id="picker-ok">OK</button>
+          <button type="button" class="btn95" id="picker-cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <div id="diary-ctx-menu">
     <div class="ctx-menu-option" id="diary-copy-hex-btn">Copy Hex</div>
     <div class="ctx-menu-sep"></div>
@@ -966,7 +1026,7 @@
     const btn = $('shift-btn');
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', String(on));
-    ['shift-color','shift-amount','shift-amount-val'].forEach(id=>{ $(id).hidden = !on; });
+    ['shift-diary-btn','shift-color','shift-amount','shift-amount-val'].forEach(id=>{ $(id).hidden = !on; });
     updateShiftBtn();
   }
   // Like the Technochrome button, the button itself becomes the color it's shifting toward.
@@ -982,6 +1042,130 @@
     setShiftOn(true);
     closeDiary();
     scheduleRender();
+  }
+
+
+  // Win95-style replacement for the native color popup.
+  const PICKER_BASIC = ['#ff0000','#ff8000','#ffff00','#80ff00','#00ff00','#00ff80','#00ffff','#0080ff',
+    '#0000ff','#8000ff','#ff00ff','#ff0080','#800000','#804000','#808000','#408000',
+    '#008000','#008040','#008080','#004080','#000080','#400080','#800080','#800040',
+    '#ffffff','#e0e0e0','#c0c0c0','#a0a0a0','#808080','#606060','#404040','#000000',
+    '#ff8080','#ffc080','#ffff80','#c0ff80','#80ff80','#80ffc0','#80ffff','#80c0ff',
+    '#8080ff','#c080ff','#ff80ff','#ff80c0','#ffd9b3','#d2a679','#a67c52','#5c3a21'];
+  let pickerTarget = null, pH = 0, pS = 1, pL = 0.5;
+  function hslToHex(h, s, l){
+    const k = n => (n + h/30) % 12, a = s*Math.min(l, 1-l);
+    const f = n => Math.round(255*(l - a*Math.max(-1, Math.min(k(n)-3, Math.min(9-k(n), 1)))));
+    return '#' + [f(0), f(8), f(4)].map(v=>v.toString(16).padStart(2,'0')).join('');
+  }
+  function hexToHsl(hex){
+    const r = parseInt(hex.slice(1,3),16)/255, g = parseInt(hex.slice(3,5),16)/255, b = parseInt(hex.slice(5,7),16)/255;
+    const mx = Math.max(r,g,b), mn = Math.min(r,g,b), l = (mx+mn)/2, d = mx-mn;
+    let h = 0, s = 0;
+    if(d){
+      s = d / (1 - Math.abs(2*l - 1));
+      h = mx === r ? ((g-b)/d + 6) % 6 : mx === g ? (b-r)/d + 2 : (r-g)/d + 4;
+      h *= 60;
+    }
+    return [h, s, l];
+  }
+  function pickerHex(){ return hslToHex(pH, pS, pL); }
+  function drawPickerSpectrum(){
+    const cv = $('picker-spectrum').querySelector('canvas'), c = cv.getContext('2d'), w = cv.width, h = cv.height;
+    const hg = c.createLinearGradient(0,0,w,0);
+    for(let i=0;i<=6;i++) hg.addColorStop(i/6, 'hsl(' + (i*60) + ',100%,50%)');
+    c.fillStyle = hg; c.fillRect(0,0,w,h);
+    const vg = c.createLinearGradient(0,0,0,h);
+    vg.addColorStop(0,'rgba(128,128,128,0)'); vg.addColorStop(1,'rgb(128,128,128)');
+    c.fillStyle = vg; c.fillRect(0,0,w,h);
+  }
+  function drawPickerLum(){
+    const cv = $('picker-lum').querySelector('canvas'), c = cv.getContext('2d');
+    const g = c.createLinearGradient(0,0,0,cv.height);
+    g.addColorStop(0,'#fff'); g.addColorStop(0.5,hslToHex(pH, pS, 0.5)); g.addColorStop(1,'#000');
+    c.fillStyle = g; c.fillRect(0,0,cv.width,cv.height);
+  }
+  function syncPicker(skipHex){
+    const hex = pickerHex();
+    $('picker-preview').style.background = hex;
+    if(!skipHex) $('picker-hex').value = hex;
+    const sp = $('picker-spectrum'), lm = $('picker-lum');
+    const cross = $('picker-cross');
+    cross.style.left = (2 + pH/360*(sp.clientWidth-4)) + 'px';
+    cross.style.top = (2 + (1-pS)*(sp.clientHeight-4)) + 'px';
+    $('picker-arrow').style.top = (2 + (1-pL)*(lm.clientHeight-4)) + 'px';
+    drawPickerLum();
+    document.querySelectorAll('#picker-basic .picker-sw').forEach(b=>b.classList.toggle('sel', b.dataset.hex === hex));
+  }
+  function setPickerHex(hex){
+    [pH, pS, pL] = hexToHsl(hex);
+    syncPicker();
+  }
+  function fillPickerGrid(id, colors, emptyMsg){
+    const g = $(id); g.innerHTML = '';
+    if(!colors.length){ g.innerHTML = '<span class="picker-empty">' + emptyMsg + '</span>'; return; }
+    colors.forEach(hex=>{
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'picker-sw'; b.dataset.hex = hex; b.title = hex;
+      b.style.background = hex;
+      b.addEventListener('click', ()=>{ setPickerHex(hex); });
+      b.addEventListener('dblclick', ()=>{ setPickerHex(hex); applyPicker(); });
+      g.appendChild(b);
+    });
+  }
+  function openPicker(input){
+    pickerTarget = input;
+    fillPickerGrid('picker-basic', PICKER_BASIC, '');
+    fillPickerGrid('picker-diary', diaryColors.map(c=>c.hex), 'No saved colors yet.');
+    $('picker-overlay').classList.add('show');
+    drawPickerSpectrum();
+    setPickerHex(input.value || '#000000');
+  }
+  function closePicker(){ $('picker-overlay').classList.remove('show'); pickerTarget = null; }
+  function applyPicker(){
+    if(pickerTarget){
+      pickerTarget.value = pickerHex();
+      pickerTarget.dispatchEvent(new Event('input', { bubbles:true }));
+      pickerTarget.dispatchEvent(new Event('change', { bubbles:true }));
+    }
+    closePicker();
+  }
+  function dragOn(el, fn){
+    el.addEventListener('pointerdown', e=>{
+      el.setPointerCapture(e.pointerId); fn(e);
+      const mv = ev=>fn(ev), up = ()=>{ el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); };
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
+    });
+  }
+  function initPicker(){
+    const sp = $('picker-spectrum'), lm = $('picker-lum');
+    dragOn(sp, e=>{
+      const r = sp.getBoundingClientRect();
+      pH = Math.max(0, Math.min(359.9, (e.clientX - r.left - 2)/(r.width-4)*360));
+      pS = Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 2)/(r.height-4)));
+      syncPicker();
+    });
+    dragOn(lm, e=>{
+      const r = lm.getBoundingClientRect();
+      pL = Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 2)/(r.height-4)));
+      syncPicker();
+    });
+    $('picker-hex').addEventListener('input', ()=>{
+      const v = $('picker-hex').value.trim();
+      if(/^#[0-9a-fA-F]{6}$/.test(v)){ [pH, pS, pL] = hexToHsl(v.toLowerCase()); syncPicker(true); }
+    });
+    $('picker-ok').addEventListener('click', applyPicker);
+    $('picker-cancel').addEventListener('click', closePicker);
+    $('picker-close-btn').addEventListener('click', closePicker);
+    $('picker-add-diary').addEventListener('click', ()=>{
+      const hex = pickerHex();
+      addToDiary({ hex, r: parseInt(hex.slice(1,3),16), g: parseInt(hex.slice(3,5),16), b: parseInt(hex.slice(5,7),16) });
+      fillPickerGrid('picker-diary', diaryColors.map(c=>c.hex), 'No saved colors yet.');
+    });
+    document.addEventListener('click', e=>{
+      const t = e.target.closest && e.target.closest('input[type=color]');
+      if(t){ e.preventDefault(); openPicker(t); }
+    }, true);
   }
 
   function openDiary(){
@@ -4705,6 +4889,8 @@
       $(buttonId).addEventListener('click', ()=>$(overlayId).classList.remove('show'));
     });
     $('exit-reset').addEventListener('click', ()=>{ resetAll(); $('exit-overlay').classList.remove('show'); });
+    initPicker();
+    $('shift-diary-btn').addEventListener('click', openDiary);
     $('diary-close-btn').addEventListener('click', closeDiary);
     $('diary-overlay').addEventListener('click', e=>{ if(e.target.id === 'diary-overlay') closeDiary(); });
     $('diary-clear-btn').addEventListener('click', ()=>{

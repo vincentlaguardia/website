@@ -3886,13 +3886,13 @@
     const cr = S*0.07;
     for(const [x,y] of [[0,0],[S,0],[0,S],[S,S]]){
       g = jc.createRadialGradient(x,y,0,x,y,cr);
-      g.addColorStop(0,'rgba(240,232,215,0.38)');
-      g.addColorStop(0.6,'rgba(240,232,215,0.12)');
+      g.addColorStop(0,'rgba(240,232,215,0.038)');
+      g.addColorStop(0.6,'rgba(240,232,215,0.012)');
       g.addColorStop(1,'rgba(240,232,215,0)');
       jc.fillStyle = g; jc.fillRect(x ? S-cr : 0, y ? S-cr : 0, cr, cr);
       g = jc.createRadialGradient(x,y,cr*0.4,x,y,cr*0.55);
       g.addColorStop(0,'rgba(0,0,0,0)');
-      g.addColorStop(0.5,'rgba(0,0,0,0.05)');
+      g.addColorStop(0.5,'rgba(0,0,0,0.005)');
       g.addColorStop(1,'rgba(0,0,0,0)');
       jc.fillStyle = g; jc.fillRect(x ? S-cr : 0, y ? S-cr : 0, cr, cr);
     }

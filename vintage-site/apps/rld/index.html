@@ -146,7 +146,7 @@
     .doc-tabs{ flex-wrap:nowrap; gap:1px; padding:4px 4px 0; }
     .doc-tab{ font-size:11px; padding:3px 6px; min-width:0; }
     .doc-tab.active{ padding-top:5px; }
-    .doc-tabs > .btn95, .file-dd .btn95{ font-size:11px; padding:3px 6px; min-width:0; }
+    .doc-tabs > .btn95, .file-dd .btn95, .layer-dd > .btn95{ font-size:11px; padding:3px 6px; min-width:0; }
     .file-dd{ margin-left:1px; }
   }
   body.combined-mode .shift-control{ display:none; }
@@ -410,13 +410,27 @@
   }
   .text-layer-row.row-active select{ background-color:var(--face); }
   .text-layer-row{ touch-action:pan-y; }
-  .text-layer-del-btn{ font-size:11px; display:none; width:auto; padding:3px 8px; color:#fff; background:#c00000; }
-  .text-layer-dup-btn{ font-size:11px; display:none; width:auto; padding:3px 8px; }
-  .text-layer-row.swiped .text-layer-del-btn, .text-layer-row.swiped .text-layer-dup-btn{ display:inline-block; }
-  .text-layer-row.swiped .text-layer-del-btn, .text-layer-row.swiped .text-layer-dup-btn{ width:auto; min-width:0; max-width:none; flex:0 0 auto; padding:0 8px; }
-  .text-layer-row.swiped{ background:#ffd9d9; outline:2px solid #c00000; outline-offset:2px; }
-  .text-layer-add-row{ margin-top:2px; }
-  .text-layer-add-row .text-layer-add-btn{ box-sizing:border-box; width:22px; min-width:22px; height:22px; min-height:22px; padding:0; font-size:12px; line-height:1; }
+  .layer-dd{ position:relative; display:inline-flex; }
+  .layer-dd > .btn95{ margin-left:6px; padding:3px 12px; }
+  .layer-dd + .layer-dd > .btn95{ margin-left:0; }
+  .layer-dd-menu{ position:absolute; top:100%; left:0; z-index:60; min-width:300px; max-width:calc(100vw - 8px); max-height:60vh; overflow:auto;
+    background:var(--face); padding:3px; color:#000; font-size:11px;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf; }
+  .layer-dd[data-kind=text] .layer-dd-menu, .layer-dd[data-kind=fx] .layer-dd-menu{ left:auto; right:0; }
+  .layer-dd-menu[hidden]{ display:none; }
+  .layer-dd-row{ display:flex; align-items:center; gap:4px; padding:2px 0; }
+  .layer-dd-row:not(.on) .layer-dd-opacity, .layer-dd-row:not(.on) .layer-dd-name{ opacity:.55; }
+  .layer-dd-toggle{ min-width:34px; padding:2px 4px; font-size:11px; }
+  .layer-dd-toggle.active{ font-weight:bold; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
+  .layer-dd-opacity{ display:flex; align-items:center; gap:3px; flex:1 1 80px; min-width:60px; }
+  .layer-dd-opacity input[type=range]{ flex:1 1 auto; width:100%; min-width:40px; }
+  .layer-dd-opacity span{ width:26px; text-align:right; flex-shrink:0; }
+  .layer-dd-name{ flex:0 1 90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .layer-dd-mini{ width:22px; min-width:22px; height:22px; min-height:22px; padding:0; line-height:1; font-size:13px; }
+  .layer-dd-add{ margin-top:2px; border-top:1px solid var(--shadow); cursor:pointer; }
+  .layer-dd-add-select{ width:100%; margin-top:3px; font-size:11px; }
+  .layer-dd .text-layer-blend-select{ flex:0 0 84px; min-width:70px; }
+  body.combined-mode .layer-dd[data-kind=text], body.combined-mode .layer-dd[data-kind=fx]{ display:none; }
   input[type=color] {
     flex:1; height:28px; min-height:28px; padding:1px 2px; border:none; cursor:pointer;
     background:#fff;
@@ -520,11 +534,11 @@
     </div>
 
     <div class="doc-tabs" role="tablist">
-      <button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true">Label</button>
-      <button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false">Sleeve</button>
+      <div class="layer-dd" data-kind="label"><button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true" aria-haspopup="true" aria-expanded="false">Label &#9662;</button><div class="layer-dd-menu" hidden></div></div>
+      <div class="layer-dd" data-kind="sleeve"><button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Sleeve &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false">Both</button>
-      <button class="btn95 mode-btn" id="mode-text-btn">TEXT</button>
-      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
+      <div class="layer-dd" data-kind="text"><button class="btn95 mode-btn" id="mode-text-btn" aria-haspopup="true" aria-expanded="false">TEXT &#9662;</button><div class="layer-dd-menu" hidden></div></div>
+      <div class="layer-dd" data-kind="fx"><button class="btn95 mode-btn active" id="mode-fx-btn" aria-haspopup="true" aria-expanded="false">FX &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <div class="file-dd" id="file-dd">
         <button type="button" class="btn95" id="btn-file" aria-haspopup="true" aria-expanded="false">File &#9662;</button>
         <div class="file-dd-menu" id="file-dd-menu" hidden>
@@ -704,9 +718,6 @@
           <div class="ctrl-section-label">— Text Settings —</div>
           <div class="control-row">
             <input type="color" id="text-color" value="#39ff14" hidden>
-          </div>
-          <div class="control-row text-layer-add-row">
-            <button type="button" class="btn95 text-layer-add-btn" id="text-layer-add-btn" title="Add text layer">+</button>
           </div>
           <div class="control-row">
             <div id="text-layer-list" class="text-layer-stack"></div>
@@ -2030,37 +2041,12 @@
     const container = $('text-layer-list');
     if (!container) return;
     container.innerHTML = '';
-    // Top of the list is the front-most layer, so the newest layer shows first.
-    textLayers.map((layer, i) => [layer, i]).reverse().forEach(([layer, layerIndex]) => {
-      const isPrimary = layer.id === selectedTextLayerId;
-      const isMulti = !isPrimary && selectedTextLayerIds.has(layer.id);
+    // Only the selected layer's content/font/color/follow editor lives here;
+    // the per-layer list (toggle, opacity, type) is in the top-bar dropdowns.
+    [getSelectedTextLayer()].forEach(layer => {
       const row = document.createElement('div');
       row.className = 'control-row text-layer-row' + (layer.enabled ? ' row-active' : '');
       row.style.setProperty('--row-color', '#d8c8f0');
-
-      const selectBtn = document.createElement('button');
-      selectBtn.type = 'button';
-      let btnClass = 'text-layer-select';
-      if (isPrimary) btnClass += ' active';
-      else if (isMulti) btnClass += ' multi-selected';
-      selectBtn.className = btnClass;
-      selectBtn.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="#fff" stroke="#000"/><path d="M9.5 1.5v3h3" fill="#dfdfdf" stroke="#000"/><text x="8" y="12.6" text-anchor="middle" font-size="' + (layerIndex >= 9 ? 6 : 7.5) + '" font-family="Arial,sans-serif" font-weight="bold" fill="#000">' + (layerIndex + 1) + '</text></svg>';
-      selectBtn.title = (isPrimary ? 'Selected: ' : 'Select: ') + layer.label + ' (Shift+click to multi-select)';
-      selectBtn.setAttribute('aria-label', 'Select ' + layer.label);
-      selectBtn.addEventListener('click', e => {
-        if (e.shiftKey) {
-          // Shift+click: toggle this layer in multi-selection
-          if (isPrimary) return; // can't deselect primary via shift-click, use regular click on another
-          if (selectedTextLayerIds.has(layer.id)) {
-            selectedTextLayerIds.delete(layer.id);
-          } else {
-            selectedTextLayerIds.add(layer.id);
-          }
-          renderTextLayerList();
-        } else {
-          if (selectAndSyncTextLayer(layer.id)) scheduleRender();
-        }
-      });
 
       const fontSelect = document.createElement('select');
       fontSelect.className = 'text-layer-font-select';
@@ -2094,15 +2080,6 @@
       textInput.addEventListener('input', () => {
         layer.content = textInput.value;
         scheduleRender();
-      });
-
-      const blendSelect = document.createElement('select');
-      blendSelect.className = 'text-layer-blend-select';
-      blendSelect.title = 'Blend mode for ' + layer.label;
-      syncSelectOptionsFromTemplate(blendSelect, 'text-blend', layer.blendMode);
-      blendSelect.addEventListener('change', () => {
-        layer.blendMode = blendSelect.value;
-        ensureSingleTextLayerSelectedAndSynced(layer.id);
       });
 
       const colorInput = document.createElement('input');
@@ -2219,95 +2196,225 @@
       lineOpts.append('Weight', weightInput, weightVal, 'Color', lineColor);
       followPanel.append(drawBtn, closeBtn, clearBtn, sideSelect, printLabel, lineOpts);
 
-      const hideBtn = document.createElement('button');
-      hideBtn.type = 'button';
-      hideBtn.className = 'btn95 text-layer-icon-btn text-layer-hide-btn';
-      hideBtn.innerHTML = layer.enabled
-        ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.4-4 7-4 7 4 7 4-2.4 4-7 4-7-4-7-4Z" fill="none" stroke="#000" stroke-width="1.2"/><circle cx="8" cy="8" r="2.1" fill="#000"/></svg>'
-        : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.4-4 7-4 7 4 7 4-2.4 4-7 4-7-4-7-4Z" fill="none" stroke="#000" stroke-width="1.2"/><circle cx="8" cy="8" r="2.1" fill="#000"/><path d="M2 14 14 2" stroke="#000" stroke-width="1.4"/></svg>';
-      hideBtn.title = layer.enabled ? ('Hide ' + layer.label) : ('Show ' + layer.label);
-      hideBtn.setAttribute('aria-label', hideBtn.title);
-      hideBtn.addEventListener('click', () => {
+      row.appendChild(fontSelect);
+      row.appendChild(textInput);
+      row.appendChild(colorInput);
+      row.appendChild(followBtn);
+      row.appendChild(followPanel);
+      row.appendChild(orientRow);
+      container.appendChild(row);
+    });
+    renderLayerMenus();
+    updateFollowButtons();
+  }
+
+  function deleteTextLayer(layerId) {
+    if (textLayers.length === 1) return;
+    const idx = textLayers.findIndex(entry => entry.id === layerId);
+    if (idx === -1) return;
+    textLayers.splice(idx, 1);
+    selectedTextLayerIds.delete(layerId);
+    if (selectedTextLayerId === layerId) {
+      const fallback = textLayers[Math.min(idx, textLayers.length - 1)];
+      selectedTextLayerId = fallback.id;
+      if (!selectedTextLayerIds.has(selectedTextLayerId)) {
+        selectedTextLayerIds = new Set([selectedTextLayerId]);
+      }
+      syncTextControlsFromSelectedLayer();
+    }
+    renderTextLayerList();
+    scheduleRender();
+  }
+
+  // ---------- Layer dropdowns (Label / Sleeve / TEXT / FX) ----------
+  const PAPER_ICON = n => '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="#fff" stroke="#000"/><path d="M9.5 1.5v3h3" fill="#dfdfdf" stroke="#000"/><text x="8" y="12.6" text-anchor="middle" font-size="' + (n >= 10 ? 6 : 7.5) + '" font-family="Arial,sans-serif" font-weight="bold" fill="#000">' + n + '</text></svg>';
+  const LAYER_MENU_KINDS = { label: ['text', 'fx'], sleeve: ['text', 'fx'], text: ['text'], fx: ['fx'] };
+  let openLayerMenu = null;
+
+  function fxLayerToggles() {
+    return Array.from(document.querySelectorAll('.controls-col:not(.text-settings-col) .item-toggle[data-target]'))
+      .filter(btn => $(btn.dataset.target) && $(btn.dataset.target).type === 'range' && !btn.closest('.sub-group'));
+  }
+
+  function makeLayerToggle(on, label, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn95 layer-dd-toggle' + (on ? ' active' : '');
+    b.textContent = on ? 'On' : 'Off';
+    b.title = (on ? 'Turn off ' : 'Turn on ') + label;
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function makeLayerIcon(n, label, active, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'text-layer-select layer-dd-icon' + (active ? ' active' : '');
+    b.innerHTML = PAPER_ICON(n);
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function makeLayerSlider(value, label, onInput, min = 0, max = 100) {
+    const wrap = document.createElement('span');
+    wrap.className = 'layer-dd-opacity';
+    const r = document.createElement('input');
+    r.type = 'range';
+    r.min = String(min);
+    r.max = String(max);
+    r.value = String(value);
+    r.title = label;
+    r.setAttribute('aria-label', label);
+    const v = document.createElement('span');
+    v.textContent = value;
+    r.addEventListener('input', () => { v.textContent = r.value; onInput(Number(r.value)); });
+    wrap.append(r, v);
+    return wrap;
+  }
+
+  function appendTextLayerMenuItems(menu) {
+    const header = document.createElement('div');
+    header.className = 'dropdown-header';
+    header.textContent = 'Text layers';
+    menu.appendChild(header);
+    textLayers.map((layer, i) => [layer, i]).reverse().forEach(([layer, i]) => {
+      const row = document.createElement('div');
+      row.className = 'layer-dd-row' + (layer.enabled ? ' on' : '');
+      const icon = makeLayerIcon(i + 1, 'Select ' + layer.label + ' (Shift+click to multi-select)', layer.id === selectedTextLayerId, e => {
+        if (e.shiftKey) {
+          if (layer.id === selectedTextLayerId) return;
+          if (selectedTextLayerIds.has(layer.id)) selectedTextLayerIds.delete(layer.id);
+          else selectedTextLayerIds.add(layer.id);
+          renderTextLayerList();
+        } else if (selectAndSyncTextLayer(layer.id)) {
+          scheduleRender();
+        }
+      });
+      if (layer.id !== selectedTextLayerId && selectedTextLayerIds.has(layer.id)) icon.classList.add('multi-selected');
+      const toggle = makeLayerToggle(layer.enabled, layer.label, () => {
         layer.enabled = !layer.enabled;
         renderTextLayerList();
         scheduleRender();
       });
-
-      const deleteBtn = document.createElement('button');
-      deleteBtn.type = 'button';
-      deleteBtn.className = 'btn95 text-layer-icon-btn text-layer-del-btn';
-      deleteBtn.textContent = 'Delete';
-      deleteBtn.title = 'Delete ' + layer.label;
-      deleteBtn.setAttribute('aria-label', deleteBtn.title);
-      deleteBtn.disabled = textLayers.length === 1;
-      deleteBtn.addEventListener('click', () => {
-        if (textLayers.length === 1) return;
-        const idx = textLayers.findIndex(entry => entry.id === layer.id);
-        if (idx === -1) return;
-        textLayers.splice(idx, 1);
-        selectedTextLayerIds.delete(layer.id);
-        if (selectedTextLayerId === layer.id) {
-          const fallback = textLayers[Math.min(idx, textLayers.length - 1)];
-          selectedTextLayerId = fallback.id;
-          if (!selectedTextLayerIds.has(selectedTextLayerId)) {
-            selectedTextLayerIds = new Set([selectedTextLayerId]);
-          }
-          syncTextControlsFromSelectedLayer();
-        }
-        renderTextLayerList();
+      const opacity = makeLayerSlider(layer.opacity, 'Opacity for ' + layer.label, v => {
+        layer.opacity = v;
+        if (layer.id === selectedTextLayerId) setControlValue('text-opacity', v);
         scheduleRender();
       });
-
-      row.appendChild(selectBtn);
-      row.appendChild(hideBtn);
-      row.appendChild(fontSelect);
-      row.appendChild(textInput);
-      row.appendChild(blendSelect);
-      row.appendChild(colorInput);
-      row.appendChild(followBtn);
-      const dupBtn = document.createElement('button');
-      dupBtn.type = 'button';
-      dupBtn.className = 'btn95 text-layer-icon-btn text-layer-dup-btn';
-      dupBtn.textContent = 'Duplicate';
-      dupBtn.title = 'Duplicate ' + layer.label;
-      dupBtn.setAttribute('aria-label', dupBtn.title);
-      dupBtn.addEventListener('click', () => duplicateTextLayer(layer.id));
-
-      row.appendChild(dupBtn);
-      row.appendChild(deleteBtn);
-      row.appendChild(followPanel);
-      row.appendChild(orientRow);
-
-      // Swipe left on the layer row to reveal Delete; swipe right to hide it.
-      let swipe = null;
-      row.addEventListener('pointerdown', e => {
-        swipe = { x: e.clientX, y: e.clientY };
+      const blend = document.createElement('select');
+      blend.className = 'text-layer-blend-select';
+      blend.title = 'Type for ' + layer.label;
+      syncSelectOptionsFromTemplate(blend, 'text-blend', layer.blendMode);
+      blend.addEventListener('change', () => {
+        layer.blendMode = blend.value;
+        ensureSingleTextLayerSelectedAndSynced(layer.id);
       });
-      row.addEventListener('pointerup', e => {
-        if (!swipe) return;
-        const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
-        swipe = null;
-        if (Math.abs(dx) < 40 || Math.abs(dy) > Math.abs(dx) / 2) return;
-        row.classList.toggle('swiped', dx < 0);
-      });
-      row.addEventListener('pointercancel', () => { swipe = null; });
-      container.appendChild(row);
+      const dup = document.createElement('button');
+      dup.type = 'button';
+      dup.className = 'btn95 layer-dd-mini';
+      dup.textContent = '\u29C9';
+      dup.title = 'Duplicate ' + layer.label;
+      dup.addEventListener('click', () => duplicateTextLayer(layer.id));
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn95 layer-dd-mini';
+      del.textContent = '\u00D7';
+      del.title = 'Delete ' + layer.label;
+      del.disabled = textLayers.length === 1;
+      del.addEventListener('click', () => deleteTextLayer(layer.id));
+      row.append(icon, toggle, opacity, blend, dup, del);
+      menu.appendChild(row);
     });
-    updateFollowButtons();
+    const add = document.createElement('div');
+    add.className = 'dropdown-item layer-dd-add';
+    add.textContent = '+ Add text layer';
+    add.addEventListener('click', addTextLayer);
+    menu.appendChild(add);
   }
 
-  // Scroll the add-layer row just out of view; pulling down reveals it.
-  function hideAddLayerRow() {
-    const list = $('text-layer-list');
-    let el = list && list.parentElement;
-    while (el && el !== document.documentElement) {
-      const oy = getComputedStyle(el).overflowY;
-      if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight) {
-        el.scrollTop += list.getBoundingClientRect().top - el.getBoundingClientRect().top;
-        return;
-      }
-      el = el.parentElement;
+  function appendFxLayerMenuItems(menu) {
+    const header = document.createElement('div');
+    header.className = 'dropdown-header';
+    header.textContent = 'FX layers';
+    menu.appendChild(header);
+    const toggles = fxLayerToggles();
+    const active = toggles.filter(b => b.classList.contains('active'));
+    active.forEach((btn, i) => {
+      const id = btn.dataset.target;
+      const input = $(id);
+      const name = btn.textContent.trim();
+      const row = document.createElement('div');
+      row.className = 'layer-dd-row on';
+      const icon = makeLayerIcon(i + 1, name, false, () => {
+        const target = input.closest('.control-row');
+        if (target) target.scrollIntoView({ block: 'nearest' });
+      });
+      const label = document.createElement('span');
+      label.className = 'layer-dd-name';
+      label.textContent = name;
+      const toggle = makeLayerToggle(true, name, () => btn.click());
+      const amount = makeLayerSlider(input.value, 'Amount for ' + name, v => {
+        input.value = v;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }, Number(input.min), Number(input.max));
+      row.append(icon, toggle, amount, label);
+      menu.appendChild(row);
+    });
+    const inactive = toggles.filter(b => !b.classList.contains('active'));
+    if (inactive.length) {
+      const add = document.createElement('select');
+      add.className = 'layer-dd-add-select';
+      add.title = 'Add FX layer';
+      const first = document.createElement('option');
+      first.value = '';
+      first.textContent = '+ Add FX layer\u2026';
+      add.appendChild(first);
+      inactive.forEach(btn => {
+        const o = document.createElement('option');
+        o.value = btn.dataset.target;
+        o.textContent = btn.textContent.trim();
+        add.appendChild(o);
+      });
+      add.addEventListener('change', () => {
+        const btn = document.querySelector('.item-toggle[data-target="' + add.value + '"]');
+        if (btn) btn.click();
+      });
+      menu.appendChild(add);
     }
+  }
+
+  function renderLayerMenus() {
+    document.querySelectorAll('.layer-dd').forEach(dd => {
+      const menu = dd.querySelector('.layer-dd-menu');
+      if (!menu || menu.hidden) return;
+      menu.innerHTML = '';
+      LAYER_MENU_KINDS[dd.dataset.kind].forEach(kind => {
+        if (kind === 'text') appendTextLayerMenuItems(menu);
+        else appendFxLayerMenuItems(menu);
+      });
+    });
+  }
+
+  function setLayerMenuOpen(dd, open) {
+    const menu = dd.querySelector('.layer-dd-menu');
+    menu.hidden = !open;
+    dd.querySelector('button').setAttribute('aria-expanded', open ? 'true' : 'false');
+    openLayerMenu = open ? dd : (openLayerMenu === dd ? null : openLayerMenu);
+    if (open) renderLayerMenus();
+  }
+
+  function closeLayerMenus() {
+    document.querySelectorAll('.layer-dd').forEach(dd => setLayerMenuOpen(dd, false));
+  }
+
+  function toggleLayerMenu(kind) {
+    const dd = document.querySelector('.layer-dd[data-kind="' + kind + '"]');
+    const willOpen = dd.querySelector('.layer-dd-menu').hidden;
+    document.querySelectorAll('.layer-dd').forEach(other => { if (other !== dd) setLayerMenuOpen(other, false); });
+    setLayerMenuOpen(dd, willOpen);
   }
 
   function duplicateTextLayer(layerId) {
@@ -3989,16 +4096,21 @@
     $('fd-diary').addEventListener('click', ()=>{ closeFileMenu(); openDiary(); });
     $('fd-off').addEventListener('click', ()=>{ closeFileMenu(); turnAllOff(); });
     $('fd-reset').addEventListener('click', ()=>{ closeFileMenu(); resetAll(); });
-    $('tab-label').addEventListener('click', ()=>switchDoc('label'));
-    $('tab-sleeve').addEventListener('click', ()=>switchDoc('sleeve'));
-    $('tab-combined').addEventListener('click', ()=>switchDoc('combined'));
+    $('tab-label').addEventListener('click', ()=>{ switchDoc('label'); toggleLayerMenu('label'); });
+    $('tab-sleeve').addEventListener('click', ()=>{ switchDoc('sleeve'); toggleLayerMenu('sleeve'); });
+    $('tab-combined').addEventListener('click', ()=>{ switchDoc('combined'); closeLayerMenus(); });
+    document.addEventListener('pointerdown', e=>{ if(!e.target.closest('.layer-dd')) closeLayerMenus(); });
+    // Keep open FX/Text dropdowns in sync with changes made elsewhere (toggles, randomize, reset).
+    document.addEventListener('click', e=>{
+      if(e.target.closest('.item-toggle, #btn-randomize, #btn-reset, #fd-reset, #fd-off')) setTimeout(renderLayerMenus, 0);
+    });
     $('slide-slider').addEventListener('input', ()=>{ if(docMode === 'combined'){ buildCombined(true); scheduleRender(); } });
     ['text','fx'].forEach(mode=>{
       $('mode-' + mode + '-btn').addEventListener('click', ()=>{
         document.body.classList.toggle('mobile-text-mode', mode === 'text');
         $('mode-text-btn').classList.toggle('active', mode === 'text');
         $('mode-fx-btn').classList.toggle('active', mode === 'fx');
-        if (mode === 'text') hideAddLayerRow();
+        toggleLayerMenu(mode);
       });
     });
     $('file-input').addEventListener('change', e=>{
@@ -4007,7 +4119,6 @@
     });
 
     // Text overlay controls
-    $('text-layer-add-btn').addEventListener('click', addTextLayer);
     $('text-color').addEventListener('input',    ()=>{ syncSelectedTextLayerFromControls(); renderTextLayerList(); scheduleRender(); });
 
     ['text-size','text-scale-x','text-scale-y','text-rotation','text-opacity',...TEXT_DISTORT_IDS].forEach(id=>{

@@ -183,13 +183,19 @@
   /* Full 12" record behind the 4" label (label diameter = 1/3 of the record) so zooming out gives context. */
   .record-clip{ position:absolute; inset:0; overflow:hidden; pointer-events:none; display:none; align-items:center; justify-content:center; }
   body.label-doc .record-clip{ display:flex; }
+  /* Smooth matrix runoff around the label (33%-40% of the radius), grooves 40%-96%, plain rim beyond. */
   .record-backdrop{
-    flex-shrink:0; border-radius:50%; transform-origin:center center;
+    flex-shrink:0; border-radius:50%; transform-origin:center center; position:relative;
     background:
-      repeating-radial-gradient(circle closest-side, rgba(255,255,255,0) 0, rgba(255,255,255,0) 8px, rgba(255,255,255,0.10) 8px, rgba(255,255,255,0.10) 10px),
-      radial-gradient(circle closest-side, transparent 0, transparent 2.4%, #0c0c0c 2.5%, #0c0c0c 100%);
-    -webkit-mask:radial-gradient(circle closest-side, transparent 0, transparent 2.4%, #000 2.5%);
-    mask:radial-gradient(circle closest-side, transparent 0, transparent 2.4%, #000 2.5%);
+      radial-gradient(circle closest-side, transparent 0, transparent 33%, rgba(255,255,255,0.07) 33.4%, transparent 34.5%, transparent 39.4%, rgba(255,255,255,0.09) 39.8%, transparent 40.4%),
+      radial-gradient(circle closest-side, transparent 0, transparent 96%, rgba(255,255,255,0.08) 96.3%, transparent 97.2%),
+      #0c0c0c;
+  }
+  .record-backdrop::before{
+    content:''; position:absolute; inset:0; border-radius:50%;
+    background:repeating-radial-gradient(circle closest-side, rgba(255,255,255,0) 0, rgba(255,255,255,0) 8px, rgba(255,255,255,0.10) 8px, rgba(255,255,255,0.10) 10px);
+    -webkit-mask:radial-gradient(circle closest-side, transparent 0, transparent 40.5%, #000 41%, #000 95.5%, transparent 96%);
+    mask:radial-gradient(circle closest-side, transparent 0, transparent 40.5%, #000 41%, #000 95.5%, transparent 96%);
   }
   #preview-canvas{ position:relative; z-index:1; max-width:100%; max-height:100%; image-rendering:auto; transform-origin:center center; flex-shrink:0; }
   #preview-canvas.text-drag-ready{ cursor:move; }
@@ -3276,6 +3282,10 @@
       return;
     }
     renderToCanvas(workingCanvas, previewCanvas, getOpts());
+    if(docMode === 'label'){
+      const pc = previewCanvas.getContext('2d');
+      addLabelTexture(pc, previewCanvas.width/2, previewCanvas.height/2, previewCanvas.width/2);
+    }
     sizeRecordBackdrop();
     if(followDrawing) drawFollowGuide(previewCanvas.getContext('2d'), previewCanvas.width, previewCanvas.height);
   }
@@ -3859,6 +3869,24 @@
     }
     jc.restore();
   }
+  // Pressed ring around the spindle hole, like the raised centre ring on a real label, plus faint paper grain.
+  function addLabelTexture(c, cx, cy, lr){
+    c.save();
+    c.beginPath(); c.arc(cx, cy, lr, 0, Math.PI*2); c.clip();
+    const rr = lr * 0.33, lw = Math.max(1, lr * 0.012), o = lw * 0.9;
+    c.lineWidth = lw;
+    c.strokeStyle = 'rgba(0,0,0,0.28)';
+    c.beginPath(); c.arc(cx + o*0.6, cy + o*0.6, rr, 0, Math.PI*2); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.55)';
+    c.beginPath(); c.arc(cx - o*0.6, cy - o*0.6, rr, 0, Math.PI*2); c.stroke();
+    // soft raised-plateau shading inside the ring
+    const g = c.createLinearGradient(cx-rr, cy-rr, cx+rr, cy+rr);
+    g.addColorStop(0,'rgba(255,255,255,0.10)');
+    g.addColorStop(1,'rgba(0,0,0,0.10)');
+    c.fillStyle = g;
+    c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI*2); c.fill();
+    c.restore();
+  }
   // A touch of age on the printed label: faint grain, a worn rim and a soft diagonal sheen.
   function addLabelWear(c, cx, cy, lr){
     c.save();
@@ -3903,11 +3931,17 @@
     c.fillStyle = '#0c0c0c';
     c.beginPath(); c.arc(cx,cy,vr,0,Math.PI*2); c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = Math.max(1, S*0.002);
-    for(let r = vr*0.38; r < vr*0.97; r += vr*0.045){
+    // Smooth runoff just outside the label, then grooves, then a plain rim.
+    for(let r = vr*0.41; r < vr*0.96; r += vr*0.045){
       c.beginPath(); c.arc(cx,cy,r,0,Math.PI*2); c.stroke();
+    }
+    c.strokeStyle = 'rgba(255,255,255,0.1)';
+    for(const f of [0.345, 0.40, 0.965]){
+      c.beginPath(); c.arc(cx,cy,vr*f,0,Math.PI*2); c.stroke();
     }
     const lr = S * (4 / 12.375) / 2;
     c.drawImage(label, cx-lr, cy-lr, lr*2, lr*2);
+    addLabelTexture(c, cx, cy, lr);
     addLabelWear(c, cx, cy, lr);
     // Open the die-cut window a few px wider than the label so the vinyl shows in a thin ring around it.
     const gap = Math.max(4, S * 0.007);

@@ -462,7 +462,7 @@
     .layer-dd[data-kind=text] .layer-dd-menu{ left:50%; right:auto; transform:translateX(-50%); width:min(360px, calc(100% - 8px)); box-sizing:border-box; }
   }
   .layer-dd-menu[hidden]{ display:none; }
-  .layer-dd-row{ display:flex; align-items:center; gap:4px; padding:2px 0; }
+  .layer-dd-row{ display:flex; align-items:center; gap:4px; padding:2px 0; touch-action:pan-y; }
   .layer-dd-row:not(.on) .layer-dd-opacity{ opacity:.55; }
   .layer-dd-toggle{ min-width:34px; padding:2px 4px; font-size:11px; }
   .layer-dd-toggle.active{ font-weight:bold; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
@@ -536,10 +536,8 @@
     <div class="toolbar">
       <button class="btn95" id="btn-randomize">Randomize</button>
       <button class="btn95" id="btn-reset">Reset</button>
-      <select id="sleeve-color" class="bg-select" aria-label="Blank sleeve color" title="Blank sleeve color" hidden>
-        <option value="#ffffff">Sleeve: White</option>
-        <option value="#141414">Sleeve: Black</option>
-      </select>
+      <button type="button" class="btn95" id="sleeve-color" value="#ffffff" title="Blank sleeve color: click to switch between white and black" hidden>Sleeve: White</button>
+      <button type="button" class="btn95" id="sleeve-hole" aria-pressed="true" title="Toggle the die-cut center hole" hidden>Hole: Yes</button>
       <div class="zoom-control" id="slide-control" hidden>
         <span>Slide</span>
         <input type="range" id="slide-slider" min="0" max="100" step="1" value="19" aria-label="Record slide-out">
@@ -2434,6 +2432,45 @@
   const PAPER_ICON = n => '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="#fff" stroke="#000"/><path d="M9.5 1.5v3h3" fill="#dfdfdf" stroke="#000"/><text x="8" y="12.6" text-anchor="middle" font-size="' + (n >= 10 ? 6 : 7.5) + '" font-family="Arial,sans-serif" font-weight="bold" fill="#000">' + n + '</text></svg>';
   let openLayerMenu = null;
 
+  // Swipe a layer row left to delete it (all layer dropdowns share these rows).
+  function attachSwipeToDelete(row, canDelete, onDelete) {
+    let sx = 0, sy = 0, id = null, dx = 0, swiping = false;
+    const reset = () => { row.style.transition = 'transform .15s'; row.style.transform = ''; row.style.opacity = ''; };
+    row.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || !canDelete() || e.target.closest('input[type=range], select')) return;
+      sx = e.clientX; sy = e.clientY; id = e.pointerId; dx = 0; swiping = false;
+      row.style.transition = 'none';
+    });
+    row.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return;
+      const mx = e.clientX - sx, my = e.clientY - sy;
+      if (!swiping) {
+        if (Math.abs(mx) < 8 || Math.abs(mx) < Math.abs(my) * 1.5) return;
+        swiping = true;
+        try { row.setPointerCapture(id); } catch (_) {}
+      }
+      dx = Math.min(0, mx);
+      row.style.transform = 'translateX(' + dx + 'px)';
+      row.style.opacity = String(Math.max(0.3, 1 + dx / (row.offsetWidth || 300)));
+    });
+    const end = e => {
+      if (e.pointerId !== id) return;
+      id = null;
+      if (!swiping) return;
+      swiping = false;
+      if (e.type === 'pointerup' && dx < -Math.max(70, row.offsetWidth * 0.35)) {
+        row.style.transition = 'transform .15s, opacity .15s';
+        row.style.transform = 'translateX(-100%)';
+        row.style.opacity = '0';
+        setTimeout(onDelete, 140);
+      } else {
+        reset();
+      }
+    };
+    row.addEventListener('pointerup', end);
+    row.addEventListener('pointercancel', end);
+  }
+
   function makeLayerToggle(on, label, onClick) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -2524,6 +2561,7 @@
       del.disabled = textLayers.length === 1;
       del.addEventListener('click', () => deleteTextLayer(layer.id));
       row.append(icon, toggle, opacity, blend, dup, del);
+      attachSwipeToDelete(row, () => textLayers.length > 1, () => deleteTextLayer(layer.id));
       menu.appendChild(row);
     });
     const add = document.createElement('div');
@@ -3445,11 +3483,13 @@
   const LABEL_HOLE_RATIO = 7.24 / 101.6;
   // 12.375" square sleeve with a die-cut window (3.75") showing the center label.
   const SLEEVE_HOLE_RATIO = 3.75 / 12.375;
+  let sleeveHole = true;
   let docMode = 'label';
   function applyLabelMask(ctx, w, h){
     const r = Math.min(w,h)/2;
     ctx.save();
     if(docMode === 'sleeve'){
+      if(!sleeveHole){ ctx.restore(); return; }
       ctx.globalCompositeOperation = 'destination-out';
       ctx.beginPath();
       ctx.arc(w/2, h/2, r*SLEEVE_HOLE_RATIO, 0, Math.PI*2);
@@ -4173,11 +4213,13 @@
     const jc = jacket.getContext('2d');
     jc.drawImage(sleeve, 0, 0, S, S);
     addJacketTexture(jc, S, S/2, S/2, vr);
-    jc.globalCompositeOperation = 'destination-out';
-    jc.beginPath(); jc.arc(S/2, S/2, holeR, 0, Math.PI*2); jc.fill();
+    if(sleeveHole){
+      jc.globalCompositeOperation = 'destination-out';
+      jc.beginPath(); jc.arc(S/2, S/2, holeR, 0, Math.PI*2); jc.fill();
+    }
     // Shadow the jacket's edge casts down onto the label/vinyl, so it reads as sitting above them.
     c.save();
-    c.beginPath(); c.arc(S/2, S/2, holeR, 0, Math.PI*2); c.clip();
+    c.beginPath(); c.arc(S/2, S/2, sleeveHole ? holeR : 0, 0, Math.PI*2); c.clip();
     c.shadowColor = 'rgba(0,0,0,0.6)';
     c.shadowBlur = Math.max(6, S * 0.018);
     c.shadowOffsetX = S * 0.004; c.shadowOffsetY = S * 0.007;
@@ -4186,7 +4228,7 @@
     c.drawImage(jacket, 0, 0);
     // Thin light rim on the cut edge for a hint of paper thickness.
     c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = Math.max(1, S * 0.002);
-    c.beginPath(); c.arc(S/2, S/2, holeR + c.lineWidth/2, 0, Math.PI*2); c.stroke();
+    if(sleeveHole){ c.beginPath(); c.arc(S/2, S/2, holeR + c.lineWidth/2, 0, Math.PI*2); c.stroke(); }
     // Drop shadow-ish edge of the sleeve
     c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = Math.max(1, S*0.003);
     c.strokeRect(0,0,S,S);
@@ -4405,6 +4447,7 @@
     document.body.classList.toggle('combined-mode', mode === 'combined');
     $('slide-control').hidden = mode !== 'combined';
     $('sleeve-color').hidden = mode !== 'sleeve';
+    $('sleeve-hole').hidden = mode !== 'sleeve';
     $('canvas-panel').classList.add('checker');
     document.body.classList.toggle('label-doc', mode === 'label');
     if(mode === 'combined') $('status-dims').textContent = combinedCanvas.width+' × '+combinedCanvas.height+' px';
@@ -4557,13 +4600,23 @@
     $('fd-load').addEventListener('click', ()=>{ closeFileMenu(); promptForImageFile(); });
     $('fd-diary').addEventListener('click', ()=>{ closeFileMenu(); openDiary(); });
     $('fd-off').addEventListener('click', ()=>{ closeFileMenu(); turnAllOff(); });
-    $('sleeve-color').addEventListener('change', ()=>{
+    $('sleeve-color').addEventListener('click', ()=>{
+      const btn = $('sleeve-color'), black = btn.value === '#ffffff';
+      btn.value = black ? '#141414' : '#ffffff';
+      btn.textContent = black ? 'Sleeve: Black' : 'Sleeve: White';
       const c = document.createElement('canvas');
       c.width = c.height = 1200;
       const x = c.getContext('2d');
       x.fillStyle = $('sleeve-color').value;
       x.fillRect(0,0,c.width,c.height);
       setImage(c, null, { isDefault: false });
+    });
+    $('sleeve-hole').addEventListener('click', ()=>{
+      sleeveHole = !sleeveHole;
+      $('sleeve-hole').textContent = 'Hole: ' + (sleeveHole ? 'Yes' : 'No');
+      $('sleeve-hole').setAttribute('aria-pressed', String(sleeveHole));
+      combinedParts = null;
+      scheduleRender();
     });
     $('fd-reset').addEventListener('click', ()=>{ closeFileMenu(); resetAll(); });
     $('tab-label').addEventListener('click', ()=>{ const was = docMode === 'label'; switchDoc('label'); if(was) toggleLayerMenu('label'); else closeLayerMenus(); });

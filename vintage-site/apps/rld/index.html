@@ -3865,9 +3865,9 @@
     jc.fillRect(0,0,S,S);
     const lw = Math.max(2, S*0.012);
     jc.lineWidth = lw;
-    jc.strokeStyle = 'rgba(255,255,255,0.10)';
+    jc.strokeStyle = 'rgba(255,255,255,0.01)';
     jc.beginPath(); jc.arc(cx, cy, vr, 0, Math.PI*2); jc.stroke();
-    jc.strokeStyle = 'rgba(0,0,0,0.07)';
+    jc.strokeStyle = 'rgba(0,0,0,0.007)';
     jc.lineWidth = lw*0.5;
     jc.beginPath(); jc.arc(cx, cy, vr - lw, 0, Math.PI*2); jc.stroke();
     let g = jc.createLinearGradient(0,0,S,S);
@@ -3878,7 +3878,7 @@
     const e = S*0.05;
     for(const [x0,y0,x1,y1,rx,ry,rw,rh] of [[0,0,e,0,0,0,e,S],[S,0,S-e,0,S-e,0,e,S],[0,0,0,e,0,0,S,e],[0,S,0,S-e,0,S-e,S,e]]){
       g = jc.createLinearGradient(x0,y0,x1,y1);
-      g.addColorStop(0,'rgba(235,225,205,0.28)');
+      g.addColorStop(0,'rgba(235,225,205,0.028)');
       g.addColorStop(1,'rgba(235,225,205,0)');
       jc.fillStyle = g; jc.fillRect(rx,ry,rw,rh);
     }
@@ -3928,7 +3928,7 @@
     c.fillRect(cx-lr, cy-lr, lr*2, lr*2);
     let g = c.createRadialGradient(cx, cy, lr*0.82, cx, cy, lr);
     g.addColorStop(0,'rgba(235,225,205,0)');
-    g.addColorStop(1,'rgba(235,225,205,0.12)');
+    g.addColorStop(1,'rgba(235,225,205,0.012)');
     c.fillStyle = g; c.fillRect(cx-lr, cy-lr, lr*2, lr*2);
     g = c.createLinearGradient(cx-lr, cy-lr, cx+lr, cy+lr);
     g.addColorStop(0,'rgba(255,255,255,0.06)');
@@ -4176,8 +4176,14 @@
       setImage(c, null, { isDefault: false });
     });
     $('fd-reset').addEventListener('click', ()=>{ closeFileMenu(); resetAll(); });
-    $('tab-label').addEventListener('click', ()=>{ switchDoc('label'); toggleLayerMenu('label'); });
-    $('tab-sleeve').addEventListener('click', ()=>{ switchDoc('sleeve'); toggleLayerMenu('sleeve'); });
+    // Only open the layer menu when the tab is already the current layer; switching just switches.
+    ['label','sleeve'].forEach(kind=>{
+      $('tab-' + kind).addEventListener('click', ()=>{
+        if(docMode === kind){ toggleLayerMenu(kind); return; }
+        closeLayerMenus();
+        switchDoc(kind);
+      });
+    });
     $('tab-combined').addEventListener('click', ()=>{ switchDoc('combined'); closeLayerMenus(); });
     document.addEventListener('pointerdown', e=>{ if(!e.target.closest('.layer-dd')) closeLayerMenus(); });
     document.addEventListener('click', e=>{

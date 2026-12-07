@@ -3379,6 +3379,8 @@
     ctx.restore();
   }
 
+  const EXPORT_SIZE = 1600;
+  let imgLayer = null, imgSelected = false;
   let renderPending=false;
   let grainSeed=0;
   function scheduleRender(){
@@ -3397,6 +3399,141 @@
       ctx.beginPath(); ctx.arc(S/2, S/2, r, 0, Math.PI*2); ctx.stroke();
     }
     ctx.restore();
+  }
+  // Uploaded photos stay editable: select, drag to move, drag a corner (or scroll) to resize.
+  function imgRect(pw){
+    const w = imgLayer.s * pw, h = w * imgLayer.src.height / imgLayer.src.width;
+    const cx = imgLayer.x * pw, cy = imgLayer.y * pw;
+    return { l: cx - w/2, t: cy - h/2, r: cx + w/2, b: cy + h/2, cx, cy };
+  }
+  function imgHandles(pw){
+    const R = imgRect(pw), m = Math.max(8, pw * 0.02);
+    const cl = (v) => Math.max(m, Math.min(pw - m, v));
+    return [[R.l,R.t],[R.r,R.t],[R.l,R.b],[R.r,R.b]].map(([x,y])=>({ x: cl(x), y: cl(y) }));
+  }
+  function drawImageSelection(ctx){
+    if(!imgLayer || !imgSelected || onboardingActive || docMode === 'combined') return;
+    const pw = previewCanvas.width, R = imgRect(pw), u = Math.max(1, pw / 500);
+    ctx.save();
+    ctx.lineWidth = u;
+    ctx.setLineDash([6*u, 4*u]);
+    ctx.strokeStyle = '#fff'; ctx.strokeRect(R.l, R.t, R.r - R.l, R.b - R.t);
+    ctx.lineDashOffset = 5*u; ctx.strokeStyle = '#000'; ctx.strokeRect(R.l, R.t, R.r - R.l, R.b - R.t);
+    ctx.setLineDash([]);
+    const hs = 5*u;
+    imgHandles(pw).forEach(h=>{
+      ctx.fillStyle = '#fff'; ctx.fillRect(h.x - hs, h.y - hs, hs*2, hs*2);
+      ctx.strokeStyle = '#000'; ctx.strokeRect(h.x - hs, h.y - hs, hs*2, hs*2);
+    });
+    ctx.restore();
+  }
+  function paintImageLayer(target){
+    const c = target.getContext('2d'), w = target.width;
+    c.fillStyle = imgLayer.fill; c.fillRect(0,0,w,target.height);
+    const R = imgRect(w);
+    c.drawImage(imgLayer.src, R.l, R.t, R.r - R.l, R.b - R.t);
+  }
+  function applyImageLayer(final){
+    paintImageLayer(workingCanvas);
+    if(final) paintImageLayer(originalCanvas);
+    scheduleRender();
+  }
+  function initImageEdit(){
+    let drag = null, pinch = null;
+    const touches = new Map();
+    const pt = e=>clientToPreviewCoords(e.clientX, e.clientY);
+    const pinchGeom = ()=>{
+      const [a, b] = [...touches.values()];
+      return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), mx: (a.x + b.x)/2, my: (a.y + b.y)/2 };
+    };
+    previewCanvas.addEventListener('pointerdown', e=>{
+      if(e.button !== 0 || onboardingActive || followDrawing || docMode === 'combined' || !imgLayer) return;
+      const p = pt(e); if(!p) return;
+      if(e.pointerType === 'touch'){
+        touches.set(e.pointerId, p);
+        if(touches.size === 2 && (drag || imgSelected)){
+          const g = pinchGeom();
+          pinch = { d0: g.d, mx: g.mx, my: g.my, x: imgLayer.x, y: imgLayer.y, s: imgLayer.s };
+          if(drag){ imgLayer.x = drag.x; imgLayer.y = drag.y; drag = null; }
+          pinch.x = imgLayer.x; pinch.y = imgLayer.y;
+          imgSelected = true;
+          e.preventDefault();
+          return;
+        }
+        if(touches.size > 1) return;
+      }
+      if(getTextLayoutHit(p.x, p.y)) return;
+      const pw = previewCanvas.width, R = imgRect(pw);
+      let mode = null;
+      if(imgSelected){
+        const hs = Math.max(14, pw * 0.035);
+        if(imgHandles(pw).some(h=>Math.abs(h.x - p.x) <= hs && Math.abs(h.y - p.y) <= hs)) mode = 'resize';
+      }
+      if(!mode && p.x >= R.l && p.x <= R.r && p.y >= R.t && p.y <= R.b) mode = 'move';
+      if(!mode){ imgSelected = false; scheduleRender(); return; }
+      drag = { mode, id: e.pointerId, sx: p.x, sy: p.y, x: imgLayer.x, y: imgLayer.y, s: imgLayer.s,
+        d0: Math.max(1, Math.hypot(p.x - R.cx, p.y - R.cy)), moved: false, wasSelected: imgSelected };
+      imgSelected = true;
+      try{ previewCanvas.setPointerCapture(e.pointerId); }catch(_){}
+      e.preventDefault();
+      scheduleRender();
+    });
+    previewCanvas.addEventListener('pointermove', e=>{
+      if(touches.has(e.pointerId)){
+        const q = pt(e); if(q) touches.set(e.pointerId, q);
+        if(pinch && touches.size >= 2){
+          const g = pinchGeom(), pw = previewCanvas.width;
+          imgLayer.s = clamp(pinch.s * g.d / pinch.d0, 0.1, 8);
+          imgLayer.x = pinch.x + (g.mx - pinch.mx) / pw;
+          imgLayer.y = pinch.y + (g.my - pinch.my) / pw;
+          applyImageLayer(false);
+          return;
+        }
+      }
+      if(!drag || e.pointerId !== drag.id) return;
+      const p = pt(e); if(!p) return;
+      const pw = previewCanvas.width;
+      if(!drag.moved && Math.hypot(p.x - drag.sx, p.y - drag.sy) < 3) return;
+      drag.moved = true;
+      if(drag.mode === 'move'){
+        imgLayer.x = drag.x + (p.x - drag.sx) / pw;
+        imgLayer.y = drag.y + (p.y - drag.sy) / pw;
+      } else {
+        const R = { cx: drag.x * pw, cy: drag.y * pw };
+        imgLayer.s = clamp(drag.s * Math.hypot(p.x - R.cx, p.y - R.cy) / drag.d0, 0.1, 8);
+      }
+      applyImageLayer(false);
+    });
+    const end = e=>{
+      touches.delete(e.pointerId);
+      if(pinch){
+        if(touches.size < 2){
+          pinch = null; touches.clear();
+          applyImageLayer(true);
+          suppressPreviewClickUntil = performance.now() + clickSuppressDelayMillis;
+        }
+        return;
+      }
+      if(!drag || e.pointerId !== drag.id) return;
+      const d = drag; drag = null;
+      if(d.moved){ applyImageLayer(true); suppressPreviewClickUntil = performance.now() + clickSuppressDelayMillis; }
+      else if(d.wasSelected && d.mode === 'move'){ imgSelected = false; scheduleRender(); }
+    };
+    previewCanvas.addEventListener('pointerup', end);
+    previewCanvas.addEventListener('pointercancel', end);
+    previewCanvas.addEventListener('touchmove', e=>{ if(drag && e.cancelable) e.preventDefault(); }, {passive:false});
+    previewCanvas.addEventListener('wheel', e=>{
+      if(!imgLayer || !imgSelected || docMode === 'combined') return;
+      e.preventDefault();
+      imgLayer.s = clamp(imgLayer.s * Math.exp(-e.deltaY * 0.001), 0.1, 8);
+      applyImageLayer(false);
+      clearTimeout(initImageEdit.t);
+      initImageEdit.t = setTimeout(()=>applyImageLayer(true), 200);
+    }, {passive:false});
+    document.addEventListener('keydown', e=>{
+      if(e.key === 'Escape' && imgSelected){ imgSelected = false; scheduleRender(); }
+    });
+    previewCanvas.style.touchAction = 'none';
   }
   function doRender(){
     if(docMode === 'combined'){
@@ -3428,6 +3565,7 @@
     }
     sizeRecordBackdrop();
     if(followDrawing) drawFollowGuide(previewCanvas.getContext('2d'), previewCanvas.width, previewCanvas.height);
+    drawImageSelection(previewCanvas.getContext('2d'));
   }
 
   function clearOnboardingState(){
@@ -3440,14 +3578,17 @@
     const opts = options || {};
     const w0 = source.naturalWidth || source.width;
     const h0 = source.naturalHeight || source.height;
-    // Labels are square artwork: center-crop the source, then cap the size.
+    // Labels and covers are square artwork exported at EXPORT_SIZE: center-crop the source to fit.
     const side0 = Math.min(w0,h0);
     const sx = (w0-side0)/2, sy = (h0-side0)/2;
-    const MAX_DIM = 2400;
-    const w = Math.max(1,Math.round(Math.min(side0,MAX_DIM)));
+    const w = EXPORT_SIZE;
     const h = w;
     originalCanvas.width=w; originalCanvas.height=h;
     originalCanvas.getContext('2d').drawImage(source,sx,sy,side0,side0,0,0,w,h);
+    imgSelected = false;
+    if(opts.layerState) imgLayer = opts.layerState;
+    else if(opts.layer) imgLayer = { src: source, fill: docMode === 'sleeve' ? $('sleeve-color').value : '#ffffff', x: 0.5, y: 0.5, s: w0/side0 };
+    else imgLayer = null;
 
     const PREVIEW_MAX = 700;
     const pscale = Math.min(1, PREVIEW_MAX/Math.max(w,h));
@@ -3533,7 +3674,7 @@
     const reader = new FileReader();
     reader.onload = e=>{
       const img = new Image();
-      img.onload = ()=>{ setImage(img, file.name); };
+      img.onload = ()=>{ setImage(img, file.name, { layer: true }); };
       img.onerror = ()=>{ $('status-main').textContent='Could not load image'; };
       img.src = e.target.result;
     };
@@ -3542,7 +3683,7 @@
 
   function loadDefaultImage(){
     const c = document.createElement('canvas');
-    c.width = c.height = 1200;
+    c.width = c.height = EXPORT_SIZE;
     const x = c.getContext('2d');
     x.fillStyle = docMode === 'sleeve' ? $('sleeve-color').value : '#fff';
     x.fillRect(0,0,c.width,c.height);
@@ -3941,7 +4082,7 @@
     document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
       active[btn.dataset.target] = btn.classList.contains('active');
     });
-    return { orig, values, active, textLayers, selectedTextLayerId,
+    return { orig, imgLayer, values, active, textLayers, selectedTextLayerId,
       selectedTextLayerIds: new Set(selectedTextLayerIds), nextTextLayerNumber, onboarding: onboardingActive,
       zoom: $('zoom-slider').value };
   }
@@ -3959,7 +4100,7 @@
     syncTextControlsFromSelectedLayer();
     $('zoom-slider').value = d.zoom; setZoom(parseInt(d.zoom,10));
     updateAllSpans();
-    setImage(d.orig, null, { isDefault: d.onboarding });
+    setImage(d.orig, null, { isDefault: d.onboarding, layerState: d.imgLayer });
   }
   // Combined view: 12" black vinyl (with the label on it) sliding out of the sleeve.
   const combinedCanvas = document.createElement('canvas');
@@ -4483,7 +4624,7 @@
     $('fd-off').addEventListener('click', ()=>{ closeFileMenu(); turnAllOff(); });
     function fillBlank(hex){
       const c = document.createElement('canvas');
-      c.width = c.height = 1200;
+      c.width = c.height = EXPORT_SIZE;
       const x = c.getContext('2d');
       x.fillStyle = hex;
       x.fillRect(0,0,c.width,c.height);
@@ -4876,6 +5017,7 @@
     });
     $('exit-reset').addEventListener('click', ()=>{ resetAll(); $('exit-overlay').classList.remove('show'); });
     initPicker();
+    initImageEdit();
     $('shift-diary-btn').addEventListener('click', openDiary);
     $('diary-close-btn').addEventListener('click', closeDiary);
     $('diary-overlay').addEventListener('click', e=>{ if(e.target.id === 'diary-overlay') closeDiary(); });

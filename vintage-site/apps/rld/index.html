@@ -2344,7 +2344,15 @@
     menu.hidden = !open;
     dd.querySelector('button').setAttribute('aria-expanded', open ? 'true' : 'false');
     openLayerMenu = open ? dd : (openLayerMenu === dd ? null : openLayerMenu);
-    if (open) renderLayerMenus();
+    if (open) {
+      renderLayerMenus();
+      if (dd.dataset.kind !== 'text') {
+        // Label and Sleeve share one centered position, independent of the tab's own offset.
+        const bar = dd.closest('.doc-tabs').getBoundingClientRect();
+        const w = Math.min(360, bar.width - 8);
+        menu.style.cssText = 'position:fixed;transform:none;right:auto;width:' + w + 'px;top:' + bar.bottom + 'px;left:' + (bar.left + (bar.width - w) / 2) + 'px;';
+      }
+    }
   }
 
   function closeLayerMenus() {

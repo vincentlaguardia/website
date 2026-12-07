@@ -4396,8 +4396,8 @@
       setImage(c, null, { isDefault: false });
     });
     $('fd-reset').addEventListener('click', ()=>{ closeFileMenu(); resetAll(); });
-    $('tab-label').addEventListener('click', ()=>{ switchDoc('label'); toggleLayerMenu('label'); });
-    $('tab-sleeve').addEventListener('click', ()=>{ switchDoc('sleeve'); toggleLayerMenu('sleeve'); });
+    $('tab-label').addEventListener('click', ()=>{ const was = docMode === 'label'; switchDoc('label'); if(was) toggleLayerMenu('label'); else closeLayerMenus(); });
+    $('tab-sleeve').addEventListener('click', ()=>{ const was = docMode === 'sleeve'; switchDoc('sleeve'); if(was) toggleLayerMenu('sleeve'); else closeLayerMenus(); });
     $('tab-combined').addEventListener('click', ()=>{ switchDoc('combined'); closeLayerMenus(); });
     document.addEventListener('pointerdown', e=>{ if(!e.target.closest('.layer-dd')) closeLayerMenus(); });
     document.addEventListener('click', e=>{

@@ -613,7 +613,7 @@
             <span id="dither-levels-val">4</span>
           </div>
           <div class="control-row" style="--row-color:#8FC3E8;">
-            <button type="button" class="item-toggle active" data-target="grain-intensity" data-off="0">Intensity</button>
+            <button type="button" class="item-toggle" data-target="grain-intensity" data-off="0">Intensity</button>
             <input type="range" id="grain-intensity" min="0" max="100" value="35">
             <span id="grain-intensity-val">35</span>
           </div>
@@ -628,7 +628,7 @@
             <span id="scan-intensity-val">40</span>
           </div>
           <div class="control-row" style="--row-color:#3D8080;">
-            <button type="button" class="item-toggle active" data-target="echo-amount" data-off="0">Motion Echo</button>
+            <button type="button" class="item-toggle" data-target="echo-amount" data-off="0">Motion Echo</button>
             <input type="range" id="echo-amount" min="0" max="100" value="50">
             <span id="echo-amount-val">50</span>
           </div>
@@ -3738,7 +3738,7 @@
 
     $('dither-levels').value=4;               setRowActive('dither-levels', false);
 
-    $('grain-intensity').value=35;            setRowActive('grain-intensity', true);
+    $('grain-intensity').value=35;            setRowActive('grain-intensity', false);
     $('grain-size').value=1;                  setRowActive('grain-size', true);
 
     $('scan-intensity').value=40;             setRowActive('scan-intensity', false);
@@ -3751,7 +3751,7 @@
     $('scan-tear-asym').value=0;              setRowActive('scan-tear-asym', true);
     $('scan-vmisalign').value=55;             setRowActive('scan-vmisalign', false);
 
-    $('echo-amount').value=50;                setRowActive('echo-amount', true);
+    $('echo-amount').value=50;                setRowActive('echo-amount', false);
     $('echo-trail').value=40;                 setRowActive('echo-trail', true);
 
     setRowActive('infrared', false);

@@ -4071,6 +4071,91 @@
         x.beginPath(); x.arc(px, py, hr + lw, 0.15*Math.PI, 0.85*Math.PI); x.stroke();
       }
     }
+    // Battle damage: hairline cracks, pockmarks, then spalled chunks with exposed rebar.
+    for(let i=0;i<9;i++){
+      let cx0 = rnd()*w, cy0 = rnd()*h, ang = rnd()*Math.PI*2;
+      const segs = 14 + Math.floor(rnd()*18), step = S*(0.02 + rnd()*0.03);
+      const pts = [[cx0, cy0]];
+      for(let j=0;j<segs;j++){
+        ang += (rnd()-0.5)*1.1;
+        cx0 += Math.cos(ang)*step; cy0 += Math.sin(ang)*step;
+        pts.push([cx0, cy0]);
+      }
+      for(const [off, col, wd] of [[lw*0.8,'rgba(255,255,255,0.14)',lw],[0,'rgba(20,18,16,0.6)',lw*0.9]]){
+        x.strokeStyle = col; x.lineWidth = wd; x.lineJoin = 'round';
+        x.beginPath();
+        pts.forEach(([px,py],j)=>{ j ? x.lineTo(px+off, py+off) : x.moveTo(px+off, py+off); });
+        x.stroke();
+      }
+    }
+    for(let i=0;i<70;i++){
+      const px = rnd()*w, py = rnd()*h, r = S*(0.003 + rnd()*0.009);
+      x.fillStyle = 'rgba(25,23,20,0.55)';
+      x.beginPath(); x.arc(px, py, r, 0, Math.PI*2); x.fill();
+      x.strokeStyle = 'rgba(255,255,255,0.2)'; x.lineWidth = Math.max(1, r*0.3);
+      x.beginPath(); x.arc(px - r*0.15, py - r*0.15, r, 0.1*Math.PI, 0.9*Math.PI); x.stroke();
+    }
+    const spallCount = Math.max(6, Math.round(w*h/(S*S)*4));
+    for(let i=0;i<spallCount;i++){
+      const sx = rnd()*w, sy = rnd()*h, R = S*(0.045 + rnd()*rnd()*0.26);
+      const n = 9 + Math.floor(rnd()*6), stretch = 0.7 + rnd()*0.9;
+      const poly = [];
+      for(let j=0;j<n;j++){
+        const a = j/n*Math.PI*2, rr = R*(0.55 + rnd()*0.6);
+        poly.push([sx + Math.cos(a)*rr*stretch, sy + Math.sin(a)*rr]);
+      }
+      const path = () => { x.beginPath(); poly.forEach(([px,py],j)=> j ? x.lineTo(px,py) : x.moveTo(px,py)); x.closePath(); };
+      x.save();
+      // Lighter broken rim, then the dark recess with a shaded top-left lip
+      path(); x.strokeStyle = 'rgba(235,232,224,0.35)'; x.lineWidth = lw*3; x.lineJoin = 'bevel'; x.stroke();
+      path(); x.clip();
+      let g = x.createLinearGradient(sx - R, sy - R, sx + R, sy + R);
+      g.addColorStop(0,'#35332f'); g.addColorStop(1,'#5d5a54');
+      x.fillStyle = g; x.fillRect(sx - R*2, sy - R*2, R*4, R*4);
+      // exposed aggregate
+      for(let j=0;j<Math.round(R*R/(S*S*0.00012));j++){
+        const gx = sx + (rnd()-0.5)*R*2.2, gy = sy + (rnd()-0.5)*R*2.2, gr = S*(0.002 + rnd()*0.004);
+        x.fillStyle = rnd() < 0.5 ? 'rgba(160,156,148,0.55)' : 'rgba(30,28,25,0.5)';
+        x.beginPath(); x.arc(gx, gy, gr, 0, Math.PI*2); x.fill();
+      }
+      if(R > S*0.07){
+        // rebar: rusted bars crossing the hole, with a tie wire and rust running down the wall
+        const bw = Math.max(2, S*0.013), bars = rnd() < 0.5 ? 2 : 3, skew = (rnd()-0.5)*0.12;
+        for(let j=0;j<bars;j++){
+          const by = sy - R*0.6 + (j + 0.5)/bars*R*1.2;
+          x.save(); x.translate(sx, by); x.rotate(skew);
+          x.fillStyle = '#5a2f1c'; x.fillRect(-R*2, -bw/2, R*4, bw);
+          x.fillStyle = 'rgba(190,100,50,0.75)'; x.fillRect(-R*2, -bw/2, R*4, bw*0.3);
+          x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(-R*2, bw*0.25, R*4, bw*0.25);
+          x.fillStyle = 'rgba(210,150,90,0.5)';
+          for(let t=-R*2; t<R*2; t+=bw*1.8){ x.fillRect(t, -bw/2, bw*0.35, bw); }
+          x.restore();
+        }
+        for(let j=0;j<3;j++){
+          const vx = sx - R*0.5 + (j+0.5)/3*R;
+          x.fillStyle = '#4e2817'; x.fillRect(vx - bw*0.4, sy - R*2, bw*0.8, R*4);
+          x.fillStyle = 'rgba(190,100,50,0.5)'; x.fillRect(vx - bw*0.4, sy - R*2, bw*0.25, R*4);
+        }
+      }
+      x.restore();
+      // inner shadow along the top-left lip
+      x.save(); path(); x.clip();
+      x.strokeStyle = 'rgba(0,0,0,0.5)'; x.lineWidth = lw*5;
+      x.translate(lw*2.5, lw*2.5); path(); x.stroke();
+      x.restore();
+      if(R > S*0.07){
+        x.save();
+        x.translate(sx, sy + R*1.6); x.scale(0.4, 1);
+        const rg = x.createRadialGradient(0, 0, 0, 0, 0, R*1.6);
+        rg.addColorStop(0,'rgba(140,70,35,0.30)'); rg.addColorStop(1,'rgba(140,70,35,0)');
+        x.fillStyle = rg; x.beginPath(); x.arc(0, 0, R*1.6, 0, Math.PI*2); x.fill();
+        x.restore();
+      }
+      // dust and rubble below the break
+      const dg = x.createRadialGradient(sx, sy + R*0.9, 0, sx, sy + R*0.9, R);
+      dg.addColorStop(0,'rgba(0,0,0,0.12)'); dg.addColorStop(1,'rgba(0,0,0,0)');
+      x.fillStyle = dg; x.fillRect(sx - R, sy, R*2, R*2);
+    }
     // Soft top light, darker toward the bottom and edges
     const vg = x.createLinearGradient(0,0,0,h);
     vg.addColorStop(0,'rgba(255,255,255,0.10)'); vg.addColorStop(1,'rgba(0,0,0,0.22)');

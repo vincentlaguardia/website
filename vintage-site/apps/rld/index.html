@@ -1012,9 +1012,23 @@
   // Color inputs open the Color Diary as their picker instead of the native popup.
   let pickerTarget = null;
   function initPicker(){
+    // Inputs ignore pointer events so the OS (e.g. iOS "Colors" sheet) never opens its native picker.
+    const style = document.createElement('style');
+    style.textContent = 'input[type=color]{pointer-events:none}';
+    document.head.appendChild(style);
     document.addEventListener('click', e=>{
-      const t = e.target.closest && e.target.closest('input[type=color]');
-      if(t){ e.preventDefault(); pickerTarget = t; openDiary(); }
+      if(e.target.closest && e.target.closest('.modal-overlay.show')) return;
+      let hit = null;
+      document.querySelectorAll('input[type=color]').forEach(inp=>{
+        const r = inp.getBoundingClientRect();
+        if(r.width && r.height && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) hit = inp;
+      });
+      if(hit){ e.preventDefault(); pickerTarget = hit; openDiary(); }
+    }, true);
+    // Keyboard activation would still open the native popup.
+    document.addEventListener('keydown', e=>{
+      const t = e.target;
+      if(t && t.matches && t.matches('input[type=color]') && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); pickerTarget = t; openDiary(); }
     }, true);
   }
 

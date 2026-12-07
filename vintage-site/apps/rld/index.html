@@ -137,6 +137,7 @@
   .shift-control{ display:flex; align-items:center; gap:6px; }
   .shift-control input[type=color]{ width:28px; height:24px; padding:0; border:2px inset #fff; background:var(--face); cursor:pointer; }
   .shift-control input[type=range]{ width:80px; cursor:pointer; }
+  #unit-btn.active{ font-weight:bold; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
   .shift-control .btn95.active{ font-weight:bold; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
   @media (max-width:768px){
     .file-dd-menu{ right:0; }
@@ -538,6 +539,7 @@
       <button class="btn95" id="btn-reset">Reset</button>
       <button type="button" class="btn95" id="sleeve-color" value="#ffffff" title="Blank sleeve color: click to switch between white and black" hidden>Sleeve: White</button>
       <button type="button" class="btn95" id="sleeve-hole" aria-pressed="true" title="Toggle the die-cut center hole" hidden>Hole: Yes</button>
+      <button type="button" class="btn95" id="unit-btn" aria-pressed="false" title="Edit the sleeve and label together as one design: artwork and text carry through the center hole" hidden>Design as unit</button>
       <div class="zoom-control" id="slide-control" hidden>
         <span>Slide</span>
         <input type="range" id="slide-slider" min="0" max="100" step="1" value="19" aria-label="Record slide-out">
@@ -3484,12 +3486,14 @@
   // 12.375" square sleeve with a die-cut window (3.75") showing the center label.
   const SLEEVE_HOLE_RATIO = 3.75 / 12.375;
   let sleeveHole = true;
+  // Unit mode: the sleeve is the master design; the label is cropped from what shows through the hole.
+  let unitMode = false;
   let docMode = 'label';
   function applyLabelMask(ctx, w, h){
     const r = Math.min(w,h)/2;
     ctx.save();
     if(docMode === 'sleeve'){
-      if(!sleeveHole){ ctx.restore(); return; }
+      if(!sleeveHole || unitMode){ ctx.restore(); return; }
       ctx.globalCompositeOperation = 'destination-out';
       ctx.beginPath();
       ctx.arc(w/2, h/2, r*SLEEVE_HOLE_RATIO, 0, Math.PI*2);
@@ -3511,6 +3515,18 @@
     if(renderPending) return;
     renderPending=true;
     requestAnimationFrame(()=>{ renderPending=false; doRender(); });
+  }
+  // Dashed guides showing where the label, its spindle hole and the sleeve window sit under the artwork.
+  function drawUnitGuide(ctx, S){
+    const lr = S * (4 / 12.375) / 2, holeR = lr + Math.max(4, S * 0.007);
+    ctx.save();
+    ctx.lineWidth = Math.max(1, S * 0.002);
+    ctx.setLineDash([S * 0.012, S * 0.01]);
+    for(const [r, col] of [[holeR, 'rgba(255,255,255,0.85)'], [lr, 'rgba(0,0,0,0.6)'], [lr * LABEL_HOLE_RATIO, 'rgba(0,0,0,0.6)']]){
+      ctx.strokeStyle = col;
+      ctx.beginPath(); ctx.arc(S/2, S/2, r, 0, Math.PI*2); ctx.stroke();
+    }
+    ctx.restore();
   }
   function doRender(){
     if(docMode === 'combined'){
@@ -3534,6 +3550,7 @@
     if(docMode === 'sleeve'){
       const S = previewCanvas.width;
       addJacketTexture(previewCanvas.getContext('2d'), S, S/2, S/2, S * (12 / 12.375) / 2);
+      if(unitMode) drawUnitGuide(previewCanvas.getContext('2d'), S);
     }
     if(docMode === 'label'){
       const pc = previewCanvas.getContext('2d');
@@ -4178,7 +4195,22 @@
   let combinedParts = null;
   function buildCombined(reuse){
     if(!reuse || !combinedParts){
-      combinedParts = { label: renderDocOutput('label'), sleeve: renderDocOutput('sleeve') };
+      if(unitMode){
+        const sl = renderDocOutput('sleeve');
+        const L = Math.round(sl.width * 4 / 12.375);
+        const lab = document.createElement('canvas');
+        lab.width = lab.height = L;
+        const lc = lab.getContext('2d');
+        lc.drawImage(sl, (sl.width - L)/2, (sl.height - L)/2, L, L, 0, 0, L, L);
+        lc.globalCompositeOperation = 'destination-in';
+        lc.beginPath();
+        lc.arc(L/2, L/2, L/2, 0, Math.PI*2);
+        lc.arc(L/2, L/2, L/2 * LABEL_HOLE_RATIO, 0, Math.PI*2, true);
+        lc.fill('evenodd');
+        combinedParts = { label: lab, sleeve: sl };
+      } else {
+        combinedParts = { label: renderDocOutput('label'), sleeve: renderDocOutput('sleeve') };
+      }
       docMode = 'combined';
     }
     const label = combinedParts.label, sleeve = combinedParts.sleeve;
@@ -4213,13 +4245,13 @@
     const jc = jacket.getContext('2d');
     jc.drawImage(sleeve, 0, 0, S, S);
     addJacketTexture(jc, S, S/2, S/2, vr);
-    if(sleeveHole){
+    if(sleeveHole || unitMode){
       jc.globalCompositeOperation = 'destination-out';
       jc.beginPath(); jc.arc(S/2, S/2, holeR, 0, Math.PI*2); jc.fill();
     }
     // Shadow the jacket's edge casts down onto the label/vinyl, so it reads as sitting above them.
     c.save();
-    c.beginPath(); c.arc(S/2, S/2, sleeveHole ? holeR : 0, 0, Math.PI*2); c.clip();
+    c.beginPath(); c.arc(S/2, S/2, (sleeveHole || unitMode) ? holeR : 0, 0, Math.PI*2); c.clip();
     c.shadowColor = 'rgba(0,0,0,0.6)';
     c.shadowBlur = Math.max(6, S * 0.018);
     c.shadowOffsetX = S * 0.004; c.shadowOffsetY = S * 0.007;
@@ -4228,7 +4260,7 @@
     c.drawImage(jacket, 0, 0);
     // Thin light rim on the cut edge for a hint of paper thickness.
     c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = Math.max(1, S * 0.002);
-    if(sleeveHole){ c.beginPath(); c.arc(S/2, S/2, holeR + c.lineWidth/2, 0, Math.PI*2); c.stroke(); }
+    if(sleeveHole || unitMode){ c.beginPath(); c.arc(S/2, S/2, holeR + c.lineWidth/2, 0, Math.PI*2); c.stroke(); }
     // Drop shadow-ish edge of the sleeve
     c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = Math.max(1, S*0.003);
     c.strokeRect(0,0,S,S);
@@ -4447,7 +4479,8 @@
     document.body.classList.toggle('combined-mode', mode === 'combined');
     $('slide-control').hidden = mode !== 'combined';
     $('sleeve-color').hidden = mode !== 'sleeve';
-    $('sleeve-hole').hidden = mode !== 'sleeve';
+    $('sleeve-hole').hidden = mode !== 'sleeve' || unitMode;
+    $('unit-btn').hidden = !(mode === 'combined' || (mode === 'sleeve' && unitMode));
     $('canvas-panel').classList.add('checker');
     document.body.classList.toggle('label-doc', mode === 'label');
     if(mode === 'combined') $('status-dims').textContent = combinedCanvas.width+' × '+combinedCanvas.height+' px';
@@ -4610,6 +4643,22 @@
       x.fillStyle = $('sleeve-color').value;
       x.fillRect(0,0,c.width,c.height);
       setImage(c, null, { isDefault: false });
+    });
+    $('unit-btn').addEventListener('click', ()=>{
+      unitMode = !unitMode;
+      const btn = $('unit-btn');
+      btn.textContent = unitMode ? 'Unit: On' : 'Design as unit';
+      btn.classList.toggle('active', unitMode);
+      btn.setAttribute('aria-pressed', String(unitMode));
+      $('tab-label').disabled = unitMode;
+      $('tab-label').title = unitMode ? 'The label is cropped from the unit design; turn off Unit to edit it separately' : '';
+      combinedParts = null;
+      if(unitMode && docMode === 'combined') switchDoc('sleeve');
+      else{
+        $('sleeve-hole').hidden = docMode !== 'sleeve' || unitMode;
+        $('unit-btn').hidden = !(docMode === 'combined' || (docMode === 'sleeve' && unitMode));
+        scheduleRender();
+      }
     });
     $('sleeve-hole').addEventListener('click', ()=>{
       sleeveHole = !sleeveHole;

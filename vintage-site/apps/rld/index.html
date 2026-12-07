@@ -417,6 +417,9 @@
     background:var(--face); padding:3px; color:#000; font-size:11px;
     box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf; }
   .layer-dd[data-kind=text] .layer-dd-menu{ left:auto; right:0; }
+  .doc-tabs{ position:relative; }
+  .layer-dd[data-kind=label], .layer-dd[data-kind=sleeve]{ position:static; }
+  .layer-dd[data-kind=label] .layer-dd-menu, .layer-dd[data-kind=sleeve] .layer-dd-menu{ left:50%; right:auto; transform:translateX(-50%); width:min(360px, calc(100% - 8px)); box-sizing:border-box; }
   .layer-dd-menu[hidden]{ display:none; }
   .layer-dd-row{ display:flex; align-items:center; gap:4px; padding:2px 0; }
   .layer-dd-row:not(.on) .layer-dd-opacity{ opacity:.55; }
@@ -2341,7 +2344,15 @@
     menu.hidden = !open;
     dd.querySelector('button').setAttribute('aria-expanded', open ? 'true' : 'false');
     openLayerMenu = open ? dd : (openLayerMenu === dd ? null : openLayerMenu);
-    if (open) renderLayerMenus();
+    if (open) {
+      renderLayerMenus();
+      if (dd.dataset.kind !== 'text') {
+        // Label and Sleeve share one centered position, independent of the tab's own offset.
+        const bar = dd.closest('.doc-tabs').getBoundingClientRect();
+        const w = Math.min(360, bar.width - 8);
+        menu.style.cssText = 'position:fixed;transform:none;right:auto;width:' + w + 'px;top:' + bar.bottom + 'px;left:' + (bar.left + (bar.width - w) / 2) + 'px;';
+      }
+    }
   }
 
   function closeLayerMenus() {

@@ -3869,22 +3869,16 @@
     }
     jc.restore();
   }
-  // Pressed ring around the spindle hole, like the raised centre ring on a real label, plus faint paper grain.
+  // Thin raised ring (about 1mm step) around the spindle hole, drawn as a light edge and a soft shadow only.
   function addLabelTexture(c, cx, cy, lr){
     c.save();
     c.beginPath(); c.arc(cx, cy, lr, 0, Math.PI*2); c.clip();
     const rr = lr * 0.33, lw = Math.max(1, lr * 0.012), o = lw * 0.9;
     c.lineWidth = lw;
-    c.strokeStyle = 'rgba(0,0,0,0.28)';
+    c.strokeStyle = 'rgba(0,0,0,0.22)';
     c.beginPath(); c.arc(cx + o*0.6, cy + o*0.6, rr, 0, Math.PI*2); c.stroke();
     c.strokeStyle = 'rgba(255,255,255,0.55)';
     c.beginPath(); c.arc(cx - o*0.6, cy - o*0.6, rr, 0, Math.PI*2); c.stroke();
-    // soft raised-plateau shading inside the ring
-    const g = c.createLinearGradient(cx-rr, cy-rr, cx+rr, cy+rr);
-    g.addColorStop(0,'rgba(255,255,255,0.10)');
-    g.addColorStop(1,'rgba(0,0,0,0.10)');
-    c.fillStyle = g;
-    c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI*2); c.fill();
     c.restore();
   }
   // A touch of age on the printed label: faint grain, a worn rim and a soft diagonal sheen.

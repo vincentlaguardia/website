@@ -3409,7 +3409,8 @@
   function imgHandles(pw){
     const R = imgRect(pw), m = Math.max(8, pw * 0.02);
     const cl = (v) => Math.max(m, Math.min(pw - m, v));
-    return [[R.l,R.t],[R.r,R.t],[R.l,R.b],[R.r,R.b]].map(([x,y])=>({ x: cl(x), y: cl(y) }));
+    return [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]].map(([dx,dy])=>({
+      dx, dy, x: cl(R.cx + dx*(R.r - R.l)/2), y: cl(R.cy + dy*(R.b - R.t)/2) }));
   }
   function drawImageSelection(ctx){
     if(!imgLayer || !imgSelected || onboardingActive || docMode === 'combined') return;
@@ -3464,15 +3465,16 @@
       }
       if(getTextLayoutHit(p.x, p.y)) return;
       const pw = previewCanvas.width, R = imgRect(pw);
-      let mode = null;
+      let mode = null, handle = null;
       if(imgSelected){
         const hs = Math.max(14, pw * 0.035);
-        if(imgHandles(pw).some(h=>Math.abs(h.x - p.x) <= hs && Math.abs(h.y - p.y) <= hs)) mode = 'resize';
+        handle = imgHandles(pw).find(h=>Math.abs(h.x - p.x) <= hs && Math.abs(h.y - p.y) <= hs);
+        if(handle) mode = 'resize';
       }
       if(!mode && p.x >= R.l && p.x <= R.r && p.y >= R.t && p.y <= R.b) mode = 'move';
       if(!mode){ imgSelected = false; scheduleRender(); return; }
       drag = { mode, id: e.pointerId, sx: p.x, sy: p.y, x: imgLayer.x, y: imgLayer.y, s: imgLayer.s,
-        d0: Math.max(1, Math.hypot(p.x - R.cx, p.y - R.cy)), moved: false, wasSelected: imgSelected };
+        handle, w0: R.r - R.l, h0: R.b - R.t, moved: false, wasSelected: imgSelected };
       imgSelected = true;
       try{ previewCanvas.setPointerCapture(e.pointerId); }catch(_){}
       e.preventDefault();
@@ -3499,8 +3501,16 @@
         imgLayer.x = drag.x + (p.x - drag.sx) / pw;
         imgLayer.y = drag.y + (p.y - drag.sy) / pw;
       } else {
-        const R = { cx: drag.x * pw, cy: drag.y * pw };
-        imgLayer.s = clamp(drag.s * Math.hypot(p.x - R.cx, p.y - R.cy) / drag.d0, 0.1, 8);
+        // Resize keeps the opposite corner/side fixed and the aspect ratio intact.
+        const { dx, dy } = drag.handle, ax = drag.x*pw - dx*drag.w0/2, ay = drag.y*pw - dy*drag.h0/2;
+        let k;
+        if(dx && dy) k = Math.hypot(p.x - ax, p.y - ay) / Math.hypot(drag.w0, drag.h0);
+        else if(dx) k = Math.abs(p.x - ax) / drag.w0;
+        else k = Math.abs(p.y - ay) / drag.h0;
+        const ns = clamp(drag.s * k, 0.1, 8), kk = ns / drag.s;
+        imgLayer.s = ns;
+        imgLayer.x = (ax + dx*drag.w0*kk/2) / pw;
+        imgLayer.y = (ay + dy*drag.h0*kk/2) / pw;
       }
       applyImageLayer(false);
     });

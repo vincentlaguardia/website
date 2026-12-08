@@ -1723,6 +1723,20 @@
   // Randomly picks bands and stretches pixels from a pivot column rightward —
   // the source range is compressed so each output column maps back to a
   // position closer to the pivot, creating the stretched/smeared look.
+  // Preview and export share one seeded random stream and resolution-relative noise frequencies,
+  // so a 1600px export matches the 700px preview instead of re-rolling tears and re-scaling warps.
+  let fxScale = 1;
+  function withSeededRandom(seed, fn){
+    const real = Math.random;
+    let a = seed >>> 0;
+    Math.random = () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    try{ return fn(); } finally{ Math.random = real; }
+  }
   function applyStretch(data, width, height, amount) {
     if (amount <= 0) return;
     const src = new Uint8ClampedArray(data);
@@ -1757,7 +1771,7 @@
     if (amount <= 0) return;
     const src  = new Uint8ClampedArray(data);
     const maxD = (amount / 100) * Math.min(width, height) * 0.15;
-    const f1 = 0.010, f2 = 0.035;
+    const f1 = 0.010 / fxScale, f2 = 0.035 / fxScale;
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
@@ -1853,7 +1867,7 @@
       const wobbleAmp = Math.max(1, Math.round(height * 0.015 * strength));
 
       for (let x = 0; x < width; x++) {
-        const wobble = Math.round(smoothNoise2D(x, 0, 0.018, 52) * wobbleAmp);
+        const wobble = Math.round(smoothNoise2D(x, 0, 0.018 / fxScale, 52) * wobbleAmp);
         const cutY   = clamp(centerY + wobble, 0, height - 1);
 
         for (let y = cutY; y < height; y++) {
@@ -2947,7 +2961,7 @@
   function applyTextDissolve(data, width, height, amount) {
     if (amount <= 0) return;
     const t = amount / 100;
-    const freq = 0.04 + t * 0.08;
+    const freq = (0.04 + t * 0.08) / fxScale;
     for (let y = 0; y < height; y++) {
       const fy = y * freq;
       const iy0 = Math.floor(fy);
@@ -3056,14 +3070,19 @@
 
     const imgData = tctx.getImageData(0, 0, w, h);
     const data = imgData.data;
-    applyStretch(data, w, h, distort.stretch);
-    applyWarp(data, w, h, distort.warp);
-    applyVerticalTear(data, w, h, distort.vtear);
-    applyHorizontalTear(data, w, h, distort.htear);
-    applyImageOpacity(data, w, h, distort.opacity);
-    applyTextGlitch(data, w, h, distort.glitch);
-    applyTextDissolve(data, w, h, distort.dissolve);
-    applyTextGrain(data, w, h, distort.txtgrain);
+    fxScale = scaleFactor;
+    let layerSeed = grainSeed * 31 + 7;
+    String(ts.id ?? '').split('').forEach(ch => { layerSeed = (layerSeed * 33 + ch.charCodeAt(0)) | 0; });
+    withSeededRandom(layerSeed, () => {
+      applyStretch(data, w, h, distort.stretch);
+      applyWarp(data, w, h, distort.warp);
+      applyVerticalTear(data, w, h, distort.vtear);
+      applyHorizontalTear(data, w, h, distort.htear);
+      applyImageOpacity(data, w, h, distort.opacity);
+      applyTextGlitch(data, w, h, distort.glitch);
+      applyTextDissolve(data, w, h, distort.dissolve);
+      applyTextGrain(data, w, h, distort.txtgrain);
+    });
     tctx.putImageData(imgData, 0, 0);
     return tmp;
   }
@@ -3327,6 +3346,15 @@
     const data = imgData.data;
     // Topo/Grain/Scanlines all have internal no-op guards (0 = do nothing),
     // so they can just always run; Dither needs an explicit mode gate.
+    const restoreRandom = Math.random;
+    let rs = (grainSeed * 17 + 3) >>> 0;
+    Math.random = () => {
+      rs = (rs + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(rs ^ (rs >>> 15), 1 | rs);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    try{
     applyExposure(data, opts.exposure);
     if(opts.infrared) applyInfrared(data, w, h);
     applyTopographic(data,w,h,opts.topo);
@@ -3342,6 +3370,7 @@
     // Vending Machine dot-grid overlay applied after all other effects.
     applyVendingMachine(data,w,h,opts.vm.amount,opts.vm.dotSize,opts.vm.spacing,opts.vm.glow,opts.vm.chroma);
     applyColorShift(data, opts.shift.color, opts.shift.amount);
+    } finally { Math.random = restoreRandom; }
     dctx.putImageData(imgData,0,0);
     // Text overlays render after the image stack so each layer can keep its own settings.
     textLayers.forEach(layer => {

@@ -230,6 +230,13 @@
   .item-toggle.active{
     box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
   }
+  .lock-btn{
+    width:20px; height:20px; flex-shrink:0; padding:0; font-size:11px; line-height:1; cursor:pointer;
+    background:var(--face); color:#000; border:none; opacity:.55;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -1px -1px 0 #808080 ;
+  }
+  .lock-btn[aria-pressed=true]{ opacity:1; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080; }
+  .control-row.row-locked .item-toggle, .control-row.row-locked input, .control-row.row-locked select{ opacity:.6; cursor:not-allowed; }
   .control-row.row-active input[type=range]::-webkit-slider-runnable-track{ background:var(--row-color,#a9c6f5); }
   .control-row.row-active input[type=range]::-moz-range-track{ background:var(--row-color,#a9c6f5); }
   .control-row.row-active input[type=range]::-webkit-slider-thumb{ background:var(--row-color,#e6f0ff); }
@@ -3894,6 +3901,44 @@
     btn.style.setProperty('--rnd-color',     averageLuminance > LUMINANCE_TEXT_SWITCH ? '#000' : '#fff');
   }
 
+  // Parameter locks: a locked control is frozen against Randomize, Reset, Turn all off and manual edits.
+  const lockedParams = new Set();
+  function lockSnapshot(){
+    return [...lockedParams].map(id=>({ id, value: $(id).value, active: rowActive(id) }));
+  }
+  function lockRestore(snap){
+    snap.forEach(o=>{ $(o.id).value = o.value; setRowActive(o.id, o.active); });
+  }
+  function withLocks(fn){
+    const snap = lockSnapshot();
+    fn();
+    if(snap.length){ lockRestore(snap); updateAllSpans(); scheduleRender(); }
+  }
+  function setParamLock(id, locked){
+    const ctl = $(id); if(!ctl) return;
+    if(locked) lockedParams.add(id); else lockedParams.delete(id);
+    ctl.disabled = locked;
+    const row = ctl.closest('.control-row');
+    if(row){
+      row.classList.toggle('row-locked', locked);
+      const tg = row.querySelector('.item-toggle'); if(tg) tg.disabled = locked;
+      const lb = row.querySelector('.lock-btn');
+      if(lb){ lb.setAttribute('aria-pressed', String(locked)); lb.textContent = locked ? '\u{1F512}' : '\u{1F513}'; }
+    }
+  }
+  function initParamLocks(){
+    document.querySelectorAll('.controls-col .control-row').forEach(row=>{
+      const ctl = row.querySelector('input[type=range][id], select[id]');
+      if(!ctl || ctl.hidden || row.querySelector('.lock-btn')) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'lock-btn';
+      b.textContent = '\u{1F513}';
+      b.setAttribute('aria-pressed','false');
+      b.title = 'Lock this parameter: excluded from Randomize, Reset and other changes';
+      b.addEventListener('click', ()=> setParamLock(ctl.id, !lockedParams.has(ctl.id)));
+      row.appendChild(b);
+    });
+  }
   function randomize(){
     // Topographic
     setRowActive('topo-palette', Math.random()>0.15);
@@ -4006,6 +4051,7 @@
 
   function turnAllOff(){
     document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
+      if(lockedParams.has(btn.dataset.target)) return;
       btn.classList.remove('active');
       const row = btn.closest('.control-row');
       if(row) row.classList.remove('row-active');
@@ -4578,6 +4624,7 @@
       document.body.classList.add('embedded', 'maximized');
     }
     resetTextLayers();
+    initParamLocks();
     updateAllSpans();
     setZoom(parseInt($('zoom-slider').value,10));
     $('file-dd').parentNode.insertBefore($('zoom-control'), $('file-dd'));
@@ -4614,8 +4661,8 @@
     syncRowClasses();
 
     // Toolbar
-    $('btn-randomize').addEventListener('click', randomize);
-    $('btn-reset').addEventListener('click', resetAll);
+    $('btn-randomize').addEventListener('click', ()=>withLocks(randomize));
+    $('btn-reset').addEventListener('click', ()=>withLocks(resetAll));
     $('shift-btn').addEventListener('click', ()=>{ setShiftOn(!shiftOn); scheduleRender(); });
     $('shift-color').addEventListener('input', ()=>{ updateShiftBtn(); scheduleRender(); });
     $('shift-amount').addEventListener('input', ()=>{ $('shift-amount-val').textContent = $('shift-amount').value; scheduleRender(); });

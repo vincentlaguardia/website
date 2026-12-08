@@ -514,12 +514,12 @@
     <div class="toolbar">
       <button class="btn95" id="btn-randomize">Randomize</button>
       <button class="btn95" id="btn-reset">Reset</button>
-      <button type="button" class="btn95" id="sleeve-color" value="#ffffff" title="Blank sleeve color: click to switch between white and black" hidden>Sleeve: White</button>
-      <button type="button" class="btn95" id="sleeve-pick" title="Pick a blank sleeve color from your Color Diary" hidden>Sleeve color</button>
+      <button type="button" class="btn95" id="sleeve-color" value="#ffffff" title="Blank jacket color: click to switch between white and black" hidden>Jacket: White</button>
+      <button type="button" class="btn95" id="sleeve-pick" title="Pick a blank jacket color from your Color Diary" hidden>Jacket color</button>
       <button type="button" class="btn95" id="label-pick" title="Pick a blank label color from your Color Diary">Label color</button>
       <input type="color" id="blank-color" value="#ffffff" hidden>
       <button type="button" class="btn95" id="sleeve-hole" aria-pressed="true" title="Toggle the die-cut center hole" hidden>Hole: Yes</button>
-      <button type="button" class="btn95" id="unit-btn" aria-pressed="false" title="Edit the sleeve and label together as one design: artwork and text carry through the center hole" hidden>Design as unit</button>
+      <button type="button" class="btn95" id="unit-btn" aria-pressed="false" title="Edit the jacket and label together as one design: artwork and text carry through the center hole" hidden>Design as unit</button>
       <div class="zoom-control" id="slide-control" hidden>
         <span>Slide</span>
         <input type="range" id="slide-slider" min="0" max="100" step="1" value="19" aria-label="Record slide-out">
@@ -562,7 +562,7 @@
 
     <div class="doc-tabs" role="tablist">
       <div class="layer-dd" data-kind="label"><button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true" aria-haspopup="true" aria-expanded="false">Label &#9662;</button><div class="layer-dd-menu" hidden></div></div>
-      <div class="layer-dd" data-kind="sleeve"><button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Sleeve &#9662;</button><div class="layer-dd-menu" hidden></div></div>
+      <div class="layer-dd" data-kind="sleeve"><button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Jacket &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false">Both</button>
       <div class="layer-dd" data-kind="text"><button class="btn95 mode-btn" id="mode-text-btn" aria-haspopup="true" aria-expanded="false">TEXT &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
@@ -2300,7 +2300,7 @@
     scheduleRender();
   }
 
-  // ---------- Layer dropdowns (Label / Sleeve / TEXT / FX) ----------
+  // ---------- Layer dropdowns (Label / Jacket / TEXT / FX) ----------
   const PAPER_ICON = n => '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="#fff" stroke="#000"/><path d="M9.5 1.5v3h3" fill="#dfdfdf" stroke="#000"/><text x="8" y="12.6" text-anchor="middle" font-size="' + (n >= 10 ? 6 : 7.5) + '" font-family="Arial,sans-serif" font-weight="bold" fill="#000">' + n + '</text></svg>';
   let openLayerMenu = null;
 
@@ -4125,6 +4125,23 @@
     }
     return renderOutputCanvas();
   }
+  // Leaving unit mode: the label keeps the part of the unit design that showed through the hole.
+  function bakeUnitIntoLabel(){
+    const prev = docMode;
+    if(prev === 'sleeve') parkedDocs.sleeve = snapshotDoc();
+    const sl = renderDocOutput('sleeve');
+    const L = Math.round(sl.width * 4 / 12.375);
+    const lab = document.createElement('canvas');
+    lab.width = lab.height = L;
+    lab.getContext('2d').drawImage(sl, (sl.width - L)/2, (sl.height - L)/2, L, L, 0, 0, L, L);
+    docMode = 'label';
+    resetAll();
+    setImage(lab, null, {});
+    parkedDocs.label = snapshotDoc();
+    docMode = 'sleeve';
+    restoreDoc(parkedDocs.sleeve);
+    docMode = prev;
+  }
   // Paper-board look for the jacket: grain and a soft sheen (no edge fade).
   let jacketGrainTile = null;
   function addJacketTexture(jc, S, cx, cy, vr){
@@ -4643,7 +4660,7 @@
     $('sleeve-color').addEventListener('click', ()=>{
       const btn = $('sleeve-color'), black = btn.value === '#ffffff';
       btn.value = black ? '#141414' : '#ffffff';
-      btn.textContent = black ? 'Sleeve: Black' : 'Sleeve: White';
+      btn.textContent = black ? 'Jacket: Black' : 'Jacket: White';
       fillBlank(btn.value);
     });
     ['sleeve-pick','label-pick'].forEach(id=>{
@@ -4657,11 +4674,12 @@
       const hex = $('blank-color').value;
       if(docMode === 'sleeve'){
         const btn = $('sleeve-color');
-        btn.value = hex; btn.textContent = 'Sleeve: Custom';
+        btn.value = hex; btn.textContent = 'Jacket: Custom';
       }
       fillBlank(hex);
     });
     $('unit-btn').addEventListener('click', ()=>{
+      if(unitMode) bakeUnitIntoLabel();
       unitMode = !unitMode;
       const btn = $('unit-btn');
       btn.textContent = unitMode ? 'Unit: On' : 'Design as unit';

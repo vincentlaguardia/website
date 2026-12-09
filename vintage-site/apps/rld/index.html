@@ -4669,19 +4669,49 @@
     return new Promise(resolve=>canvas.toBlob(resolve, type, quality));
   }
 
-  // Export always produces the label, the jacket and the Both view, whatever tab is open.
+  // Flat top-down composites for export, built from the Both view's source parts.
+  function composeFlatExports(parts){
+    const S = parts.sleeve.width;
+    const lr = S * (4 / 12.375) / 2, holeR = lr + Math.max(4, S * 0.007), vr = S * (12 / 12.375) / 2;
+    const mkJacket = () => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = S;
+      const jc = cv.getContext('2d');
+      jc.drawImage(parts.sleeve, 0, 0, S, S);
+      addJacketTexture(jc, S, S/2, S/2, vr);
+      addExportVignette(jc, S);
+      jc.globalCompositeOperation = 'destination-out';
+      jc.beginPath(); jc.arc(S/2, S/2, holeR, 0, Math.PI*2); jc.fill();
+      return cv;
+    };
+    // Jacket alone: just the die-cut hole in the middle.
+    const jacket = mkJacket();
+    // Both: the jacket over the vinyl and label, seen through the window.
+    const both = document.createElement('canvas');
+    both.width = both.height = S;
+    const c = both.getContext('2d');
+    c.fillStyle = '#0c0c0c';
+    c.beginPath(); c.arc(S/2, S/2, holeR, 0, Math.PI*2); c.fill();
+    c.drawImage(parts.label, S/2 - lr, S/2 - lr, lr*2, lr*2);
+    addLabelTexture(c, S/2, S/2, lr);
+    addLabelWear(c, S/2, S/2, lr);
+    drawSpindleHole(c, S/2, S/2, lr * LABEL_HOLE_RATIO);
+    c.drawImage(mkJacket(), 0, 0);
+    drawWindowShadow(c, S/2, S/2, holeR, S, randomShadowStyle());
+    return { jacket, both };
+  }
+
+  // Export always produces the label, the jacket (with its hole) and the jacket over the label, whatever tab is open.
   function renderAllExports(){
     const start = docMode;
-    const parts = [['label','label'], ['sleeve','jacket'], ['combined','both']];
     const out = [];
-    for(const [mode, name] of parts){
-      switchDoc(mode);
-      const cv = renderExportCanvas();
-      if(!cv) continue;
-      const copy = document.createElement('canvas');
-      copy.width = cv.width; copy.height = cv.height;
-      copy.getContext('2d').drawImage(cv, 0, 0);
-      out.push({ name, canvas: copy });
+    switchDoc('label');
+    const lab = renderExportCanvas();
+    if(lab) out.push({ name: 'label', canvas: lab });
+    switchDoc('combined');
+    if(combinedParts){
+      const f = composeFlatExports(combinedParts);
+      out.push({ name: 'jacket', canvas: f.jacket }, { name: 'both', canvas: f.both });
     }
     switchDoc(start);
     return out;

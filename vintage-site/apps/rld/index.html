@@ -4596,16 +4596,21 @@
     c.beginPath(); c.arc(cx, cy, r, 0, Math.PI*2); c.stroke();
     c.restore();
   }
-  // Soft shadow the jacket's cut edge casts into its window, heavier on the upper-left like a flatbed scan.
+  // Cut edge of the jacket window as seen on a flatbed scan: a crisp dark crescent on the upper-left
+  // that tapers to nothing on the far side, over a faint hairline all the way round.
   function drawWindowShadow(c, cx, cy, r, S){
-    const blur = S * 0.012, o = S * 0.004;
+    const o = S * 0.0045;
     c.save();
     c.beginPath(); c.arc(cx, cy, r, 0, Math.PI*2); c.clip();
-    const g = c.createRadialGradient(cx + o, cy + o, r - blur, cx + o, cy + o, r);
-    g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(1, 'rgba(0,0,0,0.38)');
-    c.fillStyle = g;
-    c.fillRect(cx - r, cy - r, r*2, r*2);
+    c.fillStyle = 'rgba(0,0,0,0.5)';
+    c.beginPath();
+    c.arc(cx, cy, r, 0, Math.PI*2);
+    c.arc(cx + o, cy + o, r, 0, Math.PI*2);
+    c.fill('evenodd');
+    c.restore();
+    c.save();
+    c.strokeStyle = 'rgba(0,0,0,0.14)'; c.lineWidth = Math.max(1, S * 0.0012);
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI*2); c.stroke();
     c.restore();
   }
   function renderExportCanvas(){
@@ -4622,6 +4627,7 @@
         // Same window and label/spindle circles as the unit view, rendered as soft scan-like shadows.
         const lr = S * (4 / 12.375) / 2, holeR = lr + Math.max(4, S * 0.007);
         drawWindowShadow(c, S/2, S/2, holeR, S);
+        addLabelTexture(c, S/2, S/2, lr);
         c.save();
         c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = Math.max(1, S * 0.0015);
         c.beginPath(); c.arc(S/2, S/2, lr, 0, Math.PI*2); c.stroke();

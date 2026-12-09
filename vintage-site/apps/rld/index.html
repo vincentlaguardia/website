@@ -4627,14 +4627,17 @@
     c.save();
     c.beginPath(); c.arc(cx, cy, r, 0, Math.PI*2); c.clip();
     // Draw the jacket (everything outside the window) far off-canvas so only its blurred shadow lands inside.
-    c.shadowColor = 'rgba(0,0,0,' + Math.min(1, st.alpha * 1.5).toFixed(3) + ')';
-    c.shadowBlur = o * 1.2;
-    c.shadowOffsetX = far + ox; c.shadowOffsetY = oy;
+    // A faint even pass completes the ring; the offset pass makes one side deeper.
     c.fillStyle = '#000';
     c.beginPath();
     c.rect(cx - far - S*2, cy - S*2, S*4, S*4);
     c.arc(cx - far, cy, r, 0, Math.PI*2);
-    c.fill('evenodd');
+    for(const [k, a] of [[0, 0.55], [1, 1]]){
+      c.shadowColor = 'rgba(0,0,0,' + Math.min(1, st.alpha * 1.5 * a).toFixed(3) + ')';
+      c.shadowBlur = o * (k ? 1.2 : 0.8);
+      c.shadowOffsetX = far + ox * k; c.shadowOffsetY = oy * k;
+      c.fill('evenodd');
+    }
     c.restore();
   }
   // Gentle scanner-style falloff toward the edges; source-atop keeps cut-outs transparent.

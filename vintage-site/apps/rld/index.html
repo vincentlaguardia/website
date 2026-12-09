@@ -271,6 +271,8 @@
   .toolbar .zoom-control, .doc-tabs .zoom-control{ margin-left:auto; padding-left:4px; }
   .doc-tabs .zoom-control{ padding-right:6px; }
   .zoom-control input[type=range]{ width:92px; cursor:pointer; }
+  #slide-control input[type=range]{ width:64px; }
+  #slide-control .btn95{ min-height:0; padding:2px 8px; }
   .toolbar #slide-control{ flex:1 1 200px; margin-left:0; padding-left:0; min-width:0; }
   .toolbar #slide-control > span{ width:auto; text-align:left; }
   .toolbar #slide-control input[type=range]{ flex:1 1 auto; width:auto; min-width:0; }
@@ -530,6 +532,8 @@
       <div class="zoom-control" id="slide-control" hidden>
         <span>Slide</span>
         <input type="range" id="slide-slider" min="0" max="100" step="1" value="19" aria-label="Record slide-out">
+        <button type="button" class="btn95" id="spin-btn" title="Spin the record to a random angle">Spin</button>
+        <button type="button" class="btn95" id="spin-reset" title="Reset the record so the label lines up with the jacket">Reset</button>
       </div>
       <div class="shift-control" id="shift-control">
         <button type="button" class="btn95" id="shift-btn" aria-pressed="false">Color shift</button>
@@ -4271,6 +4275,9 @@
     c.restore();
   }
   let combinedParts = null;
+  let spinOffset = 0;
+  // Rolling angle at a slide fraction: distance travelled (1.1 sleeve widths) over the vinyl radius.
+  const rollAngle = slide => slide * 1.1 / (12 / 12.375 / 2);
   function buildCombined(reuse){
     if(!reuse || !combinedParts){
       if(unitMode){
@@ -4314,7 +4321,7 @@
     const lr = S * (4 / 12.375) / 2;
     // The record rolls out: it turns by the distance travelled over its radius.
     c.save();
-    c.translate(cx, cy); c.rotate((cx - S/2) / vr); c.translate(-cx, -cy);
+    c.translate(cx, cy); c.rotate((cx - S/2) / vr + spinOffset); c.translate(-cx, -cy);
     c.drawImage(label, cx-lr, cy-lr, lr*2, lr*2);
     addLabelTexture(c, cx, cy, lr);
     addLabelWear(c, cx, cy, lr);
@@ -4845,6 +4852,14 @@
       if(e.target.closest('#btn-randomize, #btn-reset, #fd-reset, #fd-off')) setTimeout(renderLayerMenus, 0);
     });
     window.addEventListener('resize', ()=>{ if(docMode === 'combined') scheduleRender(); });
+    $('spin-btn').addEventListener('click', ()=>{
+      spinOffset += (30 + Math.random() * 300) * Math.PI / 180;
+      if(docMode === 'combined'){ buildCombined(true); scheduleRender(); }
+    });
+    $('spin-reset').addEventListener('click', ()=>{
+      spinOffset = -rollAngle(parseInt($('slide-slider').value,10) / 100);
+      if(docMode === 'combined'){ buildCombined(true); scheduleRender(); }
+    });
     $('slide-slider').addEventListener('input', ()=>{ if(docMode === 'combined'){ buildCombined(true); scheduleRender(); } });
     ['text','fx'].forEach(mode=>{
       $('mode-' + mode + '-btn').addEventListener('click', ()=>{

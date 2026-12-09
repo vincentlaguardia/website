@@ -1466,7 +1466,9 @@
   }
 
   function applyScanlines(data,width,height,p){
-    const { lineIntensity, spacing, chroma, tracking, vignette, tearAmount, tearShift, tearAsymmetry, vMisalign } = p;
+    const { lineIntensity, tracking, vignette, tearAmount, tearShift, tearAsymmetry, vMisalign } = p;
+    const spacing = Math.max(1, Math.round(p.spacing*pxScale));
+    const chroma = Math.round(p.chroma*pxScale);
 
     if(chroma>0){
       const copy = new Uint8ClampedArray(data);
@@ -1584,12 +1586,12 @@
   function applyMoire(data,width,height,amount,scale){
     if(amount<=0) return;
     const strength = amount/100;
-    const spacing = 6-(scale/100)*4;      // 6px (sparse) down to 2px (dense)
+    const spacing = (6-(scale/100)*4)*pxScale;      // 6px (sparse) down to 2px (dense)
     const lineSigma = 0.5;                // fixed thin/smooth line width
-    const warpFreq1 = 0.006;
-    const warpAmt1 = 25+(scale/100)*30;   // coarse whorl-shaping warp
-    const warpFreq2 = 0.035;
-    const warpAmt2 = 5+(scale/100)*4;     // fine local ridge waviness
+    const warpFreq1 = 0.006/pxScale;
+    const warpAmt1 = (25+(scale/100)*30)*pxScale;   // coarse whorl-shaping warp
+    const warpFreq2 = 0.035/pxScale;
+    const warpAmt2 = (5+(scale/100)*4)*pxScale;     // fine local ridge waviness
     const flowAngle = 0.35;
     const cosA = Math.cos(flowAngle), sinA = Math.sin(flowAngle);
     for(let y=0;y<height;y++){
@@ -1620,7 +1622,7 @@
     const t = amount / 100;
     // Map spacing slider (0-100) to pixel distance between dot centres.
     // Inverted so that higher values = finer, denser grid (2–24 px range).
-    const dotSpacing = 2 + (1 - spacingVal / 100) * 22;
+    const dotSpacing = (2 + (1 - spacingVal / 100) * 22) * pxScale;
     // Dot radius: 25-55% of the spacing (controlled by dot-size slider).
     const dotRadius = dotSpacing * (0.25 + (dotSizeVal / 100) * 0.30);
     // Glow sigma: how far the backlight bleeds beyond the dot edge.
@@ -1726,6 +1728,9 @@
   // Preview and export share one seeded random stream and resolution-relative noise frequencies,
   // so a 1600px export matches the 700px preview instead of re-rolling tears and re-scaling warps.
   let fxScale = 1;
+  // Pixel-sized image effects are tuned at the 700px preview; pxScale keeps a 1600px export proportional.
+  const FX_REF_SIZE = 700;
+  let pxScale = 1;
   function withSeededRandom(seed, fn){
     const real = Math.random;
     let a = seed >>> 0;
@@ -3362,7 +3367,8 @@
       if(opts.dither.type==='fs') applyFloydSteinberg(data,w,h,opts.dither.levels,opts.dither.grayscale);
       else applyOrderedDither(data,w,h,opts.dither.matrixSize,opts.dither.levels,opts.dither.grayscale);
     }
-    applyGrain(data,w,h,opts.grain.intensity,opts.grain.size,true,opts.grain.seed);
+    pxScale = w / FX_REF_SIZE;
+    applyGrain(data,w,h,opts.grain.intensity,opts.grain.size*pxScale,true,opts.grain.seed);
     applyScanlines(data,w,h,opts.scan);
     applyMotionEcho(data,w,h,opts.echo.amount,opts.echo.trail);
     // Moire runs last, like a print/scan texture over the finished composite

@@ -4502,6 +4502,19 @@
   }
 
   // Saved single-document files get the same finishing as the shelf view (label wear, jacket paper, cut-edge rim).
+  // Near-black spindle hole with a soft shadowed edge.
+  function drawSpindleHole(c, cx, cy, r){
+    c.save();
+    const g = c.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.25);
+    g.addColorStop(0, 'rgba(4,4,4,1)');
+    g.addColorStop(0.8, 'rgba(8,8,8,1)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g;
+    c.beginPath(); c.arc(cx, cy, r * 1.25, 0, Math.PI*2); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,0.6)'; c.lineWidth = Math.max(1, r * 0.12);
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI*2); c.stroke();
+    c.restore();
+  }
   function renderExportCanvas(){
     const out = renderOutputCanvas();
     if(!out || docMode === 'combined') return out;
@@ -4509,14 +4522,25 @@
     if(docMode === 'label'){
       addLabelTexture(c, S/2, S/2, S/2);
       addLabelWear(c, S/2, S/2, S/2);
+      drawSpindleHole(c, S/2, S/2, S/2 * LABEL_HOLE_RATIO);
     } else if(docMode === 'sleeve'){
       addJacketTexture(c, S, S/2, S/2, S * (12 / 12.375) / 2);
-      if(sleeveHole && !unitMode){
-        c.save();
-        c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = Math.max(1, S * 0.002);
+      c.save();
+      c.lineWidth = Math.max(1, S * 0.002);
+      if(unitMode){
+        // Same window ring and label/spindle circles as the unit view, rendered solid.
+        const lr = S * (4 / 12.375) / 2, holeR = lr + Math.max(4, S * 0.007);
+        c.strokeStyle = 'rgba(255,255,255,0.85)';
+        c.beginPath(); c.arc(S/2, S/2, holeR, 0, Math.PI*2); c.stroke();
+        c.strokeStyle = 'rgba(0,0,0,0.45)';
+        c.beginPath(); c.arc(S/2, S/2, lr, 0, Math.PI*2); c.stroke();
+        c.restore();
+        drawSpindleHole(c, S/2, S/2, lr * LABEL_HOLE_RATIO);
+      } else if(sleeveHole){
+        c.strokeStyle = 'rgba(255,255,255,0.7)';
         c.beginPath(); c.arc(S/2, S/2, S/2 * SLEEVE_HOLE_RATIO + c.lineWidth/2, 0, Math.PI*2); c.stroke();
         c.restore();
-      }
+      } else c.restore();
     }
     return out;
   }

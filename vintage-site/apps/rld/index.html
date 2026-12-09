@@ -4296,9 +4296,9 @@
         lc.arc(L/2, L/2, L/2, 0, Math.PI*2);
         lc.arc(L/2, L/2, L/2 * LABEL_HOLE_RATIO, 0, Math.PI*2, true);
         lc.fill('evenodd');
-        combinedParts = { label: lab, sleeve: sl };
+        combinedParts = { label: lab, sleeve: sl, wear: randomJacketWear() };
       } else {
-        combinedParts = { label: renderDocOutput('label'), sleeve: renderDocOutput('sleeve') };
+        combinedParts = { label: renderDocOutput('label'), sleeve: renderDocOutput('sleeve'), wear: randomJacketWear() };
       }
       docMode = 'combined';
     }

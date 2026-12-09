@@ -4312,10 +4312,14 @@
       c.beginPath(); c.arc(cx,cy,vr*f,0,Math.PI*2); c.stroke();
     }
     const lr = S * (4 / 12.375) / 2;
+    // The record rolls out: it turns by the distance travelled over its radius.
+    c.save();
+    c.translate(cx, cy); c.rotate((cx - S/2) / vr); c.translate(-cx, -cy);
     c.drawImage(label, cx-lr, cy-lr, lr*2, lr*2);
     addLabelTexture(c, cx, cy, lr);
     addLabelWear(c, cx, cy, lr);
     drawSpindleHole(c, cx, cy, lr * LABEL_HOLE_RATIO);
+    c.restore();
     // Open the die-cut window a few px wider than the label so the vinyl shows in a thin ring around it.
     const gap = Math.max(4, S * 0.007);
     const holeR = lr + gap;

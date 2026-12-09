@@ -4002,18 +4002,7 @@
     $('scan-tracking').value = Math.floor(Math.random()*50);
     setRowActive('scan-vignette', Math.random()>0.4);
     $('scan-vignette').value = Math.floor(Math.random()*60);
-    setRowActive('scan-tear', Math.random()>0.5);
-    $('scan-tear').value = Math.floor(Math.random()*70);
-    setRowActive('scan-tear-shift', Math.random()>0.15);
-    $('scan-tear-shift').value = 15+Math.floor(Math.random()*40);
-    setRowActive('scan-tear-asym', Math.random()>0.15);
-    $('scan-tear-asym').value = Math.floor(Math.random()*201)-100;
-    if(rowActive('scan-tear-shift') || rowActive('scan-tear-asym')) setRowActive('scan-tear', true);
-    // Motion Echo
-    setRowActive('echo-amount', Math.random()>0.5);
-    $('echo-amount').value = Math.floor(Math.random()*80)+10;
-    setRowActive('echo-trail', Math.random()>0.15);
-    $('echo-trail').value = Math.floor(Math.random()*90)+10;
+    // Screen Tear and Motion Echo stay off by default and are never touched by Randomize.
 
     // Infrared
     setRowActive('infrared', Math.random()>0.85);

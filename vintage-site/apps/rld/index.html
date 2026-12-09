@@ -4610,12 +4610,12 @@
   // Cut edge of the jacket window as seen on a flatbed scan: a crisp dark crescent on the upper-left
   // that tapers to nothing on the far side, over a faint hairline all the way round.
   const DEFAULT_SHADOW = { angle: Math.PI / 4, depth: 1, alpha: 0.5 };
-  // Light always comes from above (shadow falls on the upper edge of the window, at a random tilt), so the label reads as sunk below the jacket.
   // One look (shadow angle, up to 15% extra wear) shared by the jacket preview and the next export.
   let exportLook = null;
   function getExportLook(){
     return exportLook || (exportLook = { shadow: randomShadowStyle(), wear: 1 + Math.random() * 0.15 });
   }
+  // Light always comes from above (shadow falls on the upper edge of the window, at a random tilt), so the label reads as sunk below the jacket.
   function randomShadowStyle(){
     return { angle: Math.PI / 6 + Math.random() * Math.PI * 2 / 3, depth: 1, alpha: 0.5 };
   }

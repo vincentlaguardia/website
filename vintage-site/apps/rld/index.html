@@ -4315,6 +4315,7 @@
     c.drawImage(label, cx-lr, cy-lr, lr*2, lr*2);
     addLabelTexture(c, cx, cy, lr);
     addLabelWear(c, cx, cy, lr);
+    drawSpindleHole(c, cx, cy, lr * LABEL_HOLE_RATIO);
     // Open the die-cut window a few px wider than the label so the vinyl shows in a thin ring around it.
     const gap = Math.max(4, S * 0.007);
     const holeR = lr + gap;
@@ -4323,6 +4324,7 @@
     const jc = jacket.getContext('2d');
     jc.drawImage(sleeve, 0, 0, S, S);
     addJacketTexture(jc, S, S/2, S/2, vr);
+    addExportVignette(jc, S);
     if(sleeveHole || unitMode){
       jc.globalCompositeOperation = 'destination-out';
       jc.beginPath(); jc.arc(S/2, S/2, holeR, 0, Math.PI*2); jc.fill();
@@ -4336,9 +4338,8 @@
     c.drawImage(jacket, 0, 0);
     c.restore();
     c.drawImage(jacket, 0, 0);
-    // Thin light rim on the cut edge for a hint of paper thickness.
-    c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = Math.max(1, S * 0.002);
-    if(sleeveHole || unitMode){ c.beginPath(); c.arc(S/2, S/2, holeR + c.lineWidth/2, 0, Math.PI*2); c.stroke(); }
+    // Soft scan-style edge on the cut instead of a white rim.
+    if(sleeveHole || unitMode) drawWindowShadow(c, S/2, S/2, holeR, S);
     // Drop shadow-ish edge of the sleeve
     c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = Math.max(1, S*0.003);
     c.strokeRect(0,0,S,S);

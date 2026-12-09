@@ -4292,9 +4292,9 @@
         lc.arc(L/2, L/2, L/2, 0, Math.PI*2);
         lc.arc(L/2, L/2, L/2 * LABEL_HOLE_RATIO, 0, Math.PI*2, true);
         lc.fill('evenodd');
-        combinedParts = { label: lab, sleeve: sl };
+        combinedParts = { label: lab, sleeve: sl, shadow: randomShadowStyle() };
       } else {
-        combinedParts = { label: renderDocOutput('label'), sleeve: renderDocOutput('sleeve') };
+        combinedParts = { label: renderDocOutput('label'), sleeve: renderDocOutput('sleeve'), shadow: randomShadowStyle() };
       }
       docMode = 'combined';
     }
@@ -4350,7 +4350,7 @@
     c.restore();
     c.drawImage(jacket, 0, 0);
     // Soft scan-style edge on the cut instead of a white rim.
-    if(sleeveHole || unitMode) drawWindowShadow(c, S/2, S/2, holeR, S);
+    if(sleeveHole || unitMode) drawWindowShadow(c, S/2, S/2, holeR, S, combinedParts.shadow);
     // Drop shadow-ish edge of the sleeve
     c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = Math.max(1, S*0.003);
     c.strokeRect(0,0,S,S);
@@ -4610,14 +4610,21 @@
   }
   // Cut edge of the jacket window as seen on a flatbed scan: a crisp dark crescent on the upper-left
   // that tapers to nothing on the far side, over a faint hairline all the way round.
-  function drawWindowShadow(c, cx, cy, r, S){
-    const o = S * 0.0045;
+  const DEFAULT_SHADOW = { angle: Math.PI / 4, depth: 1, alpha: 0.5 };
+  // Any light direction; depth and strength vary a little (up to ~15% deeper, ~5% lighter).
+  function randomShadowStyle(){
+    const k = 0.95 + Math.random() * 0.2;
+    return { angle: Math.random() * Math.PI * 2, depth: 0.95 + Math.random() * 0.2, alpha: 0.5 * k };
+  }
+  function drawWindowShadow(c, cx, cy, r, S, st){
+    st = st || DEFAULT_SHADOW;
+    const o = S * 0.0045 * st.depth, ox = Math.cos(st.angle) * o, oy = Math.sin(st.angle) * o;
     c.save();
     c.beginPath(); c.arc(cx, cy, r, 0, Math.PI*2); c.clip();
-    c.fillStyle = 'rgba(0,0,0,0.5)';
+    c.fillStyle = 'rgba(0,0,0,' + st.alpha.toFixed(3) + ')';
     c.beginPath();
     c.arc(cx, cy, r, 0, Math.PI*2);
-    c.arc(cx + o, cy + o, r, 0, Math.PI*2);
+    c.arc(cx + ox, cy + oy, r, 0, Math.PI*2);
     c.fill('evenodd');
     c.restore();
     c.save();
@@ -4649,7 +4656,7 @@
       if(unitMode){
         // Window edge and spindle as in the unit view, rendered like a flatbed scan.
         const lr = S * (4 / 12.375) / 2, holeR = lr + Math.max(4, S * 0.007);
-        drawWindowShadow(c, S/2, S/2, holeR, S);
+        drawWindowShadow(c, S/2, S/2, holeR, S, randomShadowStyle());
         addLabelTexture(c, S/2, S/2, lr);
         drawSpindleHole(c, S/2, S/2, lr * LABEL_HOLE_RATIO);
       }

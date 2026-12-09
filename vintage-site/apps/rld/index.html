@@ -3428,18 +3428,6 @@
     renderPending=true;
     requestAnimationFrame(()=>{ renderPending=false; doRender(); });
   }
-  // Dashed guides showing where the label, its spindle hole and the sleeve window sit under the artwork.
-  function drawUnitGuide(ctx, S){
-    const lr = S * (4 / 12.375) / 2, holeR = lr + Math.max(4, S * 0.007);
-    ctx.save();
-    ctx.lineWidth = Math.max(1, S * 0.002);
-    ctx.setLineDash([S * 0.012, S * 0.01]);
-    for(const [r, col] of [[holeR, 'rgba(255,255,255,0.85)'], [lr, 'rgba(0,0,0,0.6)'], [lr * LABEL_HOLE_RATIO, 'rgba(0,0,0,0.6)']]){
-      ctx.strokeStyle = col;
-      ctx.beginPath(); ctx.arc(S/2, S/2, r, 0, Math.PI*2); ctx.stroke();
-    }
-    ctx.restore();
-  }
   // Uploaded photos stay editable: select, drag to move, drag a corner (or scroll) to resize.
   function imgRect(pw){
     const w = imgLayer.s * pw, h = w * imgLayer.src.height / imgLayer.src.width;
@@ -3606,8 +3594,16 @@
     finally{ Math.random = realRandom; }
     if(docMode === 'sleeve'){
       const S = previewCanvas.width;
-      addJacketTexture(previewCanvas.getContext('2d'), S, S/2, S/2, S * (12 / 12.375) / 2);
-      if(unitMode) drawUnitGuide(previewCanvas.getContext('2d'), S);
+      const pc = previewCanvas.getContext('2d'), look = getExportLook();
+      addJacketTexture(pc, S, S/2, S/2, S * (12 / 12.375) / 2, look.wear);
+      addExportVignette(pc, S);
+      if(unitMode){
+        // Same window edge and spindle as the export.
+        const lr = S * (4 / 12.375) / 2, holeR = lr + Math.max(4, S * 0.007);
+        drawWindowShadow(pc, S/2, S/2, holeR, S, look.shadow);
+        addLabelTexture(pc, S/2, S/2, lr);
+        drawSpindleHole(pc, S/2, S/2, lr * LABEL_HOLE_RATIO);
+      }
     }
     if(docMode === 'label'){
       const pc = previewCanvas.getContext('2d');
@@ -4212,7 +4208,9 @@
   }
   // Paper-board look for the jacket: grain and a soft sheen (no edge fade).
   let jacketGrainTile = null;
-  function addJacketTexture(jc, S, cx, cy, vr){
+  // sev scales wear strength (1 = default).
+  function addJacketTexture(jc, S, cx, cy, vr, sev){
+    sev = sev || 1;
     jc.save();
     jc.globalCompositeOperation = 'source-atop';
     if(!jacketGrainTile){
@@ -4228,10 +4226,11 @@
     }
     jc.fillStyle = jc.createPattern(jacketGrainTile,'repeat');
     jc.fillRect(0,0,S,S);
+    if(sev > 1){ jc.globalAlpha = sev - 1; jc.fillRect(0,0,S,S); jc.globalAlpha = 1; }
     let g = jc.createLinearGradient(0,0,S,S);
-    g.addColorStop(0,'rgba(255,255,255,0.10)');
+    g.addColorStop(0,'rgba(255,255,255,'+(0.10*sev).toFixed(3)+')');
     g.addColorStop(0.5,'rgba(255,255,255,0)');
-    g.addColorStop(1,'rgba(0,0,0,0.10)');
+    g.addColorStop(1,'rgba(0,0,0,'+(0.10*sev).toFixed(3)+')');
     jc.fillStyle = g; jc.fillRect(0,0,S,S);
     jc.restore();
   }
@@ -4612,6 +4611,11 @@
   // that tapers to nothing on the far side, over a faint hairline all the way round.
   const DEFAULT_SHADOW = { angle: Math.PI / 4, depth: 1, alpha: 0.5 };
   // Any light direction; thickness and strength stay fixed.
+  // One look (shadow angle, up to 15% extra wear) shared by the jacket preview and the next export.
+  let exportLook = null;
+  function getExportLook(){
+    return exportLook || (exportLook = { shadow: randomShadowStyle(), wear: 1 + Math.random() * 0.15 });
+  }
   function randomShadowStyle(){
     return { angle: Math.random() * Math.PI * 2, depth: 1, alpha: 0.5 };
   }
@@ -4651,11 +4655,11 @@
       addLabelWear(c, S/2, S/2, S/2);
       drawSpindleHole(c, S/2, S/2, S/2 * LABEL_HOLE_RATIO);
     } else if(docMode === 'sleeve'){
-      addJacketTexture(c, S, S/2, S/2, S * (12 / 12.375) / 2);
+      addJacketTexture(c, S, S/2, S/2, S * (12 / 12.375) / 2, getExportLook().wear);
       if(unitMode){
         // Window edge and spindle as in the unit view, rendered like a flatbed scan.
         const lr = S * (4 / 12.375) / 2, holeR = lr + Math.max(4, S * 0.007);
-        drawWindowShadow(c, S/2, S/2, holeR, S, randomShadowStyle());
+        drawWindowShadow(c, S/2, S/2, holeR, S, getExportLook().shadow);
         addLabelTexture(c, S/2, S/2, lr);
         drawSpindleHole(c, S/2, S/2, lr * LABEL_HOLE_RATIO);
       }
@@ -4677,7 +4681,7 @@
       cv.width = cv.height = S;
       const jc = cv.getContext('2d');
       jc.drawImage(parts.sleeve, 0, 0, S, S);
-      addJacketTexture(jc, S, S/2, S/2, vr);
+      addJacketTexture(jc, S, S/2, S/2, vr, getExportLook().wear);
       addExportVignette(jc, S);
       jc.globalCompositeOperation = 'destination-out';
       jc.beginPath(); jc.arc(S/2, S/2, holeR, 0, Math.PI*2); jc.fill();
@@ -4697,7 +4701,7 @@
     addLabelWear(c, S/2, S/2, holeR);
     drawSpindleHole(c, S/2, S/2, holeR * LABEL_HOLE_RATIO);
     c.drawImage(mkJacket(), 0, 0);
-    drawWindowShadow(c, S/2, S/2, holeR, S, randomShadowStyle());
+    drawWindowShadow(c, S/2, S/2, holeR, S, getExportLook().shadow);
     return { jacket, both };
   }
 
@@ -4714,6 +4718,8 @@
       out.push({ name: 'jacket', canvas: f.jacket }, { name: 'both', canvas: f.both });
     }
     switchDoc(start);
+    exportLook = null;
+    scheduleRender();
     return out;
   }
 

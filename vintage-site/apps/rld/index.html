@@ -4593,12 +4593,32 @@
     return temp;
   }
 
+  // Saved single-document files get the same finishing as the shelf view (label wear, jacket paper, cut-edge rim).
+  function renderExportCanvas(){
+    const out = renderOutputCanvas();
+    if(!out || docMode === 'combined') return out;
+    const c = out.getContext('2d'), S = out.width;
+    if(docMode === 'label'){
+      addLabelTexture(c, S/2, S/2, S/2);
+      addLabelWear(c, S/2, S/2, S/2);
+    } else if(docMode === 'sleeve'){
+      addJacketTexture(c, S, S/2, S/2, S * (12 / 12.375) / 2);
+      if(sleeveHole && !unitMode){
+        c.save();
+        c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = Math.max(1, S * 0.002);
+        c.beginPath(); c.arc(S/2, S/2, S/2 * SLEEVE_HOLE_RATIO + c.lineWidth/2, 0, Math.PI*2); c.stroke();
+        c.restore();
+      }
+    }
+    return out;
+  }
+
   function canvasToBlob(canvas, type, quality){
     return new Promise(resolve=>canvas.toBlob(resolve, type, quality));
   }
 
   async function savePNGToDisk(){
-    const temp = renderOutputCanvas();
+    const temp = renderExportCanvas();
     if(!temp) return;
     const blob = await canvasToBlob(temp, 'image/png');
     if(!blob){
@@ -4636,7 +4656,7 @@
       alert('Export to Desktop is only available inside the virtual desktop.');
       return;
     }
-    const temp = renderOutputCanvas();
+    const temp = renderExportCanvas();
     if(!temp) return;
     const defaultName = 'rld-' + docMode + '-' + timestampTag() + '.png';
     const raw = window.prompt('Export image to virtual desktop as:', defaultName);

@@ -4624,14 +4624,10 @@
     } else if(docMode === 'sleeve'){
       addJacketTexture(c, S, S/2, S/2, S * (12 / 12.375) / 2);
       if(unitMode){
-        // Same window and label/spindle circles as the unit view, rendered as soft scan-like shadows.
+        // Window edge and spindle as in the unit view, rendered like a flatbed scan.
         const lr = S * (4 / 12.375) / 2, holeR = lr + Math.max(4, S * 0.007);
         drawWindowShadow(c, S/2, S/2, holeR, S);
         addLabelTexture(c, S/2, S/2, lr);
-        c.save();
-        c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = Math.max(1, S * 0.0015);
-        c.beginPath(); c.arc(S/2, S/2, lr, 0, Math.PI*2); c.stroke();
-        c.restore();
         drawSpindleHole(c, S/2, S/2, lr * LABEL_HOLE_RATIO);
       }
     }

@@ -4690,12 +4690,13 @@
     const both = document.createElement('canvas');
     both.width = both.height = S;
     const c = both.getContext('2d');
+    // The label fills the whole window (no dark vinyl ring around it); only the spindle hole is dark.
     c.fillStyle = '#0c0c0c';
-    c.beginPath(); c.arc(S/2, S/2, holeR, 0, Math.PI*2); c.fill();
-    c.drawImage(parts.label, S/2 - lr, S/2 - lr, lr*2, lr*2);
-    addLabelTexture(c, S/2, S/2, lr);
-    addLabelWear(c, S/2, S/2, lr);
-    drawSpindleHole(c, S/2, S/2, lr * LABEL_HOLE_RATIO);
+    c.beginPath(); c.arc(S/2, S/2, holeR * LABEL_HOLE_RATIO * 1.3, 0, Math.PI*2); c.fill();
+    c.drawImage(parts.label, S/2 - holeR, S/2 - holeR, holeR*2, holeR*2);
+    addLabelTexture(c, S/2, S/2, holeR);
+    addLabelWear(c, S/2, S/2, holeR);
+    drawSpindleHole(c, S/2, S/2, holeR * LABEL_HOLE_RATIO);
     c.drawImage(mkJacket(), 0, 0);
     drawWindowShadow(c, S/2, S/2, holeR, S, randomShadowStyle());
     return { jacket, both };

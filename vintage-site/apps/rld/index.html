@@ -4669,38 +4669,43 @@
     return new Promise(resolve=>canvas.toBlob(resolve, type, quality));
   }
 
+  // Export always produces the label, the jacket and the Both view, whatever tab is open.
+  function renderAllExports(){
+    const start = docMode;
+    const parts = [['label','label'], ['sleeve','jacket'], ['combined','both']];
+    const out = [];
+    for(const [mode, name] of parts){
+      switchDoc(mode);
+      const cv = renderExportCanvas();
+      if(!cv) continue;
+      const copy = document.createElement('canvas');
+      copy.width = cv.width; copy.height = cv.height;
+      copy.getContext('2d').drawImage(cv, 0, 0);
+      out.push({ name, canvas: copy });
+    }
+    switchDoc(start);
+    return out;
+  }
+
   async function savePNGToDisk(){
-    const temp = renderExportCanvas();
-    if(!temp) return;
-    const blob = await canvasToBlob(temp, 'image/png');
-    if(!blob){
-      alert('Export failed.');
-      return;
-    }
-    const defaultName = 'rld-' + docMode + '-' + timestampTag() + '.png';
-    if(window.showSaveFilePicker && window.isSecureContext){
-      try{
-        const handle = await window.showSaveFilePicker({
-          suggestedName: defaultName,
-          types: [{ description: 'PNG image', accept: { 'image/png': ['.png'] } }]
-        });
-        const writable = await handle.createWritable();
-        await writable.write(blob);
-        await writable.close();
+    const tag = timestampTag();
+    const files = renderAllExports();
+    for(const f of files){
+      const blob = await canvasToBlob(f.canvas, 'image/png');
+      if(!blob){
+        alert('Export failed.');
         return;
-      } catch(err){
-        if(err && err.name === 'AbortError') return;
-        console.warn('showSaveFilePicker failed, falling back to download.', err);
       }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'rld-' + f.name + '-' + tag + '.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(()=>URL.revokeObjectURL(url), 10000);
+      await new Promise(r=>setTimeout(r, 300));
     }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = defaultName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
   }
 
   async function exportToVirtualDesktop(){
@@ -4708,18 +4713,17 @@
       alert('Export to Desktop is only available inside the virtual desktop.');
       return;
     }
-    const temp = renderExportCanvas();
-    if(!temp) return;
-    const defaultName = 'rld-' + docMode + '-' + timestampTag() + '.png';
-    const raw = window.prompt('Export image to virtual desktop as:', defaultName);
+    const defaultBase = 'rld-' + timestampTag();
+    const raw = window.prompt('Export label, jacket and both images to virtual desktop as:', defaultBase);
     if(raw === null) return;
-    let fname = sanitizeFileName(raw.trim() || defaultName, defaultName);
-    if(!/\.[a-zA-Z]+$/.test(fname)) fname += '.png';
-    window.parent.postMessage({
-      type: 'rld-save-to-desktop',
-      name: fname,
-      dataUrl: temp.toDataURL('image/png')
-    }, window.location.origin);
+    const base = sanitizeFileName(raw.trim().replace(/\.png$/i, '') || defaultBase, defaultBase).replace(/\.[a-zA-Z]+$/, '');
+    renderAllExports().forEach(f=>{
+      window.parent.postMessage({
+        type: 'rld-save-to-desktop',
+        name: base + '-' + f.name + '.png',
+        dataUrl: f.canvas.toDataURL('image/png')
+      }, window.location.origin);
+    });
   }
 
   function closeMenus(){

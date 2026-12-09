@@ -4212,7 +4212,10 @@
   }
   // Paper-board look for the jacket: grain and a soft sheen (no edge fade).
   let jacketGrainTile = null;
-  function addJacketTexture(jc, S, cx, cy, vr){
+  // sev scales wear strength (1 = default); exports pick up to 15% more.
+  const randomJacketWear = () => 1 + Math.random() * 0.15;
+  function addJacketTexture(jc, S, cx, cy, vr, sev){
+    sev = sev || 1;
     jc.save();
     jc.globalCompositeOperation = 'source-atop';
     if(!jacketGrainTile){
@@ -4228,10 +4231,11 @@
     }
     jc.fillStyle = jc.createPattern(jacketGrainTile,'repeat');
     jc.fillRect(0,0,S,S);
+    if(sev > 1){ jc.globalAlpha = sev - 1; jc.fillRect(0,0,S,S); jc.globalAlpha = 1; }
     let g = jc.createLinearGradient(0,0,S,S);
-    g.addColorStop(0,'rgba(255,255,255,0.10)');
+    g.addColorStop(0,'rgba(255,255,255,'+(0.10*sev).toFixed(3)+')');
     g.addColorStop(0.5,'rgba(255,255,255,0)');
-    g.addColorStop(1,'rgba(0,0,0,0.10)');
+    g.addColorStop(1,'rgba(0,0,0,'+(0.10*sev).toFixed(3)+')');
     jc.fillStyle = g; jc.fillRect(0,0,S,S);
     jc.restore();
   }
@@ -4292,9 +4296,9 @@
         lc.arc(L/2, L/2, L/2, 0, Math.PI*2);
         lc.arc(L/2, L/2, L/2 * LABEL_HOLE_RATIO, 0, Math.PI*2, true);
         lc.fill('evenodd');
-        combinedParts = { label: lab, sleeve: sl };
+        combinedParts = { label: lab, sleeve: sl, wear: randomJacketWear() };
       } else {
-        combinedParts = { label: renderDocOutput('label'), sleeve: renderDocOutput('sleeve') };
+        combinedParts = { label: renderDocOutput('label'), sleeve: renderDocOutput('sleeve'), wear: randomJacketWear() };
       }
       docMode = 'combined';
     }
@@ -4334,7 +4338,7 @@
     jacket.width = jacket.height = S;
     const jc = jacket.getContext('2d');
     jc.drawImage(sleeve, 0, 0, S, S);
-    addJacketTexture(jc, S, S/2, S/2, vr);
+    addJacketTexture(jc, S, S/2, S/2, vr, combinedParts.wear);
     addExportVignette(jc, S);
     if(sleeveHole || unitMode){
       jc.globalCompositeOperation = 'destination-out';
@@ -4645,7 +4649,7 @@
       addLabelWear(c, S/2, S/2, S/2);
       drawSpindleHole(c, S/2, S/2, S/2 * LABEL_HOLE_RATIO);
     } else if(docMode === 'sleeve'){
-      addJacketTexture(c, S, S/2, S/2, S * (12 / 12.375) / 2);
+      addJacketTexture(c, S, S/2, S/2, S * (12 / 12.375) / 2, randomJacketWear());
       if(unitMode){
         // Window edge and spindle as in the unit view, rendered like a flatbed scan.
         const lr = S * (4 / 12.375) / 2, holeR = lr + Math.max(4, S * 0.007);

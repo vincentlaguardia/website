@@ -4613,6 +4613,17 @@
     c.beginPath(); c.arc(cx, cy, r, 0, Math.PI*2); c.stroke();
     c.restore();
   }
+  // Gentle scanner-style falloff toward the edges; source-atop keeps cut-outs transparent.
+  function addExportVignette(c, S){
+    c.save();
+    c.globalCompositeOperation = 'source-atop';
+    const g = c.createRadialGradient(S/2, S/2, S*0.32, S/2, S/2, S*0.72);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.2)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, S, S);
+    c.restore();
+  }
   function renderExportCanvas(){
     const out = renderOutputCanvas();
     if(!out || docMode === 'combined') return out;
@@ -4631,6 +4642,7 @@
         drawSpindleHole(c, S/2, S/2, lr * LABEL_HOLE_RATIO);
       }
     }
+    addExportVignette(c, S);
     return out;
   }
 

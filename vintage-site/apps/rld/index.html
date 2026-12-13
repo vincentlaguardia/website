@@ -252,6 +252,8 @@
   /* Effect card: the main effect heads a box with its parameters nested and indented beneath it. */
   .fx-group{ border:2px solid #222; background:color-mix(in srgb, var(--group-color,#888) 16%, transparent); margin:8px 0; padding:2px 5px 4px; }
   .fx-group > .control-row:first-child{ margin-top:3px; font-weight:bold; }
+  .fx-title{ font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:1px; margin:2px 0 3px; }
+  .fx-misc > .control-row:nth-child(2){ margin-top:3px; font-weight:normal; }
   .sub-group{ position:relative; margin:3px 0 0 14px; padding-left:12px; border-left:2px solid #222; }
   .sub-group > .control-row{ position:relative; }
   .sub-group > .control-row::before{ content:''; position:absolute; left:-12px; top:50%; width:10px; border-top:2px solid #222; }
@@ -577,10 +579,41 @@
 
       <div class="controls-panel">
         <div class="controls-col">
+          <div class="fx-group fx-misc" style="--group-color:#888888;">
+            <div class="fx-title">Misc</div>
           <div class="control-row row-active" style="--row-color:#F5C842;">
             <button type="button" class="item-toggle active" data-target="image-exposure" data-off="50">Exposure</button>
             <input type="range" id="image-exposure" aria-label="Exposure" min="0" max="100" value="50">
             <span id="image-exposure-val">50</span>
+          </div>
+          <div class="control-row" style="--row-color:#C7D66E;">
+            <button type="button" class="item-toggle" data-target="dither-levels" data-off="4">Levels</button>
+            <input type="range" id="dither-levels" min="2" max="8" value="4">
+            <span id="dither-levels-val">4</span>
+          </div>
+          <div class="control-row" style="--row-color:#A0CC6B;">
+            <button type="button" class="item-toggle" data-target="scan-chroma" data-off="0">Chroma Shift</button>
+            <input type="range" id="scan-chroma" min="0" max="10" value="2">
+            <span id="scan-chroma-val">2</span>
+          </div>
+          <div class="control-row" style="--row-color:#4DAE8B;">
+            <button type="button" class="item-toggle" data-target="scan-tracking" data-off="0">Tracking</button>
+            <input type="range" id="scan-tracking" min="0" max="100" value="15">
+            <span id="scan-tracking-val">15</span>
+          </div>
+          <div class="control-row" style="--row-color:#5AAEDE;">
+            <button type="button" class="item-toggle" data-target="scan-vignette" data-off="0">Vignette</button>
+            <input type="range" id="scan-vignette" min="0" max="100" value="20">
+            <span id="scan-vignette-val">20</span>
+          </div>
+          <div class="control-row" style="--row-color:#E85D75;">
+            <button type="button" class="item-toggle" data-target="scan-vmisalign" data-off="0">V-Misalign</button>
+            <input type="range" id="scan-vmisalign" min="0" max="100" value="55">
+            <span id="scan-vmisalign-val">55</span>
+          </div>
+          <div class="control-row" style="--row-color:#3A7A4A;">
+            <button type="button" class="item-toggle" data-target="infrared" id="infrared-toggle">Infrared</button>
+          </div>
           </div>
           <div class="fx-group" style="--group-color:#8B7EC8;">
           <div class="control-row topo-setting" style="--row-color:#8B7EC8;">
@@ -629,11 +662,6 @@
           </div>
           </div>
           </div>
-          <div class="control-row" style="--row-color:#C7D66E;">
-            <button type="button" class="item-toggle" data-target="dither-levels" data-off="4">Levels</button>
-            <input type="range" id="dither-levels" min="2" max="8" value="4">
-            <span id="dither-levels-val">4</span>
-          </div>
           <div class="fx-group" style="--group-color:#8FC3E8;">
           <div class="control-row" style="--row-color:#8FC3E8;">
             <button type="button" class="item-toggle" data-target="grain-intensity" data-off="0">Intensity</button>
@@ -679,21 +707,6 @@
         </div>
 
         <div class="controls-col">
-          <div class="control-row" style="--row-color:#A0CC6B;">
-            <button type="button" class="item-toggle" data-target="scan-chroma" data-off="0">Chroma Shift</button>
-            <input type="range" id="scan-chroma" min="0" max="10" value="2">
-            <span id="scan-chroma-val">2</span>
-          </div>
-          <div class="control-row" style="--row-color:#4DAE8B;">
-            <button type="button" class="item-toggle" data-target="scan-tracking" data-off="0">Tracking</button>
-            <input type="range" id="scan-tracking" min="0" max="100" value="15">
-            <span id="scan-tracking-val">15</span>
-          </div>
-          <div class="control-row" style="--row-color:#5AAEDE;">
-            <button type="button" class="item-toggle" data-target="scan-vignette" data-off="0">Vignette</button>
-            <input type="range" id="scan-vignette" min="0" max="100" value="20">
-            <span id="scan-vignette-val">20</span>
-          </div>
           <div class="fx-group" style="--group-color:#6673D0;">
           <div class="control-row" style="--row-color:#6673D0;">
             <button type="button" class="item-toggle" data-target="scan-tear" data-off="0">Screen Tear</button>
@@ -712,14 +725,6 @@
             <span id="scan-tear-asym-val">0</span>
           </div>
           </div>
-          </div>
-          <div class="control-row" style="--row-color:#E85D75;">
-            <button type="button" class="item-toggle" data-target="scan-vmisalign" data-off="0">V-Misalign</button>
-            <input type="range" id="scan-vmisalign" min="0" max="100" value="55">
-            <span id="scan-vmisalign-val">55</span>
-          </div>
-          <div class="control-row" style="--row-color:#3A7A4A;">
-            <button type="button" class="item-toggle" data-target="infrared" id="infrared-toggle">Infrared</button>
           </div>
           <div class="fx-group" style="--group-color:#F5C518;">
           <div class="control-row" style="--row-color:#F5C518;">

@@ -9795,6 +9795,107 @@ window.addEventListener('message', function(e) {
     if (isSpotlightOpen()) closeSpotlight(); else openSpotlight();
   });
 })();
+
+/* ===== Back / Forward / Refresh toolbar for every window ===== */
+(function () {
+  const desktop = document.getElementById('desktop');
+  const navState = new WeakMap(); // window el -> { back: [], fwd: [] } of folder ids
+
+  function windowId(el) {
+    return Object.keys(openWindows).find(k => openWindows[k].el === el);
+  }
+  function parentFolderId(id) {
+    return Object.keys(items).find(k => items[k].type === 'folder' && Array.isArray(items[k].children) && items[k].children.includes(id));
+  }
+  function getFrame(win) {
+    return win.querySelector('iframe');
+  }
+  function frameHistory(win, dir) {
+    try { getFrame(win).contentWindow.history[dir](); return true; } catch (e) { return false; }
+  }
+
+  function updateButtons(win) {
+    const bar = win.querySelector(':scope > .win-nav-toolbar');
+    if (!bar) return;
+    const id = windowId(win);
+    const st = navState.get(win);
+    const hasFrame = !!getFrame(win);
+    const canBack = (st && st.back.length > 0) || (id && items[id] && items[id].type === 'folder' && !!parentFolderId(id)) || hasFrame;
+    const canFwd = (st && st.fwd.length > 0) || hasFrame;
+    bar.querySelector('[data-nav="back"]').classList.toggle('ie-btn-disabled', !canBack);
+    bar.querySelector('[data-nav="fwd"]').classList.toggle('ie-btn-disabled', !canFwd);
+  }
+
+  function goTo(win, targetId) {
+    if (!targetId || !items[targetId]) return;
+    if (openWindows[targetId]) {
+      if (openWindows[targetId].minimized) toggleMinimize(targetId); else bringToFront(targetId);
+    } else {
+      openWindow(targetId);
+    }
+    const tw = openWindows[targetId] && openWindows[targetId].el;
+    if (tw) { tw.style.left = win.style.left; tw.style.top = win.style.top; }
+  }
+
+  function onNav(win, action) {
+    const id = windowId(win);
+    const hasFrame = !!getFrame(win);
+    if (action === 'refresh') {
+      if (id && items[id] && items[id].type === 'folder') refreshFolderView(id);
+      else if (id === 'trash' && typeof refreshTrashView === 'function') refreshTrashView();
+      else if (hasFrame) { const f = getFrame(win); try { f.contentWindow.location.reload(); } catch (e) { f.src = f.src; } }
+      win.classList.add('win-refreshing');
+      setTimeout(() => win.classList.remove('win-refreshing'), 150);
+      return;
+    }
+    if (hasFrame && frameHistory(win, action === 'back' ? 'back' : 'forward')) return;
+    let st = navState.get(win);
+    if (!st) { st = { back: [], fwd: [] }; navState.set(win, st); }
+    if (action === 'back') {
+      const target = st.back.pop() || (id && parentFolderId(id));
+      if (target) { st.fwd.push(id); goTo(win, target); }
+    } else {
+      const target = st.fwd.pop();
+      if (target) { st.back.push(id); goTo(win, target); }
+    }
+    updateButtons(win);
+  }
+
+  function addToolbar(win) {
+    if (win.dataset.navDone || win.classList.contains('ie-window') || win.querySelector(':scope > .ie-toolbar')) return;
+    const titlebar = win.querySelector(':scope > .win98-titlebar');
+    if (!titlebar) return;
+    win.dataset.navDone = '1';
+    const bar = document.createElement('div');
+    bar.className = 'ie-toolbar win-nav-toolbar';
+    bar.innerHTML =
+      '<div class="ie-btn" data-nav="back" title="Back">&#8592;</div>' +
+      '<div class="ie-btn" data-nav="fwd" title="Forward">&#8594;</div>' +
+      '<div class="ie-btn" data-nav="refresh" title="Refresh">&#8635;</div>';
+    bar.addEventListener('mousedown', e => e.stopPropagation());
+    bar.addEventListener('click', e => {
+      const b = e.target.closest('[data-nav]');
+      if (!b || b.classList.contains('ie-btn-disabled')) return;
+      const a = b.dataset.nav;
+      onNav(win, a === 'fwd' ? 'forward' : a);
+    });
+    const menubar = win.querySelector(':scope > .win98-menubar');
+    (menubar || titlebar).after(bar);
+    updateButtons(win);
+    setTimeout(() => updateButtons(win), 0);
+  }
+
+  new MutationObserver(muts => {
+    muts.forEach(m => m.addedNodes.forEach(n => {
+      if (n.nodeType === 1 && n.classList.contains('win98-window')) {
+        // Children are appended right after creation; wait for them.
+        queueMicrotask(() => addToolbar(n));
+        setTimeout(() => addToolbar(n), 0);
+      }
+    }));
+  }).observe(desktop, { childList: true });
+  desktop.querySelectorAll(':scope > .win98-window').forEach(addToolbar);
+})();
 </script>
 </body>
 </html>

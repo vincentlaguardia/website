@@ -99,6 +99,8 @@
   .ctx-menu-item { min-height: 44px; white-space: normal; display: flex; align-items: center; }
   .ie-toolbar, .ie-addressbar { flex-wrap: wrap; height: auto; }
   .ie-btn, .ie-go-btn { min-width: 44px; min-height: 44px; }
+  .win-nav-toolbar { flex-wrap: nowrap; gap: 8px; padding: 4px 8px; }
+  .win-nav-toolbar .ie-btn { min-width: 44px; min-height: 36px; font-size: 20px; touch-action: manipulation; }
   .ie-addressbar input { min-width: 0; }
   .paint-toolbar-row { flex-wrap: wrap; }
   .paint-tool-btn, .pv-audio-btn { min-width: 44px; min-height: 44px; }

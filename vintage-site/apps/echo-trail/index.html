@@ -552,7 +552,7 @@
           <div class="sub-group" style="--group-color:#3D8080;">
           <div class="control-row" style="--row-color:#A9781F;">
             <button type="button" class="item-toggle active" data-target="echo-trail" data-off="0">Blur Angle</button>
-            <input type="range" id="echo-trail" min="0" max="180" value="0">
+            <input type="range" id="echo-trail" min="0" max="360" value="0">
             <span id="echo-trail-val">0</span>
           </div>
           </div>
@@ -1294,7 +1294,8 @@
   // Slow-shutter (~1/15s) motion blur: the subject is separated from the
   // static background (segmentation model, or colour difference from the
   // border colour as a fallback), then only
-  // the subject is smeared along the blur direction. The smear fades into the
+  // the subject is smeared one-sided: the angle is the direction of travel and
+  // the streak trails behind the subject, never in front. The smear fades into the
   // untouched background, and a faint sharp copy of the subject stays on top
   // like the sharp part of a long exposure. Deterministic.
   function applyMotionEcho(data,width,height,amount,angleDeg){
@@ -1375,7 +1376,7 @@
       for(let x=0;x<width;x++){
         let sr=0,sg=0,sb=0,sm=0;
         for(let s=0;s<=n;s++){
-          const px=Math.round(x+dx*(s-n/2)), py=Math.round(y+dy*(s-n/2));
+          const px=Math.round(x+dx*s), py=Math.round(y+dy*s);
           if(px<0||px>=width||py<0||py>=height) continue;
           const m = mAt(px,py), i=(py*width+px)*4;
           sr+=src[i]*m; sg+=src[i+1]*m; sb+=src[i+2]*m; sm+=m;
@@ -3592,7 +3593,7 @@
     setRowActive('echo-amount', Math.random()>0.5);
     $('echo-amount').value = Math.floor(Math.random()*80)+10;
     setRowActive('echo-trail', Math.random()>0.15);
-    $('echo-trail').value = Math.floor(Math.random()*181);
+    $('echo-trail').value = Math.floor(Math.random()*361);
 
     // Infrared
     setRowActive('infrared', Math.random()>0.85);

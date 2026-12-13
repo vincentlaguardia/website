@@ -385,7 +385,10 @@
   .ctx-menu-item {
     padding: 5px 12px; font-size: 12px; cursor: default; color: #000;
   }
-  .ctx-menu-item:hover { background: var(--acc-dark); color: #fff; }
+  @media (hover: hover) and (pointer: fine) {
+    .ctx-menu-item:hover { background: var(--acc-dark); color: #fff; }
+  }
+  .ctx-menu-item { -webkit-tap-highlight-color: transparent; }
 
   /* ---- details list view ---- */
   .details-table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -1885,27 +1888,6 @@ function buildItemContextMenuEntries(itemId, parentId, renameAction, clickEvent)
   if (item.type === 'file') menuEntries.push({ label: 'Download', onClick: () => downloadItem(itemId) });
   if (item.type === 'audio') menuEntries.push({ label: 'Add to Playlist', onClick: () => openMediaPlayerWindow().then(() => mpAddTrackToPlaylist(itemId)) });
   menuEntries.push({ label: 'Delete', onClick: () => deleteItem(itemId, parentId) });
-  // "Add to Diary" — auto-detect colour at right-click point when available
-  const detectedColor = clickEvent ? getColorAtPoint(clickEvent.clientX, clickEvent.clientY) : null;
-  const addLabel = detectedColor
-    ? 'Add ' + detectedColor.hex + ' to Diary'
-    : 'Add to Diary...';
-  menuEntries.push({
-    label: addLabel,
-    color: detectedColor ? detectedColor.hex : null,
-    onClick: () => {
-      if (detectedColor) {
-        addColorToDiary(detectedColor.hex, detectedColor.r, detectedColor.g, detectedColor.b);
-      } else {
-        const hex = prompt('Enter hex color to add to diary (e.g. #ff1234):');
-        if (!hex) return;
-        const clean = hex.trim().replace(/^#/, '');
-        const m = clean.match(/^([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$/);
-        if (!m) { alert('Invalid hex color.'); return; }
-        addColorToDiary('#' + clean, parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16));
-      }
-    }
-  });
   return menuEntries;
 }
 
@@ -2529,6 +2511,9 @@ function buildMenuRows(entries, menuEl, isSubmenu) {
       if (entry.onClick) {
         row.addEventListener('click', e => {
           e.stopPropagation();
+          const m = document.getElementById('ctx-menu');
+          // Ignore the release of the long-press that opened the menu
+          if (m && Date.now() - Number(m.dataset.openedAt) < 350) return;
           closeContextMenu();
           entry.onClick();
         });
@@ -2544,6 +2529,7 @@ function showContextMenu(x, y, menuEntries) {
   menu.id = 'ctx-menu';
   menu.className = 'ctx-menu';
   buildMenuRows(menuEntries, menu, false);
+  menu.dataset.openedAt = Date.now();
   document.body.appendChild(menu);
   const maxLeft = window.innerWidth - menu.offsetWidth - 4;
   const maxTop = window.innerHeight - menu.offsetHeight - 4;
@@ -9176,24 +9162,6 @@ function buildDesktopIcons() {
         { label: 'Change Background', onClick: openBackgroundPickerWindow },
         { label: 'Palette', onClick: openSchemeWindow }
       );
-      // "Add to Diary" — read colour of the element at the click point
-      const clickX = e.clientX, clickY = e.clientY;
-      const detectedColor = getColorAtPoint(clickX, clickY);
-      menuEntries.push({
-        label: 'Add to Diary',
-        color: detectedColor ? detectedColor.hex : null,
-        onClick: () => {
-          if (detectedColor) {
-            addColorToDiary(detectedColor.hex, detectedColor.r, detectedColor.g, detectedColor.b);
-          } else {
-            const hex = prompt('Enter hex color to add to diary (e.g. #ff1234):');
-            if (!hex) return;
-            const m = hex.trim().replace(/^#/, '').match(/^([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$/);
-            if (!m) { alert('Invalid hex color.'); return; }
-            addColorToDiary('#' + m[0], parseInt(m[1],16), parseInt(m[2],16), parseInt(m[3],16));
-          }
-        }
-      });
       menuEntries.push({ label: 'Color Diary', onClick: openMacroDiaryWindow });
       showContextMenu(e.clientX, e.clientY, menuEntries);
     });

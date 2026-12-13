@@ -1503,8 +1503,8 @@
   // chroma offsets the red/blue channels in opposite directions from the centre.
   function applyGaussianSplat(data, width, height, density, sizeVal, chromaVal) {
     if (density <= 0) return;
-    const cell = 3 + (1 - density / 100) * 9;
-    const radius = 0.6 + (sizeVal / 100) * 2.4;
+    const cell = 8 + (1 - density / 100) * 16;
+    const radius = Math.min(0.4 + (sizeVal / 100) * 0.9, cell * 0.2);
     const shift = (chromaVal / 100) * 4;
     const cx = width / 2, cy = height / 2;
     const src = new Uint8ClampedArray(data);

@@ -64,6 +64,10 @@
   html[data-mobile-app="chroma"] .mobile-slider { grid-column: span 3; }
   html[data-mobile-app="chroma"] .mobile-action { grid-row: 3; grid-column: span 2; }
   html[data-mobile-app="chroma"] #pastrami-btn { order: 1; }
+  html[data-mobile-app="chroma"] #mode-field { order: 2; }
+  html[data-mobile-app="chroma"] #cc-import-btn { order: 3; display: block; }
+  html[data-mobile-app="chroma"] #mode-field .cc-style-wrap,
+  html[data-mobile-app="chroma"] #mode-field #cc-style-btn { width: 100%; }
   html[data-mobile-app="chroma"] #techno-field { order: -2; }
   html[data-mobile-app="chroma"] .strange-field { order: -1; }
   html[data-mobile-app="chroma"] .mobile-controls .field { min-width: 0; }

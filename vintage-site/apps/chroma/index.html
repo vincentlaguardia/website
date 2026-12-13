@@ -510,6 +510,7 @@
     display:none;
   }
   /* technochrome */
+  #cc-import-btn{ display:none; }
   #pastrami-btn{
     background:var(--face);
     font-weight:400;
@@ -595,20 +596,6 @@
     <div class="ctrlbar sunken">
       <div class="field">
         <div class="cc-style-wrap">
-          <button class="ctrl-btn" id="cc-style-btn" type="button">Random &#9662;</button>
-          <div class="style-dropdown raised" id="cc-style-dropdown">
-            <div class="menu-option active" data-idx="random">Random</div>
-            <div class="menu-option" data-idx="0">Monochromatic</div>
-            <div class="menu-option" data-idx="1">Analogous</div>
-            <div class="menu-option" data-idx="2">Complementary</div>
-            <div class="menu-option" data-idx="3">Split-Complementary</div>
-            <div class="menu-option" data-idx="4">Triadic</div>
-            <div class="menu-option" data-idx="5">Tetradic</div>
-          </div>
-        </div>
-      </div>
-      <div class="field">
-        <div class="cc-style-wrap">
           <button class="ctrl-btn" id="cc-palette-limit-btn" type="button">Color Limit: Off &#9662;</button>
           <div class="style-dropdown raised" id="cc-palette-limit-dropdown">
             <div class="menu-option active" data-limit="0">Off</div>
@@ -630,6 +617,22 @@
       <div class="field mobile-slider">Hue <input type="range" id="cc-hue" min="0" max="360" value="205"></div>
       <div class="field mobile-slider">Saturation <input type="range" id="cc-sat" min="0" max="150" value="100"></div>
       <button class="ctrl-btn mobile-action" id="pastrami-btn" type="button" title="???" aria-pressed="false">Technochrome</button>
+      <div class="field mobile-action" id="mode-field">
+        <div class="cc-style-wrap">
+          <button class="ctrl-btn" id="cc-style-btn" type="button" title="Color mode" aria-haspopup="menu">Random &#9662;</button>
+          <div class="style-dropdown raised" id="cc-style-dropdown">
+            <div class="menu-option" data-idx="photo" id="cc-mode-photo" title="Use the actual colors of your photo">Photo</div>
+            <div class="menu-option active" data-idx="random">Random</div>
+            <div class="menu-option" data-idx="0">Monochromatic</div>
+            <div class="menu-option" data-idx="1">Analogous</div>
+            <div class="menu-option" data-idx="2">Complementary</div>
+            <div class="menu-option" data-idx="3">Split-Complementary</div>
+            <div class="menu-option" data-idx="4">Triadic</div>
+            <div class="menu-option" data-idx="5">Tetradic</div>
+          </div>
+        </div>
+      </div>
+      <button class="ctrl-btn mobile-action" id="cc-import-btn" type="button" title="Take or upload a photo">Photo +</button>
       <div class="techno-sliders" id="techno-sliders">
         <label class="field mobile-slider" id="techno-field"><span>Technochrome A</span> <input type="range" id="cc-techno" min="0" max="100" value="15"></label>
         <label class="field strange-field mobile-slider"><span>Technochrome B</span> <input type="range" id="cc-weird" min="0" max="180" value="20"></label>
@@ -1019,12 +1022,7 @@
   }
   const DOWNLOAD_REVOKE_TIMEOUT = 10000;
   const EXPORT_JPEG_QUALITY = 0.92;
-  const MAX_SAMPLE_DIMENSION = 180;
   const MIN_ALPHA_THRESHOLD = 24;
-  const MIN_COLOR_OCCURRENCES = 2;
-  const MAX_RANKED_COLORS = 64;
-  const MIN_COLOR_DISTANCE = 36;
-  const MAX_IMPORTED_PALETTE_SIZE = 12;
   const DEFAULT_LIGHTNESS = 50;
   const DEFAULT_DOT_SIZE_MODE = 'medium';
   const DISTANCE_EPSILON = 1e-9;
@@ -1065,53 +1063,45 @@
     const ss = String(now.getSeconds()).padStart(2,'0');
     return `${yyyy}${mm}${dd}-${hh}${mi}${ss}`;
   }
-  function distillPaletteFromImage(img, limit){
-    const avgFromEntry = binEntry => ({ r: binEntry.r/binEntry.count, g: binEntry.g/binEntry.count, b: binEntry.b/binEntry.count });
-    const scale = Math.min(1, MAX_SAMPLE_DIMENSION / Math.max(img.width, img.height));
-    const w = Math.max(1, Math.round(img.width * scale));
-    const h = Math.max(1, Math.round(img.height * scale));
+  // Averages the photo inside each grid cell (center-cropped to a square), favoring vivid pixels so the result reads as the photo's color energy.
+  function summarizePhotoColors(img, cols, rows){
+    const SAMPLE = 28;
+    const side = Math.min(img.width, img.height);
+    const sx = (img.width - side) / 2, sy = (img.height - side) / 2;
     const tmp = document.createElement('canvas');
-    tmp.width = w;
-    tmp.height = h;
-    const tmpCtx = tmp.getContext('2d');
-    tmpCtx.drawImage(img, 0, 0, w, h);
-    const pixels = tmpCtx.getImageData(0, 0, w, h).data;
-    const bins = new Map();
-    for(let i=0; i<pixels.length; i+=4){
-      const a = pixels[i+3];
-      if(a < MIN_ALPHA_THRESHOLD) continue;
-      const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
-      const key = ((r>>4)<<8) | ((g>>4)<<4) | (b>>4);
-      const entry = bins.get(key) || { count:0, r:0, g:0, b:0 };
-      entry.count += 1;
-      entry.r += r;
-      entry.g += g;
-      entry.b += b;
-      bins.set(key, entry);
+    tmp.width = cols * SAMPLE;
+    tmp.height = rows * SAMPLE;
+    const tctx = tmp.getContext('2d', { willReadFrequently:true });
+    tctx.imageSmoothingQuality = 'high';
+    tctx.drawImage(img, sx, sy, side, side, 0, 0, tmp.width, tmp.height);
+    const px = tctx.getImageData(0, 0, tmp.width, tmp.height).data;
+    const cells = [];
+    for(let row=0; row<rows; row++){
+      for(let col=0; col<cols; col++){
+        let r = 0, g = 0, b = 0, total = 0;
+        for(let y=row*SAMPLE; y<(row+1)*SAMPLE; y++){
+          for(let x=col*SAMPLE; x<(col+1)*SAMPLE; x++){
+            const i = (y*tmp.width + x)*4;
+            if(px[i+3] < MIN_ALPHA_THRESHOLD) continue;
+            const weight = 1 + 1.5 * (Math.max(px[i], px[i+1], px[i+2]) - Math.min(px[i], px[i+1], px[i+2])) / 255;
+            r += px[i]*weight; g += px[i+1]*weight; b += px[i+2]*weight; total += weight;
+          }
+        }
+        if(!total){ cells.push({ h:0, s:0, l:DEFAULT_LIGHTNESS }); continue; }
+        cells.push(rgbToHsl(Math.round(r/total), Math.round(g/total), Math.round(b/total)));
+      }
     }
-    const ranked = [...bins.values()]
-      .filter(v=>v.count >= MIN_COLOR_OCCURRENCES)
-      .sort((a,b)=>b.count-a.count)
-      .slice(0, MAX_RANKED_COLORS);
-    const picked = [];
-    ranked.forEach(v=>{
-      const avgColor = avgFromEntry(v);
-      const keep = picked.every(p=>{
-        const dr = p.r-avgColor.r, dg = p.g-avgColor.g, db = p.b-avgColor.b;
-        return Math.sqrt(dr*dr + dg*dg + db*db) >= MIN_COLOR_DISTANCE;
-      });
-      if(keep && picked.length < limit){ picked.push(avgColor); }
+    return cells.map(c=>({ h:c.h, s:c.s, l:c.l }));
+  }
+  function dominantHue(cells){
+    let x = 0, y = 0;
+    cells.forEach(c=>{
+      const weight = c.s/100 * (1 - Math.abs(c.l/50 - 1));
+      x += Math.cos(c.h*Math.PI/180) * weight;
+      y += Math.sin(c.h*Math.PI/180) * weight;
     });
-    if(!picked.length && ranked.length){
-      picked.push(avgFromEntry(ranked[0]));
-    }
-    return picked
-      .map(c=>{
-        const r = Math.round(c.r), g = Math.round(c.g), b = Math.round(c.b);
-        const hsl = rgbToHsl(r,g,b);
-        return { r, g, b, h: hsl.h, s: hsl.s, l: hsl.l, hex: rgbToHex(r,g,b).toUpperCase() };
-      })
-      .sort((a,b)=>a.h-b.h || a.l-b.l);
+    if(Math.hypot(x, y) < 1e-6) return 0;
+    return (Math.atan2(y, x) * 180/Math.PI + 360) % 360;
   }
   function lchToLabPoint(lch){
     const hRad = lch.H * Math.PI / 180;
@@ -1601,35 +1591,38 @@
     const light = baseLight + (technoLight - baseLight) * t;
     return { h: hue, s: clamp(sat, 0, 100), l: clamp(light, 0, 100) };
   }
-  function resolveImportedZoneColor(zone, palette, seed, strange, pastramiMode, technoStrength){
-    if(!palette.length) return { h:0, s:0, l:DEFAULT_LIGHTNESS };
-    const paletteIndex = bandIndexFor(zone, palette.length, seed);
-    const src = palette[paletteIndex];
+  // Photo mode: each cell starts from the summarized color of the photo behind it.
+  // A harmony mode snaps that cell's hue to the nearest hue of the chosen scheme while keeping its saturation and lightness.
+  function photoCellColor(zone){
+    const cell = photoCells[zone.idx];
+    if(!cell) return { h:0, s:0, l:DEFAULT_LIGHTNESS };
+    const shift = baseHue - photoBaseHue;
+    if(photoHarmonyIdx === null) return { h:(cell.h + shift + 3600) % 360, s:cell.s, l:cell.l };
+    const hues = PHILOSOPHIES[photoHarmonyIdx].hueOffsets.map(off => (baseHue + off + 3600) % 360);
+    let best = hues[0], bestDist = 361;
+    hues.forEach(h=>{
+      const d = Math.abs(((cell.h - h + 540) % 360) - 180);
+      if(d < bestDist){ bestDist = d; best = h; }
+    });
+    return { h:best, s:cell.s, l:cell.l };
+  }
+  function resolveImportedZoneColor(zone, seed, strange, pastramiMode, technoStrength){
+    const src = photoCellColor(zone);
+    if(!pastramiMode) return { h:applySkewToHue(src.h), s:src.s, l:src.l };
     const jitterA = hashZone(zone.col+43, zone.row+89);
     const jitterB = hashZone(zone.col+11, zone.row+61);
     const jitterC = hashZone(zone.col+97, zone.row+7);
     const jitterD = hashZone(zone.col+29, zone.row+47);
     const jitterE = hashZone(zone.col+71, zone.row+13);
     const w = clamp(strange, 0, STRANGE_MAX) / STRANGE_INTENSITY_BASE;
-    if(pastramiMode){
-      const t = clamp(technoStrength, 0, 100) / 100;
-      const isPastel = jitterD > (0.38 + jitterE * 0.24 * w);
-      const hue = applySkewToHue((src.h + (jitterC-0.5)*(80 + w*220) + 3600) % 360);
-      const technoSat = isPastel ? 50 + jitterA * 30 : 92 + jitterA * 8;
-      const technoLight = isPastel ? 72 + jitterB * 16 : 47 + jitterB * 20;
-      const sat = technoSat * (isPastel ? 0.72 : 0.8) * t + src.s * (1 - (isPastel ? 0.72 : 0.8) * t);
-      const light = technoLight * (isPastel ? 0.7 : 0.72) * t + src.l * (1 - (isPastel ? 0.7 : 0.72) * t);
-      return {
-        h: hue,
-        s: clamp(sat, 0, 100),
-        l: clamp(light, 0, 100)
-      };
-    }
-    return {
-      h: applySkewToHue((src.h + (jitterC-0.5)*(8 + w*30) + 360) % 360),
-      s: clamp(src.s + (jitterA-0.5)*(8 + w*22), 8, 98),
-      l: clamp(src.l + (jitterB-0.5)*(10 + w*24), 8, 92)
-    };
+    const t = clamp(technoStrength, 0, 100) / 100;
+    const isPastel = jitterD > (0.38 + jitterE * 0.24 * w);
+    const hue = applySkewToHue((src.h + (jitterC-0.5)*(80 + w*220) + 3600) % 360);
+    const technoSat = isPastel ? 50 + jitterA * 30 : 92 + jitterA * 8;
+    const technoLight = isPastel ? 72 + jitterB * 16 : 47 + jitterB * 20;
+    const sat = technoSat * (isPastel ? 0.72 : 0.8) * t + src.s * (1 - (isPastel ? 0.72 : 0.8) * t);
+    const light = technoLight * (isPastel ? 0.7 : 0.72) * t + src.l * (1 - (isPastel ? 0.7 : 0.72) * t);
+    return { h:hue, s:clamp(sat, 0, 100), l:clamp(light, 0, 100) };
   }
   function shuffledSourceZone(zone){
     return zones[zoneShuffleOrder[zone.idx]];
@@ -1639,7 +1632,7 @@
       return focusHex;
     }
     const sourceColor = importedMode
-      ? resolveImportedZoneColor(zone, importedPalette, seed, strange, pastramiMode, technoStrength)
+      ? resolveImportedZoneColor(zone, seed, strange, pastramiMode, technoStrength)
       : pastramiMode
         ? resolveZoneColorPastrami(zone, PHILOSOPHIES[philoIdx], baseHue, seed, strange, technoStrength)
         : resolveZoneColor(zone, PHILOSOPHIES[philoIdx], baseHue, seed, strange);
@@ -1776,7 +1769,9 @@
   let dotSizeMode = DEFAULT_DOT_SIZE_MODE;
   let paletteLimit = 0;
   let zoneShuffleOrder = createDefaultZoneShuffleOrder();
-  let importedPalette = [];
+  let photoCells = [];
+  let photoBaseHue = 0;
+  let photoHarmonyIdx = null; // null = the photo's actual colors
   let importedMode = false;
   const SKEW_STRENGTH = 0.28;
   const FOCUS_BAND_COUNT = 4;
@@ -1924,28 +1919,44 @@
       drawScene();
     });
   });
+  function syncStyleLabel(){
+    const idx = importedMode ? photoHarmonyIdx : philoIdx;
+    const name = importedMode && idx === null ? 'Photo' : randomStyle ? 'Random' : PHILOSOPHIES[idx].name;
+    const key = importedMode && idx === null ? 'photo' : randomStyle ? 'random' : String(idx);
+    styleBtn.innerHTML = name + ' &#9662;';
+    styleOptions.forEach(o=>o.classList.toggle('active', o.dataset.idx === key));
+  }
   styleOptions.forEach(opt=>{
     opt.addEventListener('click', e=>{
       e.stopPropagation();
       if(opt.classList.contains('pastrami-disabled')) return;
-      const isRandom = opt.dataset.idx === 'random';
-      importedMode = false;
-      randomStyle = isRandom;
-      philoIdx = isRandom ? (pastramiMode ? randomPastramiPhiloIdx() : randomPhiloIdx()) : +opt.dataset.idx;
-      styleBtn.innerHTML = (isRandom ? 'Random' : PHILOSOPHIES[philoIdx].name) + ' &#9662;';
-      styleOptions.forEach(o=>o.classList.remove('active'));
-      opt.classList.add('active');
-      seed = randomSeed();
       closeStyleDropdown();
+      const isRandom = opt.dataset.idx === 'random';
+      if(opt.dataset.idx === 'photo'){
+        if(!photoCells.length){ promptForPhotoImport(); return; }
+        importedMode = true;
+        photoHarmonyIdx = null;
+        randomStyle = false;
+      } else if(importedMode){
+        // Harmony modes recolor the photo instead of replacing it.
+        randomStyle = isRandom;
+        photoHarmonyIdx = isRandom ? randomPhiloIdx() : +opt.dataset.idx;
+      } else {
+        randomStyle = isRandom;
+        philoIdx = isRandom ? (pastramiMode ? randomPastramiPhiloIdx() : randomPhiloIdx()) : +opt.dataset.idx;
+        seed = randomSeed();
+      }
+      applyPastramiDropdown();
+      syncStyleLabel();
       drawScene();
     });
   });
   function applyPastramiDropdown(){
-    const disabledIdxs = new Set([2, 4]); // Complementary, Triadic
+    const disabledIdxs = new Set([2, 4]); // Complementary, Triadic; these only apply to generated palettes
     styleOptions.forEach(opt=>{
       if(opt.dataset.idx === 'random') return;
       const idx = +opt.dataset.idx;
-      if(pastramiMode && disabledIdxs.has(idx)){
+      if(pastramiMode && !importedMode && disabledIdxs.has(idx)){
         opt.classList.add('pastrami-disabled');
       } else {
         opt.classList.remove('pastrami-disabled');
@@ -2059,19 +2070,18 @@
     syncPastramiButtonState();
     applyPastramiDropdown();
     // If current philosophy is not allowed in Technochrome, switch it
-    if(pastramiMode && (philoIdx === 2 || philoIdx === 4)){
+    if(pastramiMode && !importedMode && (philoIdx === 2 || philoIdx === 4)){
       philoIdx = randomPastramiPhiloIdx();
-      styleBtn.innerHTML = PHILOSOPHIES[philoIdx].name + ' &#9662;';
       randomStyle = false;
-      styleOptions.forEach(o=>o.classList.remove('active'));
-      const matchOpt = [...styleOptions].find(o=>+o.dataset.idx === philoIdx);
-      if(matchOpt) matchOpt.classList.add('active');
+      syncStyleLabel();
       seed = randomSeed();
     }
     drawScene();
   });
   rerollHueBtn.addEventListener('click', ()=>{
     importedMode = false;
+    applyPastramiDropdown();
+    syncStyleLabel();
     baseHue = Math.random()*360;
     hueSlider.value = Math.round(baseHue);
     if(randomStyle){ philoIdx = pastramiMode ? randomPastramiPhiloIdx() : randomPhiloIdx(); seed = randomSeed(); }
@@ -2174,29 +2184,26 @@
   syncPaletteLimitUI();
   applyPastramiDropdown();
   syncPastramiButtonState();
-  hueSlider.addEventListener('input', ()=>{ importedMode = false; baseHue = +hueSlider.value; drawScene(); });
+  hueSlider.addEventListener('input', ()=>{ baseHue = +hueSlider.value; drawScene(); });
   weirdSlider.addEventListener('input', ()=>{ strange = +weirdSlider.value; drawScene(); });
   technoSlider.addEventListener('input', ()=>{ technoStrength = +technoSlider.value; drawScene(); });
   async function processImportedPhotoFile(file){
     if(!file || !file.type.startsWith('image/')) return;
     const img = await readImageFile(file);
-    const palette = distillPaletteFromImage(img, MAX_IMPORTED_PALETTE_SIZE);
-    if(!palette.length) return;
-    importedPalette = palette;
+    const cells = summarizePhotoColors(img, COLS, ROWS);
+    if(!cells.length) return;
+    photoCells = cells;
+    photoBaseHue = dominantHue(cells);
+    baseHue = photoBaseHue;
+    hueSlider.value = Math.round(baseHue);
+    photoHarmonyIdx = null;
     importedMode = true;
     randomStyle = false;
-    styleBtn.innerHTML = 'Photo Palette &#9662;';
-    styleOptions.forEach(o=>o.classList.remove('active'));
-    seed = randomSeed();
-    if(mobileLayout.matches){
-      technoSlider.value = 0;
-      technoStrength = 0;
-      weirdSlider.value = 0;
-      strange = 0;
-      pastramiMode = false;
-      syncPastramiButtonState();
-      applyPastramiDropdown();
-    }
+    // Start from the photo's real colors rather than a stylized look.
+    pastramiMode = false;
+    syncPastramiButtonState();
+    applyPastramiDropdown();
+    syncStyleLabel();
     drawScene();
   }
   function handleImportError(err){
@@ -2204,6 +2211,7 @@
     console.warn('Photo import failed.', err);
     alert('Photo import failed' + detail + '. Please choose a valid image file (JPEG, PNG, GIF, WebP, etc.) and try again.');
   }
+  document.getElementById('cc-import-btn').addEventListener('click', promptForPhotoImport);
   importInput.addEventListener('change', async ()=>{
     const file = importInput.files && importInput.files[0];
     try{

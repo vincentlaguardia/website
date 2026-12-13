@@ -1250,6 +1250,70 @@
     }
   }
 
+  // ---------- Point Cloud depth model ----------
+  // A small monocular depth network (Depth Anything V2 Small) runs in the browser
+  // via Transformers.js, once per loaded image. Until it's ready, or if it fails to
+  // load, applyPointCloud falls back to its heuristic depth estimate.
+  const PC_DEPTH = { key: '', cur: '', map: null, loading: false, failed: false, pipe: null };
+  function pcFingerprint() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 16;
+    const cx = c.getContext('2d');
+    cx.drawImage(originalCanvas, 0, 0, 16, 16);
+    const d = cx.getImageData(0, 0, 16, 16).data;
+    let s = 0;
+    for (let i = 0; i < d.length; i++) s = (s * 31 + d[i]) >>> 0;
+    return originalCanvas.width + 'x' + originalCanvas.height + ':' + s;
+  }
+  async function pcLoadModel() {
+    if (PC_DEPTH.pipe) return PC_DEPTH.pipe;
+    const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
+    const model = 'onnx-community/depth-anything-v2-small';
+    try {
+      if (!navigator.gpu) throw new Error('no webgpu');
+      PC_DEPTH.pipe = await pipeline('depth-estimation', model, { device: 'webgpu' });
+    } catch (e) {
+      PC_DEPTH.pipe = await pipeline('depth-estimation', model);
+    }
+    return PC_DEPTH.pipe;
+  }
+  function ensurePointCloudDepth() {
+    if (PC_DEPTH.failed || !originalCanvas.width || !(rowVal('splat-density') > 0)) return;
+    const key = pcFingerprint();
+    PC_DEPTH.cur = key;
+    if (PC_DEPTH.loading || key === PC_DEPTH.key) return;
+    PC_DEPTH.loading = true;
+    PC_DEPTH.map = null;
+    const status = $('status-main');
+    if (status) status.textContent = 'Estimating depth…';
+    (async () => {
+      try {
+        const pipe = await pcLoadModel();
+        const sc = Math.min(1, 518 / Math.max(originalCanvas.width, originalCanvas.height));
+        const small = document.createElement('canvas');
+        small.width = Math.max(1, Math.round(originalCanvas.width * sc));
+        small.height = Math.max(1, Math.round(originalCanvas.height * sc));
+        small.getContext('2d').drawImage(originalCanvas, 0, 0, small.width, small.height);
+        const out = await pipe(small.toDataURL('image/jpeg', 0.92));
+        const img = out.depth, n = img.width * img.height, ch = img.channels || 1;
+        const raw = new Float32Array(n);
+        for (let i = 0; i < n; i++) raw[i] = img.data[i * ch];
+        const sorted = Float32Array.from(raw).sort();
+        const lo = sorted[Math.floor(n * 0.02)], hi = sorted[Math.floor(n * 0.98)];
+        for (let i = 0; i < n; i++) raw[i] = Math.min(1, Math.max(0, (raw[i] - lo) / Math.max(1, hi - lo)));
+        PC_DEPTH.map = { w: img.width, h: img.height, data: raw };
+        PC_DEPTH.key = key;
+      } catch (e) {
+        console.warn('Point cloud depth model unavailable, using heuristic depth.', e);
+        PC_DEPTH.failed = true;
+      } finally {
+        PC_DEPTH.loading = false;
+        if (status && status.textContent === 'Estimating depth…') status.textContent = 'Ready';
+        scheduleRender();
+      }
+    })();
+  }
+
   // ---------- Point Cloud ----------
   // Turns the image into a rotatable 3D point cloud: a regular grid of points is
   // lifted into depth by luminance, rotated, perspective-projected, and drawn as
@@ -1271,6 +1335,7 @@
     // Monocular depth estimate on a low-res grid: smoothed luminance, a ground-plane
     // gradient (lower = nearer), and a border-colour "object" mask inflated into a
     // dome so foreground subjects get volume instead of a flat relief.
+    const ml = PC_DEPTH.map && PC_DEPTH.key === PC_DEPTH.cur ? PC_DEPTH.map : null;
     const S = 4, lw = Math.ceil(width / S), lh = Math.ceil(height / S);
     const blur = (a, r) => {
       const t = new Float32Array(a.length), o = new Float32Array(a.length), n = 2 * r + 1;
@@ -1326,7 +1391,8 @@
         const lum = (src[i] * 0.299 + src[i + 1] * 0.587 + src[i + 2] * 0.114) / 255;
         if (rnd() > 0.2 + 0.8 * Math.pow(lum, 0.6)) continue;
         const sl = sampleMap(sal, jx, jy), dm = sampleMap(dome, jx, jy);
-        const depth = 0.25 * (sampleMap(lumS, jx, jy) - 0.5) + 0.35 * (jy / height - 0.5) + 0.6 * sl * (0.4 + 0.6 * Math.min(1, dm * 1.6));
+        const mlv = ml ? ml.data[Math.min(ml.h - 1, Math.floor(jy / height * ml.h)) * ml.w + Math.min(ml.w - 1, Math.floor(jx / width * ml.w))] : 0;
+        const depth = ml ? 0.8 * (mlv - 0.5) : 0.25 * (sampleMap(lumS, jx, jy) - 0.5) + 0.35 * (jy / height - 0.5) + 0.6 * sl * (0.4 + 0.6 * Math.min(1, dm * 1.6));
         const z = depth * depthScale;
         const x = jx - cx, y = jy - cy;
         const x1 = x * cY + z * sY, z1 = -x * sY + z * cY;
@@ -2550,6 +2616,7 @@
     requestAnimationFrame(()=>{ renderPending=false; doRender(); });
   }
   function doRender(){
+    ensurePointCloudDepth();
     renderToCanvas(workingCanvas, previewCanvas, getOpts());
   }
 

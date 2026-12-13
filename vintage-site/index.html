@@ -508,7 +508,6 @@
   .paint-swatch { width: 16px; height: 16px; flex: none; cursor: pointer; outline: 1px solid #808080; outline-offset: -1px; }
   .paint-swatch.active { outline: 2px solid #000; outline-offset: -2px; }
   .pdf-window { resize: both; overflow: hidden; }
-  .pdf-window .win98-titlebar { background: linear-gradient(180deg, #000080, #1084d0); }
   .pdf-window .win98-menubar { background: #c0c0c0; }
   .pdf-toolbar { display: flex; gap: 6px; padding: 3px 4px; background: #c0c0c0; border-bottom: 1px solid #808080; }
   .pdf-toolbar .ie-btn { width: auto; min-width: 24px; height: 22px; padding: 0 10px; white-space: nowrap; }
@@ -743,8 +742,8 @@
   }
   .wmp-titlebar {
     height: 26px; flex: none;
-    background: linear-gradient(180deg, #3a4dff, #0008ff);
-    color: #dfe8ff; display: flex; align-items: center; padding: 0 4px 0 6px;
+    background: linear-gradient(90deg, var(--acc-dark), var(--acc-light) 92%);
+    color: #fff; display: flex; align-items: center; padding: 0 4px 0 6px;
     font-size: 12px; font-weight: bold;
   }
   .wmp-titlebar .wmp-icon { margin-right: 6px; font-size: 13px; }

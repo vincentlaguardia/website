@@ -141,11 +141,10 @@
   .shift-control .btn95.active{ font-weight:bold; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
   @media (max-width:768px){
     .file-dd-menu{ right:0; }
-    .doc-tabs .zoom-control{ flex:1 1 0; min-width:0; padding:0 4px; gap:0; }
+    .doc-tabs .zoom-control{ flex:1 1 0; min-width:0; padding:0; margin-left:0; gap:1px; }
     .doc-tabs .zoom-control > span:first-child{ display:none; }
-    .doc-tabs .zoom-control{ justify-content:center; gap:2px; }
     .doc-tabs .zoom-control #zoom-val{ display:none; }
-    .doc-tabs .zoom-control .zoom-step{ min-width:0; padding:3px 8px; }
+    .doc-tabs .zoom-control .zoom-step{ flex:1 1 0; min-width:0; padding:3px 0; }
     .doc-tabs{ flex-wrap:nowrap; gap:1px; padding:4px 4px 0; }
     .doc-tab{ font-size:11px; padding:3px 6px; min-width:0; }
     .doc-tab.active{ padding-top:5px; }
@@ -155,7 +154,7 @@
   body.combined-mode .shift-control{ display:none; }
   /* mobile.css gives .mode-btn order:-2; keep the TEXT wrapper right after FX */
   .doc-tabs > .layer-dd[data-kind="text"]{ order:-2; }
-  .doc-tabs .mode-btn{ background:#3b1c54; color:var(--face); }
+  .doc-tabs .mode-btn, .doc-tabs .zoom-step{ background:#3b1c54; color:var(--face); }
   .doc-tabs #mode-fx-btn{ padding:3px 12px; min-width:44px; }
   .doc-tabs > .layer-dd[data-kind="text"]{ margin-right:10px; }
   .doc-tabs .mode-btn.active{ background:#5a2d80; color:#fff; }

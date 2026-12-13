@@ -67,18 +67,22 @@
   .tab-bar::-webkit-scrollbar{ display:none; }
   .tab-bar .tab{
     flex:0 0 auto;
-    padding:4px 12px 3px;
+    padding:5px 12px;
     cursor:pointer;
-    background:var(--shadow);
-    color:#fff;
-    border:1px solid var(--dark);
-    border-bottom:none;
-    margin-right:2px;
+    background:var(--face);
+    color:#3b1c54;
+    margin:0 4px 4px 0;
+    box-shadow: inset -1px -1px 0 var(--dark), inset 1px 1px 0 var(--white),
+                inset -2px -2px 0 var(--shadow), inset 2px 2px 0 var(--hi);
     user-select:none;
     white-space:nowrap;
   }
-  .tab-bar .tab.active{ background:var(--face); color:#000; font-weight:bold; }
-  .tab-divider{ height:1px; background:var(--dark); flex:0 0 auto; margin:0 4px; }
+  .tab-bar .tab.active{
+    font-weight:bold;
+    box-shadow: inset 1px 1px 0 var(--dark), inset -1px -1px 0 var(--white),
+                inset 2px 2px 0 var(--shadow), inset -2px -2px 0 var(--hi);
+  }
+  .tab-divider{ height:1px; background:var(--shadow); flex:0 0 auto; margin:0 4px; }
   .body{
     flex:1;
     display:flex;
@@ -136,7 +140,7 @@
     font-size:12px;
     padding:4px 10px;
     background:var(--face);
-    color:#000;
+    color:#3b1c54;
     border:none;
     cursor:pointer;
     box-shadow: inset -1px -1px 0 var(--dark), inset 1px 1px 0 var(--white),

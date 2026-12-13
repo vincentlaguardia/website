@@ -551,14 +551,14 @@
           </div>
           <div class="sub-group" style="--group-color:#75D194;">
           <div class="control-row" style="--row-color:#71D692;">
-            <button type="button" class="item-toggle active" data-target="echo-trail" data-off="0">Blur Angle</button>
-            <input type="range" id="echo-trail" min="0" max="360" value="0">
-            <span id="echo-trail-val">0</span>
-          </div>
-          <div class="control-row" style="--row-color:#B8EAD1;">
             <button type="button" class="item-toggle" data-target="echo-bg" data-off="0">Background Blur</button>
             <input type="range" id="echo-bg" min="0" max="100" value="0">
             <span id="echo-bg-val">0</span>
+          </div>
+          <div class="control-row" style="--row-color:#B8EAD1;">
+            <button type="button" class="item-toggle active" data-target="echo-trail" data-off="0">Blur Angle</button>
+            <input type="range" id="echo-trail" min="0" max="360" value="0">
+            <span id="echo-trail-val">0</span>
           </div>
           </div>
           </div>
@@ -3586,7 +3586,6 @@
     'topo-strength':['topo-palette','topo-levels','topo-spacing','topo-thickness'],
     'scan-intensity':['scan-spacing'],
     'grain-intensity':['grain-size'],
-    'echo-amount':['echo-trail'],
     'moire-amount':['moire-scale'],
     'scan-tear':['scan-tear-shift','scan-tear-asym'],
     'vm-amount':['vm-dot-size','vm-spacing','vm-glow','vm-chroma'],
@@ -3600,6 +3599,20 @@
     if(btn) btn.classList.toggle('active', isActive);
     const row = ($(id) || btn)?.closest('.control-row') || null;
     if(row) row.classList.toggle('row-active', isActive);
+  }
+
+  // When a main effect is off, switch off all of its parameter rows too so it
+  // is obvious at a glance that the effect is inactive.
+  // Blur Angle is shared by Foreground and Background Blur: it is on while
+  // either is on, and off when both are off.
+  function syncEchoAngle(){
+    setRowActive('echo-trail', rowActive('echo-amount') || rowActive('echo-bg'));
+  }
+  function syncParentOff(){
+    syncEchoAngle();
+    Object.keys(EFFECT_PARAMS).forEach(parent=>{
+      if(!rowActive(parent)) EFFECT_PARAMS[parent].forEach(id=>setRowActive(id,false));
+    });
   }
 
   function setCheckboxRow(id, checked){
@@ -3730,6 +3743,7 @@
     syncSelectedTextLayerFromControls();
 
     grainSeed = Math.floor(Math.random() * 65536);
+    syncParentOff();
     updateAllSpans();
     updateRandomizeButtonGradient();
     scheduleRender();
@@ -3807,6 +3821,7 @@
     $('fx-dissolve').value=50;                setRowActive('fx-dissolve', false);
     $('fx-txtgrain').value=50;                setRowActive('fx-txtgrain', false);
 
+    syncParentOff();
     resetTextLayers();
 
     $('zoom-slider').value=115;               setZoom(115);
@@ -3931,7 +3946,8 @@
         }
         // Turning a main effect on also turns on all of its parameters.
         if(LINKED_ROWS[targetId]) setRowActive(targetId, isActive);
-        if(isActive && EFFECT_PARAMS[targetId]) EFFECT_PARAMS[targetId].forEach(id => setRowActive(id, true));
+        if(targetId === 'echo-amount' || targetId === 'echo-bg') syncEchoAngle();
+        if(EFFECT_PARAMS[targetId]) EFFECT_PARAMS[targetId].forEach(id => setRowActive(id, isActive));
                 if(isActive){
           if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);
           if(['topo-palette','topo-levels','topo-spacing','topo-thickness'].includes(targetId)) setRowActive('topo-strength', true);
@@ -3943,6 +3959,7 @@
       });
     });
     syncRowClasses();
+    syncParentOff();
 
     // Toolbar
     $('btn-load').addEventListener('click', promptForImageFile);

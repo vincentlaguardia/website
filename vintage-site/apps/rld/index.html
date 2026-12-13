@@ -718,7 +718,7 @@
           </div>
           </div>
           <div class="control-row" style="--row-color:#6C8CFF;">
-            <button type="button" class="item-toggle" data-target="splat-density" data-off="0">Gaussian Splat</button>
+            <button type="button" class="item-toggle" data-target="splat-density" data-off="0">Point Cloud</button>
             <input type="range" id="splat-density" min="0" max="100" value="60">
             <span id="splat-density-val">60</span>
           </div>
@@ -1507,29 +1507,34 @@
     }
   }
 
-  // ---------- Gaussian Splat ----------
+  // ---------- Point Cloud ----------
   // Turns the image into a rotatable 3D point cloud: a regular grid of points is
   // lifted into depth by luminance, rotated, perspective-projected, and drawn as
-  // tiny hard-edged dots far-to-near over a black void. Density sets the grid
+  // tiny hard-edged dots far-to-near over a black void. Points are jittered and
+  // dark areas are sampled more sparsely, like a scanned cloud. Density sets the grid
   // spacing, dot size only the dot radius, chroma the red/blue channel offset.
-  function applyGaussianSplat(data, width, height, density, sizeVal, chromaVal, rotH, rotV) {
+  function applyPointCloud(data, width, height, density, sizeVal, chromaVal, rotH, rotV) {
     if (density <= 0) return;
-    const cell = 8 + (1 - density / 100) * 16;
+    const cell = 5 + (1 - density / 100) * 11;
     const baseR = 0.4 + (sizeVal / 100) * 0.9;
     const shift = (chromaVal / 100) * 4;
     const yaw = (rotH - 50) / 50 * Math.PI / 3, pitch = (rotV - 50) / 50 * Math.PI / 3;
     const cY = Math.cos(yaw), sY = Math.sin(yaw), cP = Math.cos(pitch), sP = Math.sin(pitch);
     const cx = width / 2, cy = height / 2;
-    const depthScale = Math.min(width, height) * 0.6;
+    const depthScale = Math.min(width, height) * 0.9;
+    let seed = 1337;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     const camDist = Math.max(width, height) * 2;
     const src = new Uint8ClampedArray(data);
     const pts = [];
     for (let gy = cell / 2; gy < height; gy += cell) {
       for (let gx = cell / 2; gx < width; gx += cell) {
-        const sx = Math.min(width - 1, Math.round(gx)), sy = Math.min(height - 1, Math.round(gy));
+        const jx = gx + (rnd() - 0.5) * cell, jy = gy + (rnd() - 0.5) * cell;
+        const sx = Math.min(width - 1, Math.max(0, Math.round(jx))), sy = Math.min(height - 1, Math.max(0, Math.round(jy)));
         const i = (sy * width + sx) * 4;
         const lum = (src[i] * 0.299 + src[i + 1] * 0.587 + src[i + 2] * 0.114) / 255;
-        const x = gx - cx, y = gy - cy, z = (lum - 0.5) * depthScale;
+        if (rnd() > 0.2 + 0.8 * Math.pow(lum, 0.6)) continue;
+        const x = jx - cx, y = jy - cy, z = (lum - 0.5) * depthScale;
         const x1 = x * cY + z * sY, z1 = -x * sY + z * cY;
         const y2 = y * cP - z1 * sP, z2 = y * sP + z1 * cP;
         const k = camDist / (camDist - z2);
@@ -3332,7 +3337,7 @@
     applyMoire(data,w,h,opts.moire.amount,opts.moire.scale);
     // Vending Machine dot-grid overlay applied after all other effects.
     applyVendingMachine(data,w,h,opts.vm.amount,opts.vm.dotSize,opts.vm.spacing,opts.vm.glow,opts.vm.chroma);
-    applyGaussianSplat(data,w,h,opts.splat.density,opts.splat.size,opts.splat.chroma,opts.splat.rotH,opts.splat.rotV);
+    applyPointCloud(data,w,h,opts.splat.density,opts.splat.size,opts.splat.chroma,opts.splat.rotH,opts.splat.rotV);
     applyColorShift(data, opts.shift.color, opts.shift.amount);
     } finally { Math.random = restoreRandom; }
     dctx.putImageData(imgData,0,0);

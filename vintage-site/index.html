@@ -1494,15 +1494,83 @@ function setFolderSortMode(id, sort) {
   refreshFolderView(id);
 }
 
+/* ---------- sort by color (average icon brightness, dark -> light) ---------- */
+const iconLuminanceCache = {};
+
+function iconSrcFromMarkup(markup) {
+  const m = /<img[^>]*\ssrc="([^"]+)"/.exec(markup || '');
+  if (m) return m[1];
+  if (/^\s*<svg/i.test(markup || '')) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(markup);
+  return '';
+}
+
+function iconLuminanceFor(src) {
+  return src && iconLuminanceCache[src] !== undefined ? iconLuminanceCache[src] : 0.5;
+}
+
+function loadIconLuminance(src) {
+  if (!src || iconLuminanceCache[src] !== undefined) return Promise.resolve();
+  return new Promise(resolve => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      let lum = 0.5;
+      try {
+        const S = 32;
+        const canvas = document.createElement('canvas');
+        canvas.width = S; canvas.height = S;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, S, S);
+        const d = ctx.getImageData(0, 0, S, S).data;
+        let sum = 0, weight = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const a = d[i + 3] / 255;
+          if (a < 0.1) continue;
+          sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255 * a;
+          weight += a;
+        }
+        if (weight > 0) lum = sum / weight;
+      } catch (e) {}
+      iconLuminanceCache[src] = lum;
+      resolve();
+    };
+    img.onerror = () => { iconLuminanceCache[src] = 0.5; resolve(); };
+    img.src = src;
+  });
+}
+
+function preloadIconLuminance(srcs) {
+  return Promise.all(srcs.map(loadIconLuminance));
+}
+
+function itemIconLuminance(itemId) {
+  return iconLuminanceFor(iconSrcFromMarkup(getIcon(items[itemId], 32)));
+}
+
+function compareByColor(luminanceA, luminanceB) {
+  return luminanceA - luminanceB;
+}
+
 function getSortedChildren(id) {
   const item = items[id];
   if (!item || !item.children) return [];
   const sort = folderSortModes[id] || 'name';
   const childIds = item.children.slice();
+  if (sort === 'color') {
+    const srcs = childIds.map(c => iconSrcFromMarkup(getIcon(items[c], 32)));
+    if (srcs.some(s => s && iconLuminanceCache[s] === undefined)) {
+      preloadIconLuminance(srcs).then(() => {
+        if ((folderSortModes[id] || 'name') === 'color') refreshFolderView(id);
+      });
+    }
+  }
   childIds.sort((a, b) => {
     const ca = items[a], cb = items[b];
     if (!ca || !cb) return 0;
-    if (sort === 'type') {
+    if (sort === 'color') {
+      const d = compareByColor(itemIconLuminance(a), itemIconLuminance(b));
+      if (d) return d;
+    } else if (sort === 'type') {
       const ta = (ca.type || ''), tb = (cb.type || '');
       if (ta !== tb) return ta.localeCompare(tb);
     } else if (sort === 'size') {
@@ -5379,7 +5447,8 @@ function openWindow(id) {
           { label: chk('name') + 'Name',          onClick: () => setFolderSortMode(id, 'name') },
           { label: chk('type') + 'File Type',     onClick: () => setFolderSortMode(id, 'type') },
           { label: chk('size') + 'Size',          onClick: () => setFolderSortMode(id, 'size') },
-          { label: chk('date') + 'Date Modified', onClick: () => setFolderSortMode(id, 'date') }
+          { label: chk('date') + 'Date Modified', onClick: () => setFolderSortMode(id, 'date') },
+          { label: chk('color') + 'Color',        onClick: () => setFolderSortMode(id, 'color') }
         ]}
       ]);
     });
@@ -7181,7 +7250,7 @@ function openMyComputerWindow() {
   const TEXT_EXTS = new Set(['html','css','js','ts','jsx','tsx','md','txt','json','xml','yaml','yml','toml','sh','py','rb','java','c','cpp','h','go','rs','php','sql','gitignore','env','csv','ini','cfg','conf','scss','less','svg']);
   const MC_VIEW_KEY = 'site-mycomputer-view-mode';
   const MC_SORT_KEY = 'site-mycomputer-sort-modes';
-  const VALID_SORTS = new Set(['name', 'type', 'size', 'date']);
+  const VALID_SORTS = new Set(['name', 'type', 'size', 'date', 'color']);
 
   const dirCache = {};
   const commitDateCache = {};
@@ -7342,12 +7411,23 @@ function openMyComputerWindow() {
     return ext(entry.name) || 'file';
   }
 
+  function entryIconSrc(entry) {
+    return iconSrcFromMarkup(entry.type === 'dir' ? folderIconSvg(32) : fileIconSvg(entry.name, 32));
+  }
+
+  function entryLuminance(entry) {
+    return iconLuminanceFor(entryIconSrc(entry));
+  }
+
   function sortEntries(entries) {
     const { col: sortCol, dir: sortDir } = getCurrentSortMode();
     const mul = sortDir === 'desc' ? -1 : 1;
     const sorted = entries.slice().sort((a, b) => {
       if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
-      if (sortCol === 'type') {
+      if (sortCol === 'color') {
+        const d = entryLuminance(a) - entryLuminance(b);
+        if (d) return mul * d;
+      } else if (sortCol === 'type') {
         const ta = typeSortKey(a), tb = typeSortKey(b);
         if (ta !== tb) return mul * ta.localeCompare(tb);
       } else if (sortCol === 'size') {
@@ -7386,7 +7466,8 @@ function openMyComputerWindow() {
         { label: 'Name', onClick: () => { setCurrentSortMode('name'); setNavState(); renderItems(currentEntries); } },
         { label: 'Size', onClick: () => { setCurrentSortMode('size'); setNavState(); renderItems(currentEntries); } },
         { label: 'Date', onClick: () => { setCurrentSortMode('date'); setNavState(); renderItems(currentEntries); } },
-        { label: 'Type', onClick: () => { setCurrentSortMode('type'); setNavState(); renderItems(currentEntries); } }
+        { label: 'Type', onClick: () => { setCurrentSortMode('type'); setNavState(); renderItems(currentEntries); } },
+        { label: 'Color', onClick: () => { setCurrentSortMode('color'); setNavState(); renderItems(currentEntries); } }
       ]},
       { label: 'Clean Up', onClick: () => { setCurrentSortMode('name'); setNavState(); renderItems(currentEntries); } }
     ];
@@ -7562,6 +7643,11 @@ function openMyComputerWindow() {
     if (getCurrentSortMode().col === 'date') {
       statusbar.textContent = 'Loading dates…';
       await ensureDateMetadata(currentEntries);
+      if (token !== renderToken) return;
+    }
+
+    if (getCurrentSortMode().col === 'color') {
+      await preloadIconLuminance(currentEntries.map(entryIconSrc));
       if (token !== renderToken) return;
     }
 
@@ -8963,9 +9049,23 @@ function makeDesktopIconDraggable(el, storageKey, onOpen, onDeleteViaTrash, item
 function cleanUpDesktopBySort(sortBy) {
   const TYPE_ORDER = { folder: 0, text: 1, picture: 2, audio: 3, video: 4, pdf: 5, shortcut: 6 };
   const children = items.desktop.children.slice();
+  if (sortBy === 'color') {
+    const srcs = children.map(c => iconSrcFromMarkup(getIcon(items[c], 32)));
+    if (srcs.some(s => s && iconLuminanceCache[s] === undefined)) {
+      preloadIconLuminance(srcs).then(() => cleanUpDesktopBySort('color'));
+      return;
+    }
+  }
   children.sort((a, b) => {
     const ia = items[a], ib = items[b];
     if (!ia || !ib) return 0;
+    if (sortBy === 'color') {
+      const d = compareByColor(itemIconLuminance(a), itemIconLuminance(b));
+      if (d) return d;
+      const na = getItemDisplayName(a, ia).toLowerCase();
+      const nb = getItemDisplayName(b, ib).toLowerCase();
+      return na < nb ? -1 : na > nb ? 1 : 0;
+    }
     if (sortBy === 'name') {
       const na = getItemDisplayName(a, ia).toLowerCase();
       const nb = getItemDisplayName(b, ib).toLowerCase();
@@ -9081,7 +9181,8 @@ function buildDesktopIcons() {
         subMenu: [
           { label: 'Name',          onClick: () => cleanUpDesktopBySort('name') },
           { label: 'Type',          onClick: () => cleanUpDesktopBySort('type') },
-          { label: 'Date Modified', onClick: () => cleanUpDesktopBySort('date') }
+          { label: 'Date Modified', onClick: () => cleanUpDesktopBySort('date') },
+          { label: 'Color',         onClick: () => cleanUpDesktopBySort('color') }
         ]
       });
       menuEntries.push(
@@ -9863,6 +9964,9 @@ window.addEventListener('message', function(e) {
 
   function addToolbar(win) {
     if (win.dataset.navDone || win.classList.contains('ie-window') || win.querySelector(':scope > .ie-toolbar')) return;
+    // Navigation only makes sense for folder/recycle-bin windows, not apps
+    const wid = windowId(win);
+    if (!wid || !(wid === 'trash' || (items[wid] && items[wid].type === 'folder'))) return;
     const titlebar = win.querySelector(':scope > .win98-titlebar');
     if (!titlebar) return;
     win.dataset.navDone = '1';

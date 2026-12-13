@@ -151,6 +151,9 @@
   select{ font-family:inherit; font-size:11px; background:#fff; box-shadow: inset -1px -1px 0 #fff, inset 1px 1px 0 #808080; border:none; padding:3px; flex:1; }
 
   /* Per-item toggle: the control's own name doubles as its on/off switch */
+  .loop-bar{ width:110px; height:10px; align-self:center; background:#000; border:1px solid #808080; box-sizing:border-box; flex:none; }
+  .loop-bar-fill{ height:100%; width:0; background:#c00; }
+  .loop-bar.playing .loop-bar-fill{ background:#0a0; }
   .btn95.recording{ color:#c00; font-weight:bold; }
   .btn95:disabled{ opacity:.5; }
   .item-toggle{
@@ -336,6 +339,7 @@
       <button class="btn95" id="btn-rec-stop" title="Stop recording and save the GIF" disabled>&#9632; Stop</button>
       <button class="btn95" id="btn-loop" title="Play the stored loop" disabled>Play Loop</button>
       <button class="btn95" id="btn-loop-clear" title="Discard the stored loop so Save exports a still image again" disabled>Clear Loop</button>
+      <div class="loop-bar" id="loop-bar" hidden title="Loop position"><div class="loop-bar-fill" id="loop-bar-fill"></div></div>
       <button class="btn95" id="btn-loop-video" title="Save the stored loop as a video" disabled>Save Video</button>
       <button class="btn95" id="btn-randomize">Randomize</button>
       <button class="btn95" id="btn-reset">Reset</button>
@@ -2963,8 +2967,16 @@
     LOOP.statusText = text;
     $('status-main').textContent = text;
   }
+  function loopBar(frac, cls){
+    const bar = $('loop-bar');
+    bar.hidden = (frac === null);
+    if(frac === null) return;
+    bar.classList.toggle('playing', cls === 'playing');
+    $('loop-bar-fill').style.width = (Math.max(0, Math.min(1, frac)) * 100) + '%';
+  }
   function loopUi(){
     const m = LOOP.mode;
+    if(m === 'idle') loopBar(null);
     $('btn-rec').disabled = (m === 'record' || m === 'encoding');
     $('btn-rec').classList.toggle('recording', m === 'record');
     $('btn-rec-stop').disabled = (m !== 'record');
@@ -3010,6 +3022,7 @@
       }
     }
     if(changed) doRender();
+    loopBar(t / LOOP_SECONDS, rec ? 'rec' : 'playing');
 
     if(rec){
       loopSetStatus(looping
@@ -3109,6 +3122,7 @@
         if(t >= LOOP_SECONDS){ resolve(); return; }
         for(const k in tracks) loopApply(k, loopValueAt(k, tracks[k], t));
         doRender();
+        loopBar(t / LOOP_SECONDS, 'playing');
         loopSetStatus('Recording video '+t.toFixed(1)+' / '+LOOP_SECONDS+'.0 s…');
         requestAnimationFrame(step);
       };
@@ -3143,6 +3157,7 @@
       for(const k in tracks) loopApply(k, loopValueAt(k, tracks[k], t));
       doRender();
       gifAddFrame(parts, ctx.getImageData(0, 0, w, h).data, w, h, delay);
+      loopBar((i + 1) / frames, 'playing');
       loopSetStatus('Encoding GIF '+(i+1)+' / '+frames+'…');
       await new Promise(r=>setTimeout(r, 0));
     }

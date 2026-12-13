@@ -407,42 +407,6 @@
 
       <div class="controls-panel">
         <div class="controls-col">
-          <div class="fx-group fx-misc" style="--group-color:#888888;">
-            <div class="fx-title">Misc</div>
-          <div class="control-row row-active" style="--row-color:#F5C842;">
-            <button type="button" class="item-toggle active" data-target="image-exposure" data-off="50">Exposure</button>
-            <input type="range" id="image-exposure" aria-label="Exposure" min="0" max="100" value="50">
-            <span id="image-exposure-val">50</span>
-          </div>
-          <div class="control-row" style="--row-color:#C7D66E;">
-            <button type="button" class="item-toggle" data-target="dither-levels" data-off="4">Dither Levels</button>
-            <input type="range" id="dither-levels" min="2" max="8" value="4">
-            <span id="dither-levels-val">4</span>
-          </div>
-          <div class="control-row" style="--row-color:#A0CC6B;">
-            <button type="button" class="item-toggle" data-target="scan-chroma" data-off="0">Chroma Shift</button>
-            <input type="range" id="scan-chroma" min="0" max="10" value="2">
-            <span id="scan-chroma-val">2</span>
-          </div>
-          <div class="control-row" style="--row-color:#4DAE8B;">
-            <button type="button" class="item-toggle" data-target="scan-tracking" data-off="0">Tracking</button>
-            <input type="range" id="scan-tracking" min="0" max="100" value="15">
-            <span id="scan-tracking-val">15</span>
-          </div>
-          <div class="control-row" style="--row-color:#5AAEDE;">
-            <button type="button" class="item-toggle" data-target="scan-vignette" data-off="0">Vignette</button>
-            <input type="range" id="scan-vignette" min="0" max="100" value="20">
-            <span id="scan-vignette-val">20</span>
-          </div>
-          <div class="control-row" style="--row-color:#E85D75;">
-            <button type="button" class="item-toggle" data-target="scan-vmisalign" data-off="0">V-Misalign</button>
-            <input type="range" id="scan-vmisalign" min="0" max="100" value="55">
-            <span id="scan-vmisalign-val">55</span>
-          </div>
-          <div class="control-row" style="--row-color:#3A7A4A;">
-            <button type="button" class="item-toggle" data-target="infrared" id="infrared-toggle">Infrared</button>
-          </div>
-          </div>
           <div class="fx-group" style="--group-color:#8B7EC8;">
             <div class="fx-title">Topographic</div>
           <div class="control-row palette-system topo-setting" style="--row-color:#E8834E;">
@@ -477,20 +441,6 @@
           </div>
           </div>
           </div>
-          <div class="fx-group" style="--group-color:#ADA8E4;">
-          <div class="control-row" style="--row-color:#ADA8E4;">
-            <button type="button" class="item-toggle" data-target="scan-intensity" data-off="0">Scanlines</button>
-            <input type="range" id="scan-intensity" min="0" max="100" value="40">
-            <span id="scan-intensity-val">40</span>
-          </div>
-          <div class="sub-group" style="--group-color:#ADA8E4;">
-          <div class="control-row" style="--row-color:#7DDBD3;">
-            <button type="button" class="item-toggle active" data-target="scan-spacing" data-off="2">Spacing</button>
-            <input type="range" id="scan-spacing" min="1" max="6" value="2">
-            <span id="scan-spacing-val">2</span>
-          </div>
-          </div>
-          </div>
           <div class="fx-group" style="--group-color:#8FC3E8;">
             <div class="fx-title">Grain</div>
           <div class="control-row" style="--row-color:#8FC3E8;">
@@ -503,20 +453,6 @@
             <button type="button" class="item-toggle active" data-target="grain-size" data-off="1">Grain Size</button>
             <input type="range" id="grain-size" min="1" max="10" value="1">
             <span id="grain-size-val">1</span>
-          </div>
-          </div>
-          </div>
-          <div class="fx-group" style="--group-color:#3D8080;">
-          <div class="control-row" style="--row-color:#3D8080;">
-            <button type="button" class="item-toggle" data-target="echo-amount" data-off="0">Motion Echo</button>
-            <input type="range" id="echo-amount" min="0" max="100" value="50">
-            <span id="echo-amount-val">50</span>
-          </div>
-          <div class="sub-group" style="--group-color:#3D8080;">
-          <div class="control-row" style="--row-color:#A9781F;">
-            <button type="button" class="item-toggle active" data-target="echo-trail" data-off="40">Echo Trail</button>
-            <input type="range" id="echo-trail" min="0" max="100" value="40">
-            <span id="echo-trail-val">40</span>
           </div>
           </div>
           </div>
@@ -534,28 +470,31 @@
           </div>
           </div>
           </div>
+          <div class="fx-group" style="--group-color:#6C8CFF;">
+          <div class="control-row" style="--row-color:#6C8CFF;">
+            <button type="button" class="item-toggle" data-target="splat-density" data-off="0">Point Cloud</button>
+            <input type="range" id="splat-density" min="0" max="160" value="60">
+            <span id="splat-density-val">60</span>
+          </div>
+          <div class="sub-group" style="--group-color:#6C8CFF;">
+          <div class="control-row" style="--row-color:#2F4690;">
+            <button type="button" class="item-toggle" data-target="splat-rot-h" data-off="0">Rotate H</button>
+            <input type="range" id="splat-rot-h" min="0" max="100" value="0">
+            <span id="splat-rot-h-val">0</span>
+          </div>
+          <div class="control-row" style="--row-color:#26397A;">
+            <button type="button" class="item-toggle" data-target="splat-rot-v" data-off="0">Rotate V</button>
+            <input type="range" id="splat-rot-v" min="0" max="100" value="0">
+            <span id="splat-rot-v-val">0</span>
+          </div>
+          <div class="control-row">
+            <button type="button" class="btn95" id="splat-rot-reset" style="flex:1;">Reset Orientation</button>
+          </div>
+          </div>
+          </div>
         </div>
 
         <div class="controls-col">
-          <div class="fx-group" style="--group-color:#6673D0;">
-          <div class="control-row" style="--row-color:#6673D0;">
-            <button type="button" class="item-toggle" data-target="scan-tear" data-off="0">Screen Tear</button>
-            <input type="range" id="scan-tear" min="0" max="100" value="0">
-            <span id="scan-tear-val">0</span>
-          </div>
-          <div class="sub-group" style="--group-color:#6673D0;">
-          <div class="control-row" style="--row-color:#E8A96E;">
-            <button type="button" class="item-toggle active" data-target="scan-tear-shift" data-off="30">Tear Shift %</button>
-            <input type="range" id="scan-tear-shift" min="5" max="60" value="30">
-            <span id="scan-tear-shift-val">30</span>
-          </div>
-          <div class="control-row" style="--row-color:#F3E68C;">
-            <button type="button" class="item-toggle active" data-target="scan-tear-asym" data-off="0">Asymmetry</button>
-            <input type="range" id="scan-tear-asym" min="-100" max="100" value="0">
-            <span id="scan-tear-asym-val">0</span>
-          </div>
-          </div>
-          </div>
           <div class="fx-group" style="--group-color:#F5C518;">
           <div class="control-row" style="--row-color:#F5C518;">
             <button type="button" class="item-toggle" data-target="vm-amount" data-off="0">Vending Machine</button>
@@ -585,26 +524,87 @@
           </div>
           </div>
           </div>
-          <div class="fx-group" style="--group-color:#6C8CFF;">
-          <div class="control-row" style="--row-color:#6C8CFF;">
-            <button type="button" class="item-toggle" data-target="splat-density" data-off="0">Point Cloud</button>
-            <input type="range" id="splat-density" min="0" max="160" value="60">
-            <span id="splat-density-val">60</span>
+          <div class="fx-group" style="--group-color:#6673D0;">
+          <div class="control-row" style="--row-color:#6673D0;">
+            <button type="button" class="item-toggle" data-target="scan-tear" data-off="0">Screen Tear</button>
+            <input type="range" id="scan-tear" min="0" max="100" value="0">
+            <span id="scan-tear-val">0</span>
           </div>
-          <div class="sub-group" style="--group-color:#6C8CFF;">
-          <div class="control-row" style="--row-color:#2F4690;">
-            <button type="button" class="item-toggle" data-target="splat-rot-h" data-off="0">Rotate H</button>
-            <input type="range" id="splat-rot-h" min="0" max="100" value="0">
-            <span id="splat-rot-h-val">0</span>
+          <div class="sub-group" style="--group-color:#6673D0;">
+          <div class="control-row" style="--row-color:#E8A96E;">
+            <button type="button" class="item-toggle active" data-target="scan-tear-shift" data-off="30">Tear Shift %</button>
+            <input type="range" id="scan-tear-shift" min="5" max="60" value="30">
+            <span id="scan-tear-shift-val">30</span>
           </div>
-          <div class="control-row" style="--row-color:#26397A;">
-            <button type="button" class="item-toggle" data-target="splat-rot-v" data-off="0">Rotate V</button>
-            <input type="range" id="splat-rot-v" min="0" max="100" value="0">
-            <span id="splat-rot-v-val">0</span>
+          <div class="control-row" style="--row-color:#F3E68C;">
+            <button type="button" class="item-toggle active" data-target="scan-tear-asym" data-off="0">Asymmetry</button>
+            <input type="range" id="scan-tear-asym" min="-100" max="100" value="0">
+            <span id="scan-tear-asym-val">0</span>
           </div>
-          <div class="control-row">
-            <button type="button" class="btn95" id="splat-rot-reset" style="flex:1;">Reset Orientation</button>
           </div>
+          </div>
+          <div class="fx-group" style="--group-color:#3D8080;">
+          <div class="control-row" style="--row-color:#3D8080;">
+            <button type="button" class="item-toggle" data-target="echo-amount" data-off="0">Motion Echo</button>
+            <input type="range" id="echo-amount" min="0" max="100" value="50">
+            <span id="echo-amount-val">50</span>
+          </div>
+          <div class="sub-group" style="--group-color:#3D8080;">
+          <div class="control-row" style="--row-color:#A9781F;">
+            <button type="button" class="item-toggle active" data-target="echo-trail" data-off="40">Echo Trail</button>
+            <input type="range" id="echo-trail" min="0" max="100" value="40">
+            <span id="echo-trail-val">40</span>
+          </div>
+          </div>
+          </div>
+          <div class="fx-group" style="--group-color:#ADA8E4;">
+          <div class="control-row" style="--row-color:#ADA8E4;">
+            <button type="button" class="item-toggle" data-target="scan-intensity" data-off="0">Scanlines</button>
+            <input type="range" id="scan-intensity" min="0" max="100" value="40">
+            <span id="scan-intensity-val">40</span>
+          </div>
+          <div class="sub-group" style="--group-color:#ADA8E4;">
+          <div class="control-row" style="--row-color:#7DDBD3;">
+            <button type="button" class="item-toggle active" data-target="scan-spacing" data-off="2">Spacing</button>
+            <input type="range" id="scan-spacing" min="1" max="6" value="2">
+            <span id="scan-spacing-val">2</span>
+          </div>
+          </div>
+          </div>
+          <div class="fx-group fx-misc" style="--group-color:#888888;">
+            <div class="fx-title">Misc</div>
+          <div class="control-row row-active" style="--row-color:#F5C842;">
+            <button type="button" class="item-toggle active" data-target="image-exposure" data-off="50">Exposure</button>
+            <input type="range" id="image-exposure" aria-label="Exposure" min="0" max="100" value="50">
+            <span id="image-exposure-val">50</span>
+          </div>
+          <div class="control-row" style="--row-color:#C7D66E;">
+            <button type="button" class="item-toggle" data-target="dither-levels" data-off="4">Dither Levels</button>
+            <input type="range" id="dither-levels" min="2" max="8" value="4">
+            <span id="dither-levels-val">4</span>
+          </div>
+          <div class="control-row" style="--row-color:#A0CC6B;">
+            <button type="button" class="item-toggle" data-target="scan-chroma" data-off="0">Chroma Shift</button>
+            <input type="range" id="scan-chroma" min="0" max="10" value="2">
+            <span id="scan-chroma-val">2</span>
+          </div>
+          <div class="control-row" style="--row-color:#4DAE8B;">
+            <button type="button" class="item-toggle" data-target="scan-tracking" data-off="0">Tracking</button>
+            <input type="range" id="scan-tracking" min="0" max="100" value="15">
+            <span id="scan-tracking-val">15</span>
+          </div>
+          <div class="control-row" style="--row-color:#5AAEDE;">
+            <button type="button" class="item-toggle" data-target="scan-vignette" data-off="0">Vignette</button>
+            <input type="range" id="scan-vignette" min="0" max="100" value="20">
+            <span id="scan-vignette-val">20</span>
+          </div>
+          <div class="control-row" style="--row-color:#E85D75;">
+            <button type="button" class="item-toggle" data-target="scan-vmisalign" data-off="0">V-Misalign</button>
+            <input type="range" id="scan-vmisalign" min="0" max="100" value="55">
+            <span id="scan-vmisalign-val">55</span>
+          </div>
+          <div class="control-row" style="--row-color:#3A7A4A;">
+            <button type="button" class="item-toggle" data-target="infrared" id="infrared-toggle">Infrared</button>
           </div>
           </div>
         </div>

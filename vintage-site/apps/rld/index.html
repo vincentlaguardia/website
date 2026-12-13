@@ -505,7 +505,6 @@
       </div>
       <div class="shift-control" id="shift-control">
         <button type="button" class="btn95" id="shift-btn" aria-pressed="false">Color shift</button>
-        <button type="button" class="btn95" id="shift-diary-btn" title="Pick a shift color from your Color Diary" hidden>Diary</button>
         <input type="color" id="shift-color" value="#ff4fa3" aria-label="Color shift target" hidden>
         <input type="range" id="shift-amount" min="0" max="100" step="1" value="60" aria-label="Color shift amount" hidden>
         <span id="shift-amount-val" hidden>60</span>
@@ -729,6 +728,11 @@
             <input type="range" id="splat-size" min="0" max="100" value="40">
             <span id="splat-size-val">40</span>
           </div>
+          <div class="control-row" style="--row-color:#3A55B8;">
+            <button type="button" class="item-toggle" data-target="splat-chroma" data-off="0">Chroma</button>
+            <input type="range" id="splat-chroma" min="0" max="100" value="50">
+            <span id="splat-chroma-val">50</span>
+          </div>
           </div>
         </div>
 
@@ -885,7 +889,7 @@
     const btn = $('shift-btn');
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', String(on));
-    ['shift-diary-btn','shift-color','shift-amount','shift-amount-val'].forEach(id=>{ $(id).hidden = !on; });
+    ['shift-color','shift-amount','shift-amount-val'].forEach(id=>{ $(id).hidden = !on; });
     updateShiftBtn();
   }
   // Like the Technochrome button, the button itself becomes the color it's shifting toward.
@@ -1497,10 +1501,13 @@
   // Rebuilds the image as a 3D point cloud: each sampled pixel becomes a soft
   // Gaussian splat placed at a depth derived from luminance, projected with
   // perspective + a slight yaw, then painted far-to-near over a dark void.
-  function applyGaussianSplat(data, width, height, density, sizeVal) {
+  function applyGaussianSplat(data, width, height, density, sizeVal, chromaVal) {
     if (density <= 0) return;
-    const cell = 2 + (1 - density / 100) * 14;
-    const baseSigma = cell * (0.12 + (sizeVal / 100) * 0.42);
+    // Slider ranges span roughly 70%-150% of the base values (cell 7.6px, sigma 0.2*cell).
+    const cell = 5.3 + (1 - density / 100) * 6.1;
+    const baseSigma = cell * 0.2 * (0.7 + (sizeVal / 100) * 0.8);
+    const chroma = chromaVal / 100;
+    const cx0 = width / 2, cy0 = height / 2;
     const src = new Uint8ClampedArray(data);
     const lum = (i) => (src[i] * 0.299 + src[i + 1] * 0.587 + src[i + 2] * 0.114) / 255;
     let seed = 1337;
@@ -1531,7 +1538,13 @@
     for (const p of pts) {
       const sig = baseSigma * p.k * p.j * (0.7 + p.z * 0.6);
       const sa = sig * Math.sqrt(p.e), sb = sig / Math.sqrt(p.e);
-      const rad = Math.ceil(sa * 2.5);
+      let ox = 0, oy = 0;
+      if (chroma > 0) {
+        const rx = p.x - cx0, ry = p.y - cy0, rl = Math.hypot(rx, ry) || 1;
+        const sh = chroma * sig * 2.2;
+        ox = rx / rl * sh; oy = ry / rl * sh;
+      }
+      const rad = Math.ceil(sa * 2.5 + Math.hypot(ox, oy));
       const cosA = Math.cos(p.a), sinA = Math.sin(p.a);
       const x0 = Math.max(0, Math.floor(p.x - rad)), x1 = Math.min(width - 1, Math.ceil(p.x + rad));
       const y0 = Math.max(0, Math.floor(p.y - rad)), y1 = Math.min(height - 1, Math.ceil(p.y + rad));
@@ -1543,11 +1556,19 @@
           const dx = x - p.x, dy = y - p.y;
           const u = (dx * cosA + dy * sinA) / sa, v = (-dx * sinA + dy * cosA) / sb;
           const w = Math.exp(-0.5 * (u * u + v * v)) * alpha;
-          if (w < 0.01) continue;
+          let wr = w, wb = w;
+          if (chroma > 0) {
+            // Red splat shifts outward from centre, blue inward; green stays put.
+            const ur = ((dx - ox) * cosA + (dy - oy) * sinA) / sa, vr = (-(dx - ox) * sinA + (dy - oy) * cosA) / sb;
+            const ub = ((dx + ox) * cosA + (dy + oy) * sinA) / sa, vb = (-(dx + ox) * sinA + (dy + oy) * cosA) / sb;
+            wr = Math.exp(-0.5 * (ur * ur + vr * vr)) * alpha;
+            wb = Math.exp(-0.5 * (ub * ub + vb * vb)) * alpha;
+          }
+          if (w < 0.01 && wr < 0.01 && wb < 0.01) continue;
           const o = (y * width + x) * 4;
-          data[o] += (cr - data[o]) * w;
+          data[o] += (cr - data[o]) * wr;
           data[o + 1] += (cg - data[o + 1]) * w;
-          data[o + 2] += (cb - data[o + 2]) * w;
+          data[o + 2] += (cb - data[o + 2]) * wb;
         }
       }
     }
@@ -3238,7 +3259,8 @@
       },
       splat:{
         density: rowVal('splat-density'),
-        size: rowVal('splat-size')
+        size: rowVal('splat-size'),
+        chroma: rowVal('splat-chroma')
       },
       distort:{
         stretch: rowVal('fx-stretch'),
@@ -3317,7 +3339,7 @@
     applyMoire(data,w,h,opts.moire.amount,opts.moire.scale);
     // Vending Machine dot-grid overlay applied after all other effects.
     applyVendingMachine(data,w,h,opts.vm.amount,opts.vm.dotSize,opts.vm.spacing,opts.vm.glow,opts.vm.chroma);
-    applyGaussianSplat(data,w,h,opts.splat.density,opts.splat.size);
+    applyGaussianSplat(data,w,h,opts.splat.density,opts.splat.size,opts.splat.chroma);
     applyColorShift(data, opts.shift.color, opts.shift.amount);
     } finally { Math.random = restoreRandom; }
     dctx.putImageData(imgData,0,0);
@@ -3808,7 +3830,7 @@
 
   // ---------- UI wiring ----------
   function updateAllSpans(){
-    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-size'].forEach(id=>{
+    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-size','splat-chroma'].forEach(id=>{
       const span = $(id+'-val');
       if(span) span.textContent = $(id).value;
     });
@@ -4060,6 +4082,7 @@
     $('vm-chroma').value=50;                  setRowActive('vm-chroma', false);
     $('splat-density').value=60;              setRowActive('splat-density', false);
     $('splat-size').value=40;                 setRowActive('splat-size', true);
+    $('splat-chroma').value=50;               setRowActive('splat-chroma', false);
 
     $('fx-stretch').value=50;                 setRowActive('fx-stretch', false);
     $('fx-warp').value=50;                    setRowActive('fx-warp', false);
@@ -4733,7 +4756,7 @@
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
 
-    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-size'].forEach(bindRange);
+    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-size','splat-chroma'].forEach(bindRange);
     $('topo-palette').addEventListener('input', scheduleRender);
     $('topo-palette').addEventListener('change', scheduleRender);
 
@@ -4754,7 +4777,7 @@
         }
         if(targetId === 'splat-density' && isActive) setRowActive('splat-size', true);
         if(isActive){
-          if(targetId === 'splat-size') setRowActive('splat-density', true);
+          if(targetId === 'splat-size' || targetId === 'splat-chroma') setRowActive('splat-density', true);
           if(targetId === 'moire-scale') setRowActive('moire-amount', true);
           if(targetId === 'scan-tear-shift' || targetId === 'scan-tear-asym') setRowActive('scan-tear', true);
           if(['vm-dot-size','vm-spacing','vm-glow','vm-chroma'].includes(targetId)) setRowActive('vm-amount', true);
@@ -5186,7 +5209,6 @@
     $('exit-reset').addEventListener('click', ()=>{ resetAll(); $('exit-overlay').classList.remove('show'); });
     initPicker();
     initImageEdit();
-    $('shift-diary-btn').addEventListener('click', ()=>{ pickerTarget = null; openDiary(); });
     $('app-add-diary-btn').addEventListener('click', e=>{
       e.stopPropagation();
       if(appCtxColor){

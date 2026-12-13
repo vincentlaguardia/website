@@ -1237,14 +1237,71 @@
     }
   }
 
+  // Subject matting for Motion Blur: a salient-object segmentation network
+  // (RMBG-1.4 via Transformers.js) runs once per loaded image. While it loads
+  // the effect waits; if it can't load, a colour-difference heuristic is used.
+  const MB_SUBJECT = { key: '', cur: '', map: null, loading: false, failed: false, pipe: null };
+  async function mbLoadModel() {
+    if (MB_SUBJECT.pipe) return MB_SUBJECT.pipe;
+    const { AutoModel, AutoProcessor } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
+    const id = 'briaai/RMBG-1.4';
+    const model = await AutoModel.from_pretrained(id, { config: { model_type: 'custom' } });
+    const processor = await AutoProcessor.from_pretrained(id, { config: {
+      do_normalize: true, do_pad: false, do_rescale: true, do_resize: true,
+      image_mean: [0.5, 0.5, 0.5], feature_extractor_type: 'ImageFeatureExtractor',
+      image_std: [1, 1, 1], resample: 2, rescale_factor: 0.00392156862745098,
+      size: { width: 1024, height: 1024 } } });
+    MB_SUBJECT.pipe = { model, processor };
+    return MB_SUBJECT.pipe;
+  }
+  function ensureMotionSubject() {
+    if (MB_SUBJECT.failed || !originalCanvas.width) return;
+    const key = pcFingerprint();
+    MB_SUBJECT.cur = key;
+    if (MB_SUBJECT.loading || key === MB_SUBJECT.key) return;
+    MB_SUBJECT.loading = true;
+    MB_SUBJECT.map = null;
+    const status = $('status-main');
+    if (status) status.textContent = 'Finding subject…';
+    (async () => {
+      try {
+        const { RawImage } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
+        const { model, processor } = await mbLoadModel();
+        const sc = Math.min(1, 1024 / Math.max(originalCanvas.width, originalCanvas.height));
+        const small = document.createElement('canvas');
+        small.width = Math.max(1, Math.round(originalCanvas.width * sc));
+        small.height = Math.max(1, Math.round(originalCanvas.height * sc));
+        small.getContext('2d').drawImage(originalCanvas, 0, 0, small.width, small.height);
+        const image = await RawImage.fromURL(small.toDataURL('image/jpeg', 0.92));
+        const { pixel_values } = await processor(image);
+        const { output } = await model({ input: pixel_values });
+        const m = await RawImage.fromTensor(output[0].mul(255).to('uint8')).resize(small.width, small.height);
+        const raw = new Float32Array(small.width * small.height);
+        for (let i = 0; i < raw.length; i++) raw[i] = m.data[i] / 255;
+        MB_SUBJECT.map = { w: small.width, h: small.height, data: raw };
+        MB_SUBJECT.key = key;
+      } catch (e) {
+        console.warn('Subject model unavailable, using heuristic mask.', e);
+        MB_SUBJECT.failed = true;
+      } finally {
+        MB_SUBJECT.loading = false;
+        if (status && status.textContent === 'Finding subject…') status.textContent = 'Ready';
+        scheduleRender();
+      }
+    })();
+  }
+
   // Slow-shutter (~1/15s) motion blur: the subject is separated from the
-  // static background (colour/brightness difference from the border colour,
-  // with a centre prior when the border is not a clean backdrop), then only
+  // static background (segmentation model, or colour difference from the
+  // border colour as a fallback), then only
   // the subject is smeared along the blur direction. The smear fades into the
   // untouched background, and a faint sharp copy of the subject stays on top
   // like the sharp part of a long exposure. Deterministic.
   function applyMotionEcho(data,width,height,amount,angleDeg){
     if(amount<=0) return;
+    ensureMotionSubject();
+    const subj = MB_SUBJECT.map && MB_SUBJECT.key===MB_SUBJECT.cur ? MB_SUBJECT.map : null;
+    if(!subj && !MB_SUBJECT.failed) return;
     const src = new Uint8ClampedArray(data);
     const S = 4, lw = Math.ceil(width/S), lh = Math.ceil(height/S);
     const lr = new Float32Array(lw*lh), lg = new Float32Array(lw*lh), lb = new Float32Array(lw*lh);
@@ -1265,12 +1322,17 @@
     let mask = new Float32Array(lw*lh);
     let cover = 0;
     for(let k=0;k<mask.length;k++){
+      if(subj){
+        const sx=Math.min(subj.w-1,Math.floor((k%lw+0.5)/lw*subj.w)), sy=Math.min(subj.h-1,Math.floor((Math.floor(k/lw)+0.5)/lh*subj.h));
+        mask[k] = subj.data[sy*subj.w+sx];
+        continue;
+      }
       const d = Math.hypot(lr[k]-br,lg[k]-bg,lb[k]-bb)/255;
       mask[k] = Math.min(1,Math.max(0,(d-0.12)/0.3));
       cover += mask[k];
     }
     cover /= mask.length;
-    if(cover>0.7 || cover<0.02){
+    if(!subj && (cover>0.7 || cover<0.02)){
       // No clear backdrop: favour the centre of the frame as the subject.
       for(let y=0;y<lh;y++){
         for(let x=0;x<lw;x++){

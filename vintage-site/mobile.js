@@ -111,6 +111,35 @@
       item.classList.add('mobile-dragging');
     }, 550);
   });
+  /* Long-press on blank desktop space opens the desktop settings menu (background, palette, ...). */
+  let blankHold = null, swallowClick = false;
+  document.addEventListener('pointerdown', event => {
+    clearTimeout(blankHold);
+    if (event.pointerType === 'mouse' || !event.isPrimary) return;
+    const blank = event.target.closest('#desktop-icons, #desktop') &&
+      !event.target.closest(icons + ', .win98-window, #taskbar, #media-player, ' + editable);
+    if (!blank) return;
+    const { clientX, clientY } = event;
+    startX = clientX; startY = clientY;
+    blankHold = setTimeout(() => {
+      swallowClick = true;
+      setTimeout(() => { swallowClick = false; }, 1000);
+      document.getElementById('desktop-icons').dispatchEvent(new PointerEvent('contextmenu', {
+        bubbles: true, cancelable: true, clientX, clientY, pointerType: 'mouse'
+      }));
+    }, 550);
+  });
+  ['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () => clearTimeout(blankHold)));
+  document.addEventListener('scroll', () => clearTimeout(blankHold), true);
+  document.addEventListener('pointermove', event => {
+    if (blankHold && Math.hypot(event.clientX - startX, event.clientY - startY) > 10) clearTimeout(blankHold);
+  }, { passive: true });
+  document.addEventListener('click', event => {
+    if (!swallowClick) return;
+    swallowClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
   document.addEventListener('pointermove', event => {
     if (touchDrag && touchDrag.pointerId === event.pointerId) {
       touchDrag.target.dispatchEvent(new MouseEvent('mousemove', {

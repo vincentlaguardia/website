@@ -151,6 +151,8 @@
     .file-dd{ margin-left:1px; }
   }
   body.combined-mode .shift-control{ display:none; }
+  /* mobile.css gives .mode-btn order:-2; keep the TEXT wrapper right after FX */
+  .doc-tabs > .layer-dd[data-kind="text"]{ order:-2; }
   .doc-tabs .mode-btn{ background:#3b1c54; color:var(--face); }
   .doc-tabs .mode-btn.active{ background:#5a2d80; color:#fff; }
   .doc-tab.active{ font-weight:bold; padding-top:5px; position:relative; z-index:1; }

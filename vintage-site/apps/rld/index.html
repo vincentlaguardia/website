@@ -4549,6 +4549,8 @@
   function switchDoc(mode){
     if(mode === docMode) return;
     if(docMode !== 'combined') parkedDocs[docMode] = snapshotDoc();
+    // In unit mode the label page always reflects the current unit design.
+    if(mode === 'label' && unitMode) bakeUnitIntoLabel();
     if(mode === 'combined'){
       buildCombined();
     } else if(parkedDocs[mode]){
@@ -4875,8 +4877,7 @@
       btn.textContent = unitMode ? 'Unit: On' : 'Design as unit';
       btn.classList.toggle('active', unitMode);
       btn.setAttribute('aria-pressed', String(unitMode));
-      $('tab-label').disabled = unitMode;
-      $('tab-label').title = unitMode ? 'The label is cropped from the unit design; turn off Unit to edit it separately' : '';
+      $('tab-label').title = unitMode ? 'The label is cropped from the unit design; changes here are replaced by the unit design when you return' : '';
       combinedParts = null;
       if(unitMode && docMode === 'combined') switchDoc('sleeve');
       else{

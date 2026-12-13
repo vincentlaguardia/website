@@ -1343,6 +1343,22 @@
         }
       }
     }
+    // Keep the whole rotated cloud in frame: shrink about the centre only if it
+    // overflows the canvas, then slide it back inside (continuous, so no jumps).
+    if (pts.length > 10) {
+      const xs = Float32Array.from(pts, (p) => p.x).sort(), ys = Float32Array.from(pts, (p) => p.y).sort();
+      const lo = Math.floor(pts.length * 0.002), hi = pts.length - 1 - lo;
+      const minX = xs[lo], maxX = xs[hi], minY = ys[lo], maxY = ys[hi];
+      const s = Math.min(1, (width - 2) / Math.max(1, maxX - minX), (height - 2) / Math.max(1, maxY - minY));
+      const fit = (min, max, c, size) => {
+        const a0 = c + (min - c) * s, a1 = c + (max - c) * s;
+        return a0 < 1 ? 1 - a0 : a1 > size - 1 ? size - 1 - a1 : 0;
+      };
+      const tx = fit(minX, maxX, cx, width), ty = fit(minY, maxY, cy, height);
+      if (s < 1 || tx || ty) {
+        for (const p of pts) { p.x = cx + (p.x - cx) * s + tx; p.y = cy + (p.y - cy) * s + ty; }
+      }
+    }
     pts.sort((a, b) => a.z - b.z);
     data.fill(0);
     for (let i = 3; i < data.length; i += 4) data[i] = 255;

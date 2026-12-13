@@ -724,14 +724,14 @@
           </div>
           <div class="sub-group">
           <div class="control-row" style="--row-color:#2F4690;">
-            <button type="button" class="item-toggle active" data-target="splat-rot-h" data-off="50">Rotate H</button>
-            <input type="range" id="splat-rot-h" min="0" max="100" value="65">
-            <span id="splat-rot-h-val">65</span>
+            <button type="button" class="item-toggle" data-target="splat-rot-h" data-off="0">Rotate H</button>
+            <input type="range" id="splat-rot-h" min="0" max="100" value="0">
+            <span id="splat-rot-h-val">0</span>
           </div>
           <div class="control-row" style="--row-color:#26397A;">
-            <button type="button" class="item-toggle active" data-target="splat-rot-v" data-off="50">Rotate V</button>
-            <input type="range" id="splat-rot-v" min="0" max="100" value="50">
-            <span id="splat-rot-v-val">50</span>
+            <button type="button" class="item-toggle" data-target="splat-rot-v" data-off="0">Rotate V</button>
+            <input type="range" id="splat-rot-v" min="0" max="100" value="0">
+            <span id="splat-rot-v-val">0</span>
           </div>
           <div class="control-row">
             <button type="button" class="btn95" id="splat-rot-reset" style="flex:1;">Reset Orientation</button>
@@ -1509,7 +1509,7 @@
   function applyPointCloud(data, width, height, density, rotH, rotV) {
     if (density <= 0) return;
     const cell = Math.max(1.2, 10 - (density / 100) * 7.5);
-    const yaw = (rotH - 50) / 50 * Math.PI, pitch = (rotV - 50) / 50 * Math.PI;
+    const yaw = rotH / 100 * Math.PI * 2, pitch = rotV / 100 * Math.PI * 2;
     const cY = Math.cos(yaw), sY = Math.sin(yaw), cP = Math.cos(pitch), sP = Math.sin(pitch);
     const cx = width / 2, cy = height / 2;
     const depthScale = Math.min(width, height) * 0.9;
@@ -4057,8 +4057,8 @@
     $('vm-glow').value=25;                    setRowActive('vm-glow', false);
     $('vm-chroma').value=50;                  setRowActive('vm-chroma', false);
     $('splat-density').value=60;              setRowActive('splat-density', false);
-    $('splat-rot-h').value=65;                setRowActive('splat-rot-h', true);
-    $('splat-rot-v').value=50;                setRowActive('splat-rot-v', true);
+    $('splat-rot-h').value=0;                 setRowActive('splat-rot-h', false);
+    $('splat-rot-v').value=0;                 setRowActive('splat-rot-v', false);
 
     $('fx-stretch').value=50;                 setRowActive('fx-stretch', false);
     $('fx-warp').value=50;                    setRowActive('fx-warp', false);
@@ -4751,8 +4751,7 @@
         if(targetId === 'vm-amount' && isActive){
           ['vm-dot-size','vm-spacing','vm-glow','vm-chroma'].forEach(id => setRowActive(id, true));
         }
-        if(targetId === 'splat-density' && isActive) ['splat-rot-h','splat-rot-v'].forEach(id => setRowActive(id, true));
-        if(isActive){
+                if(isActive){
           if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);
           if(targetId === 'moire-scale') setRowActive('moire-amount', true);
           if(targetId === 'scan-tear-shift' || targetId === 'scan-tear-asym') setRowActive('scan-tear', true);
@@ -4765,10 +4764,12 @@
 
     // Toolbar
     $('splat-rot-reset').addEventListener('click', () => {
-      $('splat-rot-h').value = 65;
-      $('splat-rot-v').value = 50;
-      $('splat-rot-h').dispatchEvent(new Event('input'));
-      $('splat-rot-v').dispatchEvent(new Event('input'));
+      ['splat-rot-h', 'splat-rot-v'].forEach(id => {
+        $(id).value = 0;
+        $(id + '-val').textContent = '0';
+        setRowActive(id, false);
+      });
+      scheduleRender();
     });
     $('btn-randomize').addEventListener('click', ()=>withLocks(randomize));
     $('btn-reset').addEventListener('click', ()=>withLocks(resetAll));

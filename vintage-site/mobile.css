@@ -72,8 +72,9 @@
     min-width: 0 !important;
   }
   .folder-freeform-layout .grid-item { position: static !important; width: auto !important; min-width: 0; }
-  /* Per-item iconSize overrides (inline styles) made explorer icons uneven; use one size on mobile. */
-  .grid-item img { width: 64px !important; height: 64px !important; object-fit: contain; }
+  /* Per-item iconSize overrides (inline styles) made explorer icons uneven; use one size on mobile (photo thumbnails 64px; padded folder/app icons 96px so they look the same size). */
+  .grid-item img { width: 96px !important; height: 96px !important; object-fit: contain; }
+  .grid-item img.thumb-icon { width: 64px !important; height: 64px !important; }
   .details-row { height: 44px; }
   #taskbar {
     height: var(--mobile-taskbar-height);

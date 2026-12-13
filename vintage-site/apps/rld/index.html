@@ -505,7 +505,6 @@
       </div>
       <div class="shift-control" id="shift-control">
         <button type="button" class="btn95" id="shift-btn" aria-pressed="false">Color shift</button>
-        <button type="button" class="btn95" id="shift-diary-btn" title="Pick a shift color from your Color Diary" hidden>Diary</button>
         <input type="color" id="shift-color" value="#ff4fa3" aria-label="Color shift target" hidden>
         <input type="range" id="shift-amount" min="0" max="100" step="1" value="60" aria-label="Color shift amount" hidden>
         <span id="shift-amount-val" hidden>60</span>
@@ -890,7 +889,7 @@
     const btn = $('shift-btn');
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', String(on));
-    ['shift-diary-btn','shift-color','shift-amount','shift-amount-val'].forEach(id=>{ $(id).hidden = !on; });
+    ['shift-color','shift-amount','shift-amount-val'].forEach(id=>{ $(id).hidden = !on; });
     updateShiftBtn();
   }
   // Like the Technochrome button, the button itself becomes the color it's shifting toward.
@@ -5210,7 +5209,6 @@
     $('exit-reset').addEventListener('click', ()=>{ resetAll(); $('exit-overlay').classList.remove('show'); });
     initPicker();
     initImageEdit();
-    $('shift-diary-btn').addEventListener('click', ()=>{ pickerTarget = null; openDiary(); });
     $('app-add-diary-btn').addEventListener('click', e=>{
       e.stopPropagation();
       if(appCtxColor){

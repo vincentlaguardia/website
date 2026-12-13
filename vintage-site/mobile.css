@@ -48,6 +48,14 @@
     resize: none;
     overflow: hidden;
   }
+  #desktop .win98-window.scheme-window {
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%);
+    width: 270px !important;
+    height: auto !important;
+    max-width: calc(100% - 16px);
+  }
   .win98-titlebar { height: 32px; }
   .win-btn { width: 36px; height: 28px; min-height: 28px; line-height: 28px; font-size: 14px; flex-shrink: 0; }
   .win-btn[data-action="max"], .colormixer95-resize-handle { display: none; }

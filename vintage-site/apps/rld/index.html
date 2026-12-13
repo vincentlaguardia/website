@@ -142,8 +142,10 @@
   @media (max-width:768px){
     .file-dd-menu{ right:0; }
     .doc-tabs .zoom-control{ flex:1 1 0; min-width:0; padding:0 4px; gap:0; }
-    .doc-tabs .zoom-control > span{ display:none; }
-    .doc-tabs .zoom-control input[type=range]{ width:100%; min-width:40px; }
+    .doc-tabs .zoom-control > span:first-child{ display:none; }
+    .doc-tabs .zoom-control{ justify-content:center; gap:2px; }
+    .doc-tabs .zoom-control #zoom-val{ display:none; }
+    .doc-tabs .zoom-control .zoom-step{ min-width:0; padding:3px 8px; }
     .doc-tabs{ flex-wrap:nowrap; gap:1px; padding:4px 4px 0; }
     .doc-tab{ font-size:11px; padding:3px 6px; min-width:0; }
     .doc-tab.active{ padding-top:5px; }
@@ -154,6 +156,8 @@
   /* mobile.css gives .mode-btn order:-2; keep the TEXT wrapper right after FX */
   .doc-tabs > .layer-dd[data-kind="text"]{ order:-2; }
   .doc-tabs .mode-btn{ background:#3b1c54; color:var(--face); }
+  .doc-tabs #mode-fx-btn{ padding:3px 12px; min-width:44px; }
+  .doc-tabs > .layer-dd[data-kind="text"]{ margin-right:10px; }
   .doc-tabs .mode-btn.active{ background:#5a2d80; color:#fff; }
   .doc-tab.active{ font-weight:bold; padding-top:5px; position:relative; z-index:1; }
 
@@ -290,13 +294,13 @@
   .zoom-control{ display:flex; align-items:center; gap:6px; }
   .toolbar .zoom-control, .doc-tabs .zoom-control{ margin-left:auto; padding-left:4px; }
   .doc-tabs .zoom-control{ padding-right:6px; }
-  .zoom-control input[type=range]{ width:92px; cursor:pointer; }
+  .zoom-step{ min-width:28px; padding:3px 8px; font-size:14px; line-height:1; }
   #slide-control input[type=range]{ width:64px; }
   #slide-control .btn95{ min-height:0; padding:2px 8px; }
   .toolbar #slide-control{ flex:1 1 200px; margin-left:0; padding-left:0; min-width:0; }
   .toolbar #slide-control > span{ width:auto; text-align:left; }
   .toolbar #slide-control input[type=range]{ flex:1 1 auto; width:auto; min-width:0; }
-  .zoom-control span:last-child{ width:36px; text-align:right; flex-shrink:0; }
+  .zoom-control #zoom-val{ width:36px; text-align:right; flex-shrink:0; }
   /* Dropdown styled like the Palette button beside it. */
   .control-row.palette-system select{
     -webkit-appearance:none; appearance:none; border-radius:0; cursor:pointer;
@@ -548,8 +552,10 @@
       </div>
       <div class="zoom-control" id="zoom-control">
         <span>Zoom</span>
-        <input type="range" id="zoom-slider" aria-label="Zoom" min="25" max="300" step="5" value="90">
+        <input type="range" id="zoom-slider" aria-label="Zoom" min="25" max="300" step="5" value="90" hidden>
+        <button type="button" class="btn95 zoom-step" id="zoom-out" aria-label="Zoom out">&minus;</button>
         <span id="zoom-val">90%</span>
+        <button type="button" class="btn95 zoom-step" id="zoom-in" aria-label="Zoom in">+</button>
       </div>
       <input type="file" id="file-input" accept="image/*" hidden>
       <input type="file" id="font-upload-input" accept=".ttf,.otf,.woff,.woff2" hidden>
@@ -5589,7 +5595,13 @@
     setZoom(parseInt($('zoom-slider').value,10));
     $('file-dd').parentNode.insertBefore($('zoom-control'), $('file-dd'));
 
-    $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
+    const stepZoom = d=>{
+      const z = $('zoom-slider');
+      const v = Math.max(+z.min, Math.min(+z.max, parseInt(z.value,10) + d));
+      z.value = v; setZoom(v);
+    };
+    $('zoom-out').addEventListener('click', ()=>stepZoom(-10));
+    $('zoom-in').addEventListener('click', ()=>stepZoom(10));
 
     ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(bindRange);
     $('topo-palette').addEventListener('input', scheduleRender);

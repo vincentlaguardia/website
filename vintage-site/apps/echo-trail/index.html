@@ -171,16 +171,12 @@
   .control-row.row-active select{ background:color-mix(in srgb, var(--row-color,#eef4ff) 35%, white); }
 
   /* Sub-group bracket: left [ bracket to visually group contingent sliders */
-  .sub-group{ position:relative; padding-left:18px; margin-left:4px; border-radius:2px;
-    background:color-mix(in srgb, var(--group-color,#888) 22%, transparent); }
-  .sub-group::before{
-    content:''; position:absolute; left:3px; top:-6px; bottom:3px; width:9px;
-    border-left:2px solid #222; border-bottom:2px solid #222;
-  }
-  .sub-group::after{
-    content:''; position:absolute; left:3px; top:-6px; width:9px;
-    border-top:2px solid #222;
-  }
+  /* Effect card: the main effect heads a box with its parameters nested and indented beneath it. */
+  .fx-group{ border:2px solid #222; background:color-mix(in srgb, var(--group-color,#888) 16%, transparent); margin:8px 0; padding:2px 5px 4px; }
+  .fx-group > .control-row:first-child{ margin-top:3px; font-weight:bold; }
+  .sub-group{ position:relative; margin:3px 0 0 14px; padding-left:12px; border-left:2px solid #222; }
+  .sub-group > .control-row{ position:relative; }
+  .sub-group > .control-row::before{ content:''; position:absolute; left:-12px; top:50%; width:10px; border-top:2px solid #222; }
 
   input[type=range]{ -webkit-appearance:none; height:16px; background:transparent; cursor:pointer; }
   input[type=range]::-webkit-slider-runnable-track{ height:4px; background:var(--shadow); box-shadow: inset 1px 1px 0 #000; }
@@ -392,6 +388,7 @@
             <input type="range" id="image-exposure" aria-label="Exposure" min="0" max="100" value="50">
             <span id="image-exposure-val">50</span>
           </div>
+          <div class="fx-group" style="--group-color:#8B7EC8;">
           <div class="control-row topo-setting" style="--row-color:#8B7EC8;">
             <button type="button" class="item-toggle" data-target="topo-strength" data-off="0">Strength</button>
             <input type="range" id="topo-strength" min="0" max="100" value="100">
@@ -423,6 +420,8 @@
             <span id="topo-thickness-val">1</span>
           </div>
           </div>
+          </div>
+          <div class="fx-group" style="--group-color:#ADA8E4;">
           <div class="control-row" style="--row-color:#ADA8E4;">
             <button type="button" class="item-toggle" data-target="scan-intensity" data-off="0">Scanlines</button>
             <input type="range" id="scan-intensity" min="0" max="100" value="40">
@@ -435,11 +434,13 @@
             <span id="scan-spacing-val">2</span>
           </div>
           </div>
+          </div>
           <div class="control-row" style="--row-color:#C7D66E;">
             <button type="button" class="item-toggle" data-target="dither-levels" data-off="4">Levels</button>
             <input type="range" id="dither-levels" min="2" max="8" value="4">
             <span id="dither-levels-val">4</span>
           </div>
+          <div class="fx-group" style="--group-color:#8FC3E8;">
           <div class="control-row" style="--row-color:#8FC3E8;">
             <button type="button" class="item-toggle" data-target="grain-intensity" data-off="0">Intensity</button>
             <input type="range" id="grain-intensity" min="0" max="100" value="35">
@@ -452,6 +453,8 @@
             <span id="grain-size-val">1</span>
           </div>
           </div>
+          </div>
+          <div class="fx-group" style="--group-color:#3D8080;">
           <div class="control-row" style="--row-color:#3D8080;">
             <button type="button" class="item-toggle" data-target="echo-amount" data-off="0">Motion Echo</button>
             <input type="range" id="echo-amount" min="0" max="100" value="50">
@@ -464,6 +467,8 @@
             <span id="echo-trail-val">40</span>
           </div>
           </div>
+          </div>
+          <div class="fx-group" style="--group-color:#5FADAD;">
           <div class="control-row" style="--row-color:#5FADAD;">
             <button type="button" class="item-toggle" data-target="moire-amount" data-off="0">Moire</button>
             <input type="range" id="moire-amount" min="0" max="100" value="45">
@@ -474,6 +479,7 @@
             <button type="button" class="item-toggle active" data-target="moire-scale" data-off="50">Moire Scale</button>
             <input type="range" id="moire-scale" min="0" max="100" value="50">
             <span id="moire-scale-val">50</span>
+          </div>
           </div>
           </div>
         </div>
@@ -494,6 +500,7 @@
             <input type="range" id="scan-vignette" min="0" max="100" value="20">
             <span id="scan-vignette-val">20</span>
           </div>
+          <div class="fx-group" style="--group-color:#6673D0;">
           <div class="control-row" style="--row-color:#6673D0;">
             <button type="button" class="item-toggle" data-target="scan-tear" data-off="0">Screen Tear</button>
             <input type="range" id="scan-tear" min="0" max="100" value="0">
@@ -511,6 +518,7 @@
             <span id="scan-tear-asym-val">0</span>
           </div>
           </div>
+          </div>
           <div class="control-row" style="--row-color:#E85D75;">
             <button type="button" class="item-toggle" data-target="scan-vmisalign" data-off="0">V-Misalign</button>
             <input type="range" id="scan-vmisalign" min="0" max="100" value="55">
@@ -519,6 +527,7 @@
           <div class="control-row" style="--row-color:#3A7A4A;">
             <button type="button" class="item-toggle" data-target="infrared" id="infrared-toggle">Infrared</button>
           </div>
+          <div class="fx-group" style="--group-color:#F5C518;">
           <div class="control-row" style="--row-color:#F5C518;">
             <button type="button" class="item-toggle" data-target="vm-amount" data-off="0">Vending Machine</button>
             <input type="range" id="vm-amount" min="0" max="100" value="75">
@@ -546,6 +555,8 @@
             <span id="vm-chroma-val">50</span>
           </div>
           </div>
+          </div>
+          <div class="fx-group" style="--group-color:#6C8CFF;">
           <div class="control-row" style="--row-color:#6C8CFF;">
             <button type="button" class="item-toggle" data-target="splat-density" data-off="0">Point Cloud</button>
             <input type="range" id="splat-density" min="0" max="160" value="60">
@@ -564,6 +575,7 @@
           </div>
           <div class="control-row">
             <button type="button" class="btn95" id="splat-rot-reset" style="flex:1;">Reset Orientation</button>
+          </div>
           </div>
           </div>
         </div>

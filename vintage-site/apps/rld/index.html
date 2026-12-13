@@ -739,15 +739,15 @@
           </div>
           <div class="fx-group" style="--group-color:#3D8080;">
           <div class="control-row" style="--row-color:#3D8080;">
-            <button type="button" class="item-toggle" data-target="echo-amount" data-off="0">Motion Echo</button>
+            <button type="button" class="item-toggle" data-target="echo-amount" data-off="0">Motion Blur</button>
             <input type="range" id="echo-amount" min="0" max="100" value="50">
             <span id="echo-amount-val">50</span>
           </div>
           <div class="sub-group" style="--group-color:#3D8080;">
           <div class="control-row" style="--row-color:#A9781F;">
-            <button type="button" class="item-toggle active" data-target="echo-trail" data-off="40">Echo Trail</button>
-            <input type="range" id="echo-trail" min="0" max="100" value="40">
-            <span id="echo-trail-val">40</span>
+            <button type="button" class="item-toggle active" data-target="echo-trail" data-off="0">Blur Angle</button>
+            <input type="range" id="echo-trail" min="0" max="180" value="0">
+            <span id="echo-trail-val">0</span>
           </div>
           </div>
           </div>
@@ -1487,35 +1487,97 @@
     }
   }
 
-  // Deterministic symmetric zoom-echo, like tape delay repeats getting
-  // quieter: each successive echo samples from progressively closer to
-  // center (a mild zoom-in per step) and blends in at decaying opacity, so
-  // the duplicates recede outward from center equally in every direction -
-  // reads as motion "traveling away from you" rather than a one-sided smear.
-  // Same inputs always produce the same output (no randomness).
-  function applyMotionEcho(data,width,height,amount,trail){
+  // Slow-shutter (~1/15s) motion blur: the subject is separated from the
+  // static background (colour/brightness difference from the border colour,
+  // with a centre prior when the border is not a clean backdrop), then only
+  // the subject is smeared along the blur direction. The smear fades into the
+  // untouched background, and a faint sharp copy of the subject stays on top
+  // like the sharp part of a long exposure. Deterministic.
+  function applyMotionEcho(data,width,height,amount,angleDeg){
     if(amount<=0) return;
     const src = new Uint8ClampedArray(data);
-    const cx = width/2, cy = height/2;
-    const steps = 3+Math.round((trail/100)*6);
-    const maxScaleDelta = 0.04+(trail/100)*0.22;
-    const strength = amount/100;
-    for(let s=1;s<=steps;s++){
-      const t = s/steps;
-      const scale = 1+maxScaleDelta*t;
-      const alpha = strength*0.55*(1-t*0.75);
-      if(alpha<=0.01) continue;
-      for(let y=0;y<height;y++){
-        for(let x=0;x<width;x++){
-          const sx = Math.round(cx+(x-cx)/scale);
-          const sy = Math.round(cy+(y-cy)/scale);
-          if(sx<0||sx>=width||sy<0||sy>=height) continue;
-          const srcIdx=(sy*width+sx)*4;
-          const idx=(y*width+x)*4;
-          data[idx]   = clamp(data[idx]  *(1-alpha)+src[srcIdx]  *alpha,0,255);
-          data[idx+1] = clamp(data[idx+1]*(1-alpha)+src[srcIdx+1]*alpha,0,255);
-          data[idx+2] = clamp(data[idx+2]*(1-alpha)+src[srcIdx+2]*alpha,0,255);
+    const S = 4, lw = Math.ceil(width/S), lh = Math.ceil(height/S);
+    const lr = new Float32Array(lw*lh), lg = new Float32Array(lw*lh), lb = new Float32Array(lw*lh);
+    for(let y=0;y<lh;y++){
+      for(let x=0;x<lw;x++){
+        const i=(Math.min(height-1,y*S+2)*width+Math.min(width-1,x*S+2))*4;
+        lr[y*lw+x]=src[i]; lg[y*lw+x]=src[i+1]; lb[y*lw+x]=src[i+2];
+      }
+    }
+    const ring = Math.max(1,Math.round(Math.min(lw,lh)*0.06));
+    let br=0,bg=0,bb=0,bn=0;
+    for(let y=0;y<lh;y++){
+      for(let x=0;x<lw;x++){
+        if(x<ring||y<ring||x>=lw-ring||y>=lh-ring){ const k=y*lw+x; br+=lr[k]; bg+=lg[k]; bb+=lb[k]; bn++; }
+      }
+    }
+    br/=bn; bg/=bn; bb/=bn;
+    let mask = new Float32Array(lw*lh);
+    let cover = 0;
+    for(let k=0;k<mask.length;k++){
+      const d = Math.hypot(lr[k]-br,lg[k]-bg,lb[k]-bb)/255;
+      mask[k] = Math.min(1,Math.max(0,(d-0.12)/0.3));
+      cover += mask[k];
+    }
+    cover /= mask.length;
+    if(cover>0.7 || cover<0.02){
+      // No clear backdrop: favour the centre of the frame as the subject.
+      for(let y=0;y<lh;y++){
+        for(let x=0;x<lw;x++){
+          const dx=(x/lw-0.5)/0.45, dy=(y/lh-0.5)/0.45;
+          mask[y*lw+x] = Math.max(0,1-(dx*dx+dy*dy));
         }
+      }
+    }
+    const boxBlur = (a,r)=>{
+      const t = new Float32Array(a.length), o = new Float32Array(a.length), n=2*r+1;
+      for(let y=0;y<lh;y++){
+        let s=0;
+        for(let k=-r;k<=r;k++) s+=a[y*lw+Math.min(lw-1,Math.max(0,k))];
+        for(let x=0;x<lw;x++){
+          t[y*lw+x]=s/n;
+          s+=a[y*lw+Math.min(lw-1,x+r+1)]-a[y*lw+Math.max(0,x-r)];
+        }
+      }
+      for(let x=0;x<lw;x++){
+        let s=0;
+        for(let k=-r;k<=r;k++) s+=t[Math.min(lh-1,Math.max(0,k))*lw+x];
+        for(let y=0;y<lh;y++){
+          o[y*lw+x]=s/n;
+          s+=t[Math.min(lh-1,y+r+1)*lw+x]-t[Math.max(0,y-r)*lw+x];
+        }
+      }
+      return o;
+    };
+    mask = boxBlur(boxBlur(mask,1),1);
+    for(let k=0;k<mask.length;k++){ const m=Math.min(1,mask[k]*1.6); mask[k]=m*m*(3-2*m); }
+    const mAt = (x,y)=>mask[Math.min(lh-1,y>>2)*lw+Math.min(lw-1,x>>2)];
+
+    const len = (amount/100)*0.18*Math.max(width,height);
+    if(len<1) return;
+    const n = Math.max(2,Math.min(48,Math.round(len/2)));
+    const a = angleDeg*Math.PI/180;
+    const dx = Math.cos(a)*len/n, dy = -Math.sin(a)*len/n;
+    const ghost = 0.3;
+    for(let y=0;y<height;y++){
+      for(let x=0;x<width;x++){
+        let sr=0,sg=0,sb=0,sm=0;
+        for(let s=0;s<=n;s++){
+          const px=Math.round(x+dx*(s-n/2)), py=Math.round(y+dy*(s-n/2));
+          if(px<0||px>=width||py<0||py>=height) continue;
+          const m = mAt(px,py), i=(py*width+px)*4;
+          sr+=src[i]*m; sg+=src[i+1]*m; sb+=src[i+2]*m; sm+=m;
+        }
+        const idx=(y*width+x)*4;
+        if(sm<=0.0001) continue;
+        const cov = sm/(n+1);
+        const g = ghost*mAt(x,y);
+        const r = src[idx]*(1-cov)+(sr/sm)*cov;
+        const gg = src[idx+1]*(1-cov)+(sg/sm)*cov;
+        const bl = src[idx+2]*(1-cov)+(sb/sm)*cov;
+        data[idx]   = clamp(r*(1-g)+src[idx]*g,0,255);
+        data[idx+1] = clamp(gg*(1-g)+src[idx+1]*g,0,255);
+        data[idx+2] = clamp(bl*(1-g)+src[idx+2]*g,0,255);
       }
     }
   }
@@ -4666,7 +4728,7 @@
     $('scan-vmisalign').value=55;             setRowActive('scan-vmisalign', false);
 
     $('echo-amount').value=50;                setRowActive('echo-amount', false);
-    $('echo-trail').value=40;                 setRowActive('echo-trail', true);
+    $('echo-trail').value=0;                  setRowActive('echo-trail', true);
 
     setRowActive('infrared', false);
 

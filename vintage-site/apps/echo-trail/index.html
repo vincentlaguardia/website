@@ -555,11 +555,6 @@
             <input type="range" id="echo-bg" min="0" max="100" value="0">
             <span id="echo-bg-val">0</span>
           </div>
-          <div class="control-row" style="--row-color:#B8EAD1;">
-            <button type="button" class="item-toggle active" data-target="echo-trail" data-off="0">Blur Angle</button>
-            <input type="range" id="echo-trail" min="0" max="360" value="0">
-            <span id="echo-trail-val">0</span>
-          </div>
           </div>
           </div>
           <div class="fx-group" style="--group-color:#D175C2;">
@@ -1412,7 +1407,7 @@
     const maxDim = Math.max(width,height);
     // A touch of general two-sided blur along the direction so nothing stays
     // unrealistically crisp (the sharp side of the subject, the background).
-    const lenS = Math.min(10,0.035*maxDim*Math.max(amount,bgAmount)/100);
+    const lenS = Math.min(4,0.012*maxDim*Math.max(amount,bgAmount)/100);
     let soft = src;
     if(lenS>=1){
       soft = new Uint8ClampedArray(src);
@@ -2826,7 +2821,7 @@
       },
       echo:{
         amount: rowVal('echo-amount'),
-        trail: rowVal('echo-trail'),
+        trail: 0,
         bg: rowVal('echo-bg')
       },
       moire:{
@@ -3175,7 +3170,7 @@
 
   // ---------- UI wiring ----------
   function updateAllSpans(){
-    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(id=>{
+    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(id=>{
       const span = $(id+'-val');
       if(span) span.textContent = $(id).value;
     });
@@ -3603,13 +3598,7 @@
 
   // When a main effect is off, switch off all of its parameter rows too so it
   // is obvious at a glance that the effect is inactive.
-  // Blur Angle is shared by Foreground and Background Blur: it is on while
-  // either is on, and off when both are off.
-  function syncEchoAngle(){
-    setRowActive('echo-trail', rowActive('echo-amount') || rowActive('echo-bg'));
-  }
   function syncParentOff(){
-    syncEchoAngle();
     Object.keys(EFFECT_PARAMS).forEach(parent=>{
       if(!rowActive(parent)) EFFECT_PARAMS[parent].forEach(id=>setRowActive(id,false));
     });
@@ -3697,8 +3686,6 @@
     // Motion Blur
     setRowActive('echo-amount', Math.random()>0.5);
     $('echo-amount').value = Math.floor(Math.random()*80)+10;
-    setRowActive('echo-trail', Math.random()>0.15);
-    $('echo-trail').value = Math.floor(Math.random()*361);
 
     // Infrared
     setRowActive('infrared', Math.random()>0.85);
@@ -3795,7 +3782,6 @@
     $('scan-vmisalign').value=55;             setRowActive('scan-vmisalign', false);
 
     $('echo-amount').value=50;                setRowActive('echo-amount', false);
-    $('echo-trail').value=0;                  setRowActive('echo-trail', true);
     $('echo-bg').value=0;                     setRowActive('echo-bg', false);
 
     setRowActive('infrared', false);
@@ -3928,7 +3914,7 @@
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
 
-    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(bindRange);
+    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(bindRange);
     $('topo-palette').addEventListener('input', scheduleRender);
     $('topo-palette').addEventListener('change', scheduleRender);
 
@@ -3946,7 +3932,6 @@
         }
         // Turning a main effect on also turns on all of its parameters.
         if(LINKED_ROWS[targetId]) setRowActive(targetId, isActive);
-        if(targetId === 'echo-amount' || targetId === 'echo-bg') syncEchoAngle();
         if(EFFECT_PARAMS[targetId]) EFFECT_PARAMS[targetId].forEach(id => setRowActive(id, isActive));
                 if(isActive){
           if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);

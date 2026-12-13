@@ -37,6 +37,7 @@
     const columns = Math.max(1, Math.floor((desktop.clientWidth - 16) / 110));
     const columnWidth = (desktop.clientWidth - 16) / columns;
     const bottoms = Array(columns).fill(44);
+    const placed = [];
     desktop.querySelectorAll('.desktop-icon-item').forEach(item => {
       const seed = item.dataset.itemId || item.id;
       let hash = 2166136261;
@@ -46,9 +47,19 @@
       const top = bottoms[column] + (hash >>> 8) % 29;
       const saved = JSON.parse(localStorage.getItem(positionKey(item)) || 'null');
       const maxLeft = Math.max(0, desktop.clientWidth - 100);
-      item.style.setProperty('--mobile-icon-left', (saved ? Math.max(8, Math.min(maxLeft, saved.x * maxLeft)) : left) + 'px');
-      item.style.setProperty('--mobile-icon-top', (saved ? Math.max(44, saved.top) : top) + 'px');
-      bottoms[column] = top + item.offsetHeight + 20;
+      const finalLeft = saved ? Math.max(8, Math.min(maxLeft, saved.x * maxLeft)) : left;
+      let finalTop = saved ? Math.max(44, saved.top) : top;
+      // Never stack on an earlier icon: push down below whatever it overlaps.
+      const width = item.offsetWidth, height = item.offsetHeight;
+      let hit;
+      while ((hit = placed.find(r => finalLeft < r.right && finalLeft + width > r.left &&
+                                     finalTop < r.bottom && finalTop + height > r.top))) {
+        finalTop = hit.bottom + 8;
+      }
+      placed.push({ left: finalLeft, right: finalLeft + width, top: finalTop, bottom: finalTop + height });
+      item.style.setProperty('--mobile-icon-left', finalLeft + 'px');
+      item.style.setProperty('--mobile-icon-top', finalTop + 'px');
+      bottoms[column] = Math.max(top, finalTop) + height + 20;
     });
     updateDesktopHeight();
   }
@@ -58,6 +69,8 @@
     new MutationObserver(scatterDesktopIcons).observe(desktop, { childList: true });
     new ResizeObserver(scatterDesktopIcons).observe(desktop);
     document.fonts.ready.then(scatterDesktopIcons);
+    // Thumbnails change icon heights once they load.
+    desktop.addEventListener('load', scatterDesktopIcons, true);
     mobile.addEventListener('change', scatterDesktopIcons);
     scatterDesktopIcons();
   }

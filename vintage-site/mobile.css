@@ -31,7 +31,7 @@
     top: var(--mobile-icon-top, 44px) !important;
     width: 92px !important;
     min-width: 0;
-    touch-action: none;
+    touch-action: pan-y;
     -webkit-touch-callout: none;
     user-select: none;
   }

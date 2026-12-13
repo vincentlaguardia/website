@@ -650,8 +650,8 @@
           </div>
           <div class="control-row topo-setting" style="--row-color:#8B7EC8;">
             <button type="button" class="item-toggle" data-target="topo-strength" data-off="0">Strength</button>
-            <input type="range" id="topo-strength" min="0" max="100" value="100">
-            <span id="topo-strength-val">100</span>
+            <input type="range" id="topo-strength" min="0" max="100" value="75">
+            <span id="topo-strength-val">75</span>
           </div>
           <div class="sub-group" style="--group-color:#8B7EC8;">
           <div class="control-row topo-setting" style="--row-color:#F3D250;">
@@ -4645,7 +4645,7 @@
     $('topo-levels').value=4;                setRowActive('topo-levels', true);
     $('topo-spacing').value=14;               setRowActive('topo-spacing', true);
     $('topo-thickness').value=1;              setRowActive('topo-thickness', true);
-    $('topo-strength').value=100;             setRowActive('topo-strength', false);
+    $('topo-strength').value=75;              setRowActive('topo-strength', false);
 
     $('dither-levels').value=4;               setRowActive('dither-levels', false);
 
@@ -5373,6 +5373,7 @@
         if(isActive && EFFECT_PARAMS[targetId]) EFFECT_PARAMS[targetId].forEach(id => setRowActive(id, true));
                 if(isActive){
           if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);
+          if(['topo-palette','topo-levels','topo-spacing','topo-thickness'].includes(targetId)) setRowActive('topo-strength', true);
           if(targetId === 'moire-scale') setRowActive('moire-amount', true);
           if(targetId === 'scan-tear-shift' || targetId === 'scan-tear-asym') setRowActive('scan-tear', true);
           if(['vm-dot-size','vm-spacing','vm-glow','vm-chroma'].includes(targetId)) setRowActive('vm-amount', true);

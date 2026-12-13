@@ -1495,17 +1495,51 @@
   // Subject matting for Motion Blur: a salient-object segmentation network
   // (RMBG-1.4 via Transformers.js) runs once per loaded image. While it loads
   // the effect waits; if it can't load, a colour-difference heuristic is used.
+  // Progress overlay on the image while the subject model downloads / runs.
+  const MB_UI = { el: null, bar: null, label: null, files: {} };
+  function mbProgress(text, pct) {
+    const panel = $('canvas-panel');
+    if (!panel) return;
+    if (!MB_UI.el) {
+      const st = document.createElement('style');
+      st.textContent = '#mb-progress{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;min-width:180px;padding:8px 10px;background:#c0c0c0;border:2px outset #fff;color:#000;font:12px/1.3 sans-serif;text-align:center;pointer-events:none;box-shadow:2px 2px 0 rgba(0,0,0,.4)}'
+        + '#mb-progress .mb-track{margin-top:6px;height:12px;border:2px inset #fff;background:#fff;overflow:hidden}'
+        + '#mb-progress .mb-fill{height:100%;width:0;background:#000080;transition:width .15s}'
+        + '#mb-progress.indet .mb-fill{width:35%;animation:mb-slide 1s linear infinite}'
+        + '@keyframes mb-slide{from{margin-left:-35%}to{margin-left:100%}}';
+      document.head.appendChild(st);
+      if (getComputedStyle(panel).position === 'static') panel.style.position = 'relative';
+      const el = document.createElement('div');
+      el.id = 'mb-progress';
+      el.innerHTML = '<div class="mb-label"></div><div class="mb-track"><div class="mb-fill"></div></div>';
+      panel.appendChild(el);
+      MB_UI.el = el; MB_UI.label = el.querySelector('.mb-label'); MB_UI.bar = el.querySelector('.mb-fill');
+    }
+    MB_UI.el.style.display = 'block';
+    MB_UI.label.textContent = text;
+    MB_UI.el.classList.toggle('indet', pct == null);
+    MB_UI.bar.style.width = pct == null ? '' : Math.round(pct) + '%';
+  }
+  function mbProgressHide() { if (MB_UI.el) MB_UI.el.style.display = 'none'; }
+  function mbDownloadProgress(e) {
+    if (e && e.status === 'progress' && e.total) {
+      MB_UI.files[e.file] = [e.loaded, e.total];
+      let l = 0, t = 0;
+      for (const k in MB_UI.files) { l += MB_UI.files[k][0]; t += MB_UI.files[k][1]; }
+      mbProgress('Downloading subject model…', t ? l / t * 100 : null);
+    }
+  }
   const MB_SUBJECT = { key: '', cur: '', map: null, loading: false, failed: false, pipe: null };
   async function mbLoadModel() {
     if (MB_SUBJECT.pipe) return MB_SUBJECT.pipe;
     const { AutoModel, AutoProcessor } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
     const id = 'briaai/RMBG-1.4';
-    const model = await AutoModel.from_pretrained(id, { config: { model_type: 'custom' } });
+    const model = await AutoModel.from_pretrained(id, { config: { model_type: 'custom' }, progress_callback: mbDownloadProgress });
     const processor = await AutoProcessor.from_pretrained(id, { config: {
       do_normalize: true, do_pad: false, do_rescale: true, do_resize: true,
       image_mean: [0.5, 0.5, 0.5], feature_extractor_type: 'ImageFeatureExtractor',
       image_std: [1, 1, 1], resample: 2, rescale_factor: 0.00392156862745098,
-      size: { width: 1024, height: 1024 } } });
+      size: { width: 1024, height: 1024 } }, progress_callback: mbDownloadProgress });
     MB_SUBJECT.pipe = { model, processor };
     return MB_SUBJECT.pipe;
   }
@@ -1518,6 +1552,7 @@
     MB_SUBJECT.map = null;
     const status = $('status-main');
     if (status) status.textContent = 'Finding subject…';
+    mbProgress('Finding subject…', null);
     (async () => {
       try {
         const { RawImage } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
@@ -1527,6 +1562,7 @@
         small.width = Math.max(1, Math.round(originalCanvas.width * sc));
         small.height = Math.max(1, Math.round(originalCanvas.height * sc));
         small.getContext('2d').drawImage(originalCanvas, 0, 0, small.width, small.height);
+        mbProgress('Finding subject…', null);
         const image = await RawImage.fromURL(small.toDataURL('image/jpeg', 0.92));
         const { pixel_values } = await processor(image);
         const { output } = await model({ input: pixel_values });
@@ -1540,6 +1576,7 @@
         MB_SUBJECT.failed = true;
       } finally {
         MB_SUBJECT.loading = false;
+        mbProgressHide();
         if (status && status.textContent === 'Finding subject…') status.textContent = 'Ready';
         scheduleRender();
       }

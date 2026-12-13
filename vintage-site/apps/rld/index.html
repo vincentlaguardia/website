@@ -249,11 +249,15 @@
   .control-row.row-active select{ background:color-mix(in srgb, var(--row-color,#eef4ff) 35%, white); }
 
   /* Sub-group bracket: left [ bracket to visually group contingent sliders */
-  .sub-group{ position:relative; padding-left:9px; margin-left:2px; }
+  .sub-group{ position:relative; padding-left:18px; margin-left:4px; border-radius:2px;
+    background:color-mix(in srgb, var(--group-color,#888) 22%, transparent); }
   .sub-group::before{
-    content:''; position:absolute; left:1px; top:6px; bottom:6px;
-    width:4px;
-    border-left:1px solid #aaa; border-top:1px solid #aaa; border-bottom:1px solid #aaa;
+    content:''; position:absolute; left:3px; top:-6px; bottom:3px; width:9px;
+    border-left:2px solid #222; border-bottom:2px solid #222;
+  }
+  .sub-group::after{
+    content:''; position:absolute; left:3px; top:-6px; width:9px;
+    border-top:2px solid #222;
   }
 
   input[type=range]{ -webkit-appearance:none; height:16px; background:transparent; cursor:pointer; }
@@ -587,7 +591,7 @@
             <input type="range" id="topo-strength" min="0" max="100" value="100">
             <span id="topo-strength-val">100</span>
           </div>
-          <div class="sub-group">
+          <div class="sub-group" style="--group-color:#8B7EC8;">
           <div class="control-row palette-system topo-setting" style="--row-color:#E8834E;">
             <button type="button" class="item-toggle active" data-target="topo-palette" data-off="survey">Palette</button>
             <select id="topo-palette">
@@ -618,7 +622,7 @@
             <input type="range" id="scan-intensity" min="0" max="100" value="40">
             <span id="scan-intensity-val">40</span>
           </div>
-          <div class="sub-group">
+          <div class="sub-group" style="--group-color:#ADA8E4;">
           <div class="control-row" style="--row-color:#7DDBD3;">
             <button type="button" class="item-toggle active" data-target="scan-spacing" data-off="2">Spacing</button>
             <input type="range" id="scan-spacing" min="1" max="6" value="2">
@@ -635,7 +639,7 @@
             <input type="range" id="grain-intensity" min="0" max="100" value="35">
             <span id="grain-intensity-val">35</span>
           </div>
-          <div class="sub-group">
+          <div class="sub-group" style="--group-color:#8FC3E8;">
           <div class="control-row" style="--row-color:#7B7FD4;">
             <button type="button" class="item-toggle active" data-target="grain-size" data-off="1">Grain Size</button>
             <input type="range" id="grain-size" min="1" max="10" value="1">
@@ -647,7 +651,7 @@
             <input type="range" id="echo-amount" min="0" max="100" value="50">
             <span id="echo-amount-val">50</span>
           </div>
-          <div class="sub-group">
+          <div class="sub-group" style="--group-color:#3D8080;">
           <div class="control-row" style="--row-color:#A9781F;">
             <button type="button" class="item-toggle active" data-target="echo-trail" data-off="40">Echo Trail</button>
             <input type="range" id="echo-trail" min="0" max="100" value="40">
@@ -659,7 +663,7 @@
             <input type="range" id="moire-amount" min="0" max="100" value="45">
             <span id="moire-amount-val">45</span>
           </div>
-          <div class="sub-group">
+          <div class="sub-group" style="--group-color:#5FADAD;">
           <div class="control-row" style="--row-color:#CC3F9E;">
             <button type="button" class="item-toggle active" data-target="moire-scale" data-off="50">Moire Scale</button>
             <input type="range" id="moire-scale" min="0" max="100" value="50">
@@ -689,7 +693,7 @@
             <input type="range" id="scan-tear" min="0" max="100" value="0">
             <span id="scan-tear-val">0</span>
           </div>
-          <div class="sub-group">
+          <div class="sub-group" style="--group-color:#6673D0;">
           <div class="control-row" style="--row-color:#E8A96E;">
             <button type="button" class="item-toggle active" data-target="scan-tear-shift" data-off="30">Tear Shift %</button>
             <input type="range" id="scan-tear-shift" min="5" max="60" value="30">
@@ -714,7 +718,7 @@
             <input type="range" id="vm-amount" min="0" max="100" value="75">
             <span id="vm-amount-val">75</span>
           </div>
-          <div class="sub-group">
+          <div class="sub-group" style="--group-color:#F5C518;">
           <div class="control-row" style="--row-color:#E8A800;">
             <button type="button" class="item-toggle active" data-target="vm-dot-size" data-off="40">Dot Size</button>
             <input type="range" id="vm-dot-size" min="0" max="100" value="40">
@@ -741,7 +745,7 @@
             <input type="range" id="splat-density" min="0" max="160" value="60">
             <span id="splat-density-val">60</span>
           </div>
-          <div class="sub-group">
+          <div class="sub-group" style="--group-color:#6C8CFF;">
           <div class="control-row" style="--row-color:#2F4690;">
             <button type="button" class="item-toggle" data-target="splat-rot-h" data-off="0">Rotate H</button>
             <input type="range" id="splat-rot-h" min="0" max="100" value="0">

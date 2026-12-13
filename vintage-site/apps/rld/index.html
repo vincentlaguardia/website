@@ -1623,6 +1623,27 @@
 
     const a = angleDeg*Math.PI/180;
     const maxDim = Math.max(width,height);
+    // A touch of general two-sided blur along the direction so nothing stays
+    // unrealistically crisp (the sharp side of the subject, the background).
+    const lenS = Math.min(10,0.035*maxDim*Math.max(amount,bgAmount)/100);
+    let soft = src;
+    if(lenS>=1){
+      soft = new Uint8ClampedArray(src);
+      const ns = Math.max(1,Math.round(lenS)), sdx = Math.cos(a)*lenS/ns, sdy = -Math.sin(a)*lenS/ns;
+      for(let y=0;y<height;y++){
+        for(let x=0;x<width;x++){
+          let sr=0,sg=0,sb=0,cnt=0;
+          for(let s2=-ns;s2<=ns;s2++){
+            const px=Math.round(x+sdx*s2), py=Math.round(y+sdy*s2);
+            if(px<0||px>=width||py<0||py>=height) continue;
+            const i=(py*width+px)*4;
+            sr+=src[i]; sg+=src[i+1]; sb+=src[i+2]; cnt++;
+          }
+          const o=(y*width+x)*4;
+          soft[o]=sr/cnt; soft[o+1]=sg/cnt; soft[o+2]=sb/cnt;
+        }
+      }
+    }
     // Trail pass: averages the pixels found ahead along the direction of travel
     // (weighted by `wt`), so the streak ends up behind whatever is moving.
     const trail = (srcBuf,wt,lenPx)=>{
@@ -1647,16 +1668,16 @@
     };
     // Background blur: smear only background pixels so the subject never bleeds
     // into the streaks; the subject itself is left untouched.
-    let base = src;
+    let base = soft;
     const lenB = (bgAmount/100)*0.18*maxDim;
     if(lenB>=1){
       const t = trail(src,(x,y)=>1-mAt(x,y),lenB);
-      base = new Uint8ClampedArray(src);
+      base = new Uint8ClampedArray(soft);
       for(let y=0;y<height;y++){
         for(let x=0;x<width;x++){
           const o=(y*width+x)*4, w=(1-mAt(x,y))*(t[o+3]>0?1:0);
           if(w<=0) continue;
-          for(let c=0;c<3;c++) base[o+c]=src[o+c]*(1-w)+t[o+c]*w;
+          for(let c=0;c<3;c++) base[o+c]=soft[o+c]*(1-w)+t[o+c]*w;
         }
       }
     }
@@ -1672,7 +1693,7 @@
         const g = t ? ghost*mAt(x,y) : 0;
         for(let c=0;c<3;c++){
           const bl = base[o+c]*(1-cov)+(t?t[o+c]:0)*cov;
-          data[o+c] = clamp(bl*(1-g)+src[o+c]*g,0,255);
+          data[o+c] = clamp(bl*(1-g)+soft[o+c]*g,0,255);
         }
       }
     }

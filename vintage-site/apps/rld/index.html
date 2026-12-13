@@ -1516,9 +1516,9 @@
   function applyPointCloud(data, width, height, density, sizeVal, chromaVal, rotH, rotV) {
     if (density <= 0) return;
     const cell = 5 + (1 - density / 100) * 11;
-    const baseR = 0.4 + (sizeVal / 100) * 0.9;
+    const baseR = 1 + (sizeVal / 100) * 1;
     const shift = (chromaVal / 100) * 4;
-    const yaw = (rotH - 50) / 50 * Math.PI / 3, pitch = (rotV - 50) / 50 * Math.PI / 3;
+    const yaw = (rotH - 50) / 50 * Math.PI, pitch = (rotV - 50) / 50 * Math.PI;
     const cY = Math.cos(yaw), sY = Math.sin(yaw), cP = Math.cos(pitch), sP = Math.sin(pitch);
     const cx = width / 2, cy = height / 2;
     const depthScale = Math.min(width, height) * 0.9;
@@ -1557,16 +1557,19 @@
       }
     };
     for (const p of pts) {
-      const r = Math.min(baseR * p.k, cell * 0.3);
-      const fade = Math.max(0.35, Math.min(1, 0.7 + p.z / (depthScale * 2)));
+      const r = Math.min(baseR * p.k, cell * 0.4);
+      const fade = Math.max(0.75, Math.min(1, 0.9 + p.z / (depthScale * 4)));
+      const r0 = src[p.i], g0 = src[p.i + 1], b0 = src[p.i + 2];
+      const mean = (r0 + g0 + b0) / 3;
+      const vivid = (v) => Math.max(0, Math.min(255, (mean + (v - mean) * 1.5) * 1.3)) * fade;
       let ox = 0, oy = 0;
       if (shift > 0) {
         const rx = p.x - cx, ry = p.y - cy, rl = Math.hypot(rx, ry) || 1;
         ox = rx / rl * shift; oy = ry / rl * shift;
       }
-      paint(p.x + ox, p.y + oy, r, 0, src[p.i] * fade);
-      paint(p.x, p.y, r, 1, src[p.i + 1] * fade);
-      paint(p.x - ox, p.y - oy, r, 2, src[p.i + 2] * fade);
+      paint(p.x + ox, p.y + oy, r, 0, vivid(r0));
+      paint(p.x, p.y, r, 1, vivid(g0));
+      paint(p.x - ox, p.y - oy, r, 2, vivid(b0));
     }
   }
 

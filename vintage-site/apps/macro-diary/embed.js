@@ -14,7 +14,7 @@
       '#shared-diary-overlay.show{display:flex;}' +
       '#shared-diary-box{display:flex;flex-direction:column;width:min(480px,94vw);height:min(600px,92vh);background:#c0c0c0;padding:3px;' +
         'box-shadow:inset -1px -1px 0 #000,inset 1px 1px 0 #fff,inset -2px -2px 0 #808080,inset 2px 2px 0 #dfdfdf;}' +
-      '#shared-diary-title{display:flex;align-items:center;justify-content:space-between;background:#000080;color:#fff;font:bold 13px Tahoma,Arial,sans-serif;padding:3px 4px 3px 6px;flex:0 0 auto;}' +
+      '#shared-diary-title{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(90deg,#3b1c54,#cebade);color:#fff;font:bold 13px Tahoma,Arial,sans-serif;padding:3px 4px 3px 6px;flex:0 0 auto;}' +
       '#shared-diary-close{width:22px;height:20px;line-height:18px;text-align:center;background:#c0c0c0;color:#000;cursor:pointer;' +
         'box-shadow:inset -1px -1px 0 #000,inset 1px 1px 0 #fff;}' +
       '#shared-diary-frame{flex:1;min-height:0;width:100%;border:0;background:#c0c0c0;}';

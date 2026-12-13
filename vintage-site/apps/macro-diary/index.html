@@ -12,7 +12,8 @@
     --dark:#000000;
     --hi:#dfdfdf;
     --white:#ffffff;
-    --navy:#000080;
+    --navy:#3b1c54;
+    --acc-light:#cebade;
     --teal:#008080;
   }
   *{ box-sizing:border-box; margin:0; padding:0; }
@@ -38,7 +39,7 @@
     padding:3px;
   }
   .titlebar{
-    background:var(--navy);
+    background:linear-gradient(90deg, var(--navy), var(--acc-light));
     color:#fff;
     display:flex;
     align-items:center;
@@ -97,7 +98,7 @@
     min-height:0;
     overflow-y:auto;
     align-content:start;
-    background:var(--white);
+    background:var(--face);
     box-shadow: inset 1px 1px 0 var(--shadow), inset -1px -1px 0 var(--white),
                 inset 2px 2px 0 var(--dark), inset -2px -2px 0 var(--hi);
   }
@@ -135,6 +136,7 @@
     font-size:12px;
     padding:4px 10px;
     background:var(--face);
+    color:#000;
     border:none;
     cursor:pointer;
     box-shadow: inset -1px -1px 0 var(--dark), inset 1px 1px 0 var(--white),

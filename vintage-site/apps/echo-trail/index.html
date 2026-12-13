@@ -545,7 +545,7 @@
           </div>
           <div class="fx-group" style="--group-color:#3D8080;">
           <div class="control-row" style="--row-color:#3D8080;">
-            <button type="button" class="item-toggle" data-target="echo-amount" data-off="0">Motion Blur</button>
+            <button type="button" class="item-toggle" data-target="echo-amount" data-off="0">Foreground Blur</button>
             <input type="range" id="echo-amount" min="0" max="100" value="50">
             <span id="echo-amount-val">50</span>
           </div>
@@ -554,6 +554,11 @@
             <button type="button" class="item-toggle active" data-target="echo-trail" data-off="0">Blur Angle</button>
             <input type="range" id="echo-trail" min="0" max="360" value="0">
             <span id="echo-trail-val">0</span>
+          </div>
+          <div class="control-row" style="--row-color:#A9781F;">
+            <button type="button" class="item-toggle" data-target="echo-bg" data-off="0">Background Blur</button>
+            <input type="range" id="echo-bg" min="0" max="100" value="0">
+            <span id="echo-bg-val">0</span>
           </div>
           </div>
           </div>
@@ -1298,8 +1303,8 @@
   // the streak trails behind the subject, never in front. The smear fades into the
   // untouched background, and a faint sharp copy of the subject stays on top
   // like the sharp part of a long exposure. Deterministic.
-  function applyMotionEcho(data,width,height,amount,angleDeg){
-    if(amount<=0) return;
+  function applyMotionEcho(data,width,height,amount,angleDeg,bgAmount){
+    if(amount<=0 && bgAmount<=0) return;
     ensureMotionSubject();
     const subj = MB_SUBJECT.map && MB_SUBJECT.key===MB_SUBJECT.cur ? MB_SUBJECT.map : null;
     if(!subj && !MB_SUBJECT.failed) return;
@@ -1366,31 +1371,59 @@
     for(let k=0;k<mask.length;k++){ const m=Math.min(1,mask[k]*1.6); mask[k]=m*m*(3-2*m); }
     const mAt = (x,y)=>mask[Math.min(lh-1,y>>2)*lw+Math.min(lw-1,x>>2)];
 
-    const len = (amount/100)*0.18*Math.max(width,height);
-    if(len<1) return;
-    const n = Math.max(2,Math.min(48,Math.round(len/2)));
     const a = angleDeg*Math.PI/180;
-    const dx = Math.cos(a)*len/n, dy = -Math.sin(a)*len/n;
+    const maxDim = Math.max(width,height);
+    // Trail pass: averages the pixels found ahead along the direction of travel
+    // (weighted by `wt`), so the streak ends up behind whatever is moving.
+    const trail = (srcBuf,wt,lenPx)=>{
+      const n = Math.max(2,Math.min(48,Math.round(lenPx/2)));
+      const dx = Math.cos(a)*lenPx/n, dy = -Math.sin(a)*lenPx/n;
+      const out = new Float32Array(width*height*4);
+      for(let y=0;y<height;y++){
+        for(let x=0;x<width;x++){
+          let sr=0,sg=0,sb=0,sm=0;
+          for(let s=0;s<=n;s++){
+            const px=Math.round(x+dx*s), py=Math.round(y+dy*s);
+            if(px<0||px>=width||py<0||py>=height) continue;
+            const m = wt(px,py), i=(py*width+px)*4;
+            sr+=srcBuf[i]*m; sg+=srcBuf[i+1]*m; sb+=srcBuf[i+2]*m; sm+=m;
+          }
+          const o=(y*width+x)*4;
+          if(sm>0.0001){ out[o]=sr/sm; out[o+1]=sg/sm; out[o+2]=sb/sm; }
+          out[o+3]=sm/(n+1);
+        }
+      }
+      return out;
+    };
+    // Background blur: smear only background pixels so the subject never bleeds
+    // into the streaks; the subject itself is left untouched.
+    let base = src;
+    const lenB = (bgAmount/100)*0.18*maxDim;
+    if(lenB>=1){
+      const t = trail(src,(x,y)=>1-mAt(x,y),lenB);
+      base = new Uint8ClampedArray(src);
+      for(let y=0;y<height;y++){
+        for(let x=0;x<width;x++){
+          const o=(y*width+x)*4, w=(1-mAt(x,y))*(t[o+3]>0?1:0);
+          if(w<=0) continue;
+          for(let c=0;c<3;c++) base[o+c]=src[o+c]*(1-w)+t[o+c]*w;
+        }
+      }
+    }
+    // Foreground blur: smear the subject over the (possibly blurred) background,
+    // then lay a faint sharp copy of the subject on top.
+    const lenF = (amount/100)*0.18*maxDim;
+    const t = lenF>=1 ? trail(src,mAt,lenF) : null;
     const ghost = 0.3;
     for(let y=0;y<height;y++){
       for(let x=0;x<width;x++){
-        let sr=0,sg=0,sb=0,sm=0;
-        for(let s=0;s<=n;s++){
-          const px=Math.round(x+dx*s), py=Math.round(y+dy*s);
-          if(px<0||px>=width||py<0||py>=height) continue;
-          const m = mAt(px,py), i=(py*width+px)*4;
-          sr+=src[i]*m; sg+=src[i+1]*m; sb+=src[i+2]*m; sm+=m;
+        const o=(y*width+x)*4;
+        const cov = t ? t[o+3] : 0;
+        const g = t ? ghost*mAt(x,y) : 0;
+        for(let c=0;c<3;c++){
+          const bl = base[o+c]*(1-cov)+(t?t[o+c]:0)*cov;
+          data[o+c] = clamp(bl*(1-g)+src[o+c]*g,0,255);
         }
-        const idx=(y*width+x)*4;
-        if(sm<=0.0001) continue;
-        const cov = sm/(n+1);
-        const g = ghost*mAt(x,y);
-        const r = src[idx]*(1-cov)+(sr/sm)*cov;
-        const gg = src[idx+1]*(1-cov)+(sg/sm)*cov;
-        const bl = src[idx+2]*(1-cov)+(sb/sm)*cov;
-        data[idx]   = clamp(r*(1-g)+src[idx]*g,0,255);
-        data[idx+1] = clamp(gg*(1-g)+src[idx+1]*g,0,255);
-        data[idx+2] = clamp(bl*(1-g)+src[idx+2]*g,0,255);
       }
     }
   }
@@ -2735,7 +2768,8 @@
       },
       echo:{
         amount: rowVal('echo-amount'),
-        trail: rowVal('echo-trail')
+        trail: rowVal('echo-trail'),
+        bg: rowVal('echo-bg')
       },
       moire:{
         amount: rowVal('moire-amount'),
@@ -2784,7 +2818,7 @@
     }
     applyGrain(data,w,h,opts.grain.intensity,opts.grain.size,true,opts.grain.seed);
     applyScanlines(data,w,h,opts.scan);
-    applyMotionEcho(data,w,h,opts.echo.amount,opts.echo.trail);
+    applyMotionEcho(data,w,h,opts.echo.amount,opts.echo.trail,opts.echo.bg);
     // Moire runs last, like a print/scan texture over the finished composite
     applyMoire(data,w,h,opts.moire.amount,opts.moire.scale);
     // Vending Machine dot-grid overlay applied after all other effects.
@@ -3083,7 +3117,7 @@
 
   // ---------- UI wiring ----------
   function updateAllSpans(){
-    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(id=>{
+    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(id=>{
       const span = $(id+'-val');
       if(span) span.textContent = $(id).value;
     });
@@ -3690,6 +3724,7 @@
 
     $('echo-amount').value=50;                setRowActive('echo-amount', false);
     $('echo-trail').value=0;                  setRowActive('echo-trail', true);
+    $('echo-bg').value=0;                     setRowActive('echo-bg', false);
 
     setRowActive('infrared', false);
 
@@ -3820,7 +3855,7 @@
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
 
-    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(bindRange);
+    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(bindRange);
     $('topo-palette').addEventListener('input', scheduleRender);
     $('topo-palette').addEventListener('change', scheduleRender);
 

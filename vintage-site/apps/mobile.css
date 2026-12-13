@@ -28,7 +28,7 @@
   .resize-handle { display: none; }
   .dialog, .window.modal { max-height: 90dvh; overflow-y: auto; }
   img, video, iframe { max-width: 100%; }
-  input[type="range"] { min-height: 32px; }
+  input[type="range"] { min-height: 40px; }
 
   html[data-mobile-app="chroma"] #desktop { height: 100dvh; min-height: 0; }
   html[data-mobile-app="chroma"] body.embedded #desktop { height: 100dvh; }

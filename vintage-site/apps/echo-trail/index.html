@@ -335,6 +335,8 @@
       <button class="btn95" id="btn-rec" title="Record an 8s loop of your changes">&#9679; Rec GIF</button>
       <button class="btn95" id="btn-rec-stop" title="Stop recording and save the GIF" disabled>&#9632; Stop</button>
       <button class="btn95" id="btn-loop" title="Play the stored loop" disabled>Play Loop</button>
+      <button class="btn95" id="btn-loop-clear" title="Discard the stored loop so Save exports a still image again" disabled>Clear Loop</button>
+      <button class="btn95" id="btn-loop-video" title="Save the stored loop as a video" disabled>Save Video</button>
       <button class="btn95" id="btn-randomize">Randomize</button>
       <button class="btn95" id="btn-reset">Reset</button>
       <button class="btn95" id="btn-off">Off</button>
@@ -2968,7 +2970,12 @@
     $('btn-rec-stop').disabled = (m !== 'record');
     const loopBtn = $('btn-loop');
     loopBtn.textContent = m === 'play' ? 'Stop Loop' : 'Play Loop';
+    const saveBtn = $('btn-save');
+    if(saveBtn) saveBtn.textContent = (LOOP.stored && m === 'idle') ? 'Save GIF' : 'Save';
     loopBtn.disabled = (m === 'record' || m === 'encoding' || (m !== 'play' && !LOOP.stored));
+    const noExport = (m !== 'idle' || !LOOP.stored);
+    $('btn-loop-clear').disabled = noExport;
+    $('btn-loop-video').disabled = noExport || typeof MediaRecorder === 'undefined';
   }
 
   function loopTick(now){
@@ -3054,15 +3061,66 @@
     LOOP.stored = { tracks, baseline:LOOP.baseline };
     LOOP.mode = 'encoding';
     loopUi();
+    await loopExport('gif');
+  }
+  async function loopExport(kind){
+    if(!LOOP.stored || (LOOP.mode !== 'idle' && LOOP.mode !== 'encoding')) return;
+    LOOP.mode = 'encoding';
+    loopUi();
     try{
-      await loopExportGif();
+      if(kind === 'video') await loopExportVideo(); else await loopExportGif();
+      loopSetStatus('Ready — loop saved. Press Play Loop to preview it again');
     } catch(err){
       console.error(err);
-      alert('GIF export failed.');
+      alert((kind === 'video' ? 'Video' : 'GIF') + ' export failed.');
+      loopSetStatus('Ready');
     }
     LOOP.mode = 'idle';
     loopUi();
-    loopSetStatus('Ready — loop saved. Press Play Loop to preview it again');
+  }
+  function loopDownload(blob, ext){
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = GIF_PREFIX + '-loop-' + timestampTag() + '.' + ext;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url), 10000);
+  }
+  // Real-time capture: the automation is stepped by wall-clock so playback speed is exact.
+  async function loopExportVideo(){
+    const tracks = LOOP.stored.tracks;
+    const saved = loopSnap();
+    const types = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    const mime = types.find(t=>MediaRecorder.isTypeSupported(t)) || '';
+    const stream = previewCanvas.captureStream(30);
+    const rec = new MediaRecorder(stream, mime ? { mimeType:mime, videoBitsPerSecond:8000000 } : { videoBitsPerSecond:8000000 });
+    const chunks = [];
+    rec.ondataavailable = e=>{ if(e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise(r=>{ rec.onstop = r; });
+    for(const k in tracks) loopApply(k, loopValueAt(k, tracks[k], 0));
+    doRender();
+    rec.start();
+    const t0 = performance.now();
+    await new Promise(resolve=>{
+      const step = now=>{
+        const t = (now - t0) / 1000;
+        if(t >= LOOP_SECONDS){ resolve(); return; }
+        for(const k in tracks) loopApply(k, loopValueAt(k, tracks[k], t));
+        doRender();
+        loopSetStatus('Recording video '+t.toFixed(1)+' / '+LOOP_SECONDS+'.0 s…');
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+    rec.stop();
+    await stopped;
+    stream.getTracks().forEach(tr=>tr.stop());
+    for(const k in saved) loopApply(k, saved[k]);
+    doRender();
+    const type = rec.mimeType || mime || 'video/webm';
+    loopDownload(new Blob(chunks, { type }), type.indexOf('mp4') >= 0 ? 'mp4' : 'webm');
   }
   function loopTogglePlay(){
     if(LOOP.mode === 'play'){ loopHalt(); loopSetStatus('Ready'); return; }
@@ -3091,15 +3149,7 @@
     parts.push(Uint8Array.of(0x3B));
     for(const k in saved) loopApply(k, saved[k]);
     doRender();
-    const blob = new Blob(parts, { type:'image/gif' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = GIF_PREFIX + '-loop-' + timestampTag() + '.gif';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(()=>URL.revokeObjectURL(url), 10000);
+    loopDownload(new Blob(parts, { type:'image/gif' }), 'gif');
   }
 
   function gifHeader(w, h){
@@ -3211,6 +3261,8 @@
     $('btn-rec').addEventListener('click', loopStartRecord);
     $('btn-rec-stop').addEventListener('click', loopStopRecord);
     $('btn-loop').addEventListener('click', loopTogglePlay);
+    $('btn-loop-clear').addEventListener('click', ()=>{ LOOP.stored = null; loopUi(); loopSetStatus('Loop cleared — Save exports a still image'); });
+    $('btn-loop-video').addEventListener('click', ()=>loopExport('video'));
     document.addEventListener('pointerdown', e=>{
       if(e.target && e.target.matches && e.target.matches('input[type="range"]')) LOOP.dragKey = e.target.id;
     }, true);
@@ -3458,6 +3510,8 @@
   }
 
   async function savePNGToDisk(){
+    // With a recorded loop, Save exports the animation; Clear Loop returns Save to still images.
+    if(LOOP.stored && LOOP.mode === 'idle'){ loopExport('gif'); return; }
     const temp = renderOutputCanvas();
     if(!temp) return;
     const blob = await canvasToBlob(temp, 'image/png');

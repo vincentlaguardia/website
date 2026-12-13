@@ -75,6 +75,8 @@
   /* Per-item iconSize overrides (inline styles) made explorer icons uneven; use one size on mobile (64px; padded folder icons 96px so they look the same size as thumbnails). */
   .grid-item img { width: 64px !important; height: 64px !important; object-fit: contain; }
   .grid-item img.folder-icon { width: 96px !important; height: 96px !important; }
+  .grid-item img.icon-ie, .grid-item img.icon-paint { width: 104px !important; height: 104px !important; }
+  .grid-item img.icon-solitaire { width: 120px !important; height: 120px !important; }
   .details-row { height: 44px; }
   #taskbar {
     height: var(--mobile-taskbar-height);

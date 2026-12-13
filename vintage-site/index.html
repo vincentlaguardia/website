@@ -1197,10 +1197,10 @@ function getIcon(item, size) {
   if (item && item.iconSize && item.iconSize > 0) size = item.iconSize;
   if (item && item.customIcon === 'notepad') return imgIcon(NOTEPAD_ICON, size * 2);
   if (item && item.customIcon === 'livvyam') return imgIcon(LIVVYAM_ICON, size);
-  if (item && item.customIcon === 'ieshortcut') return imgIcon(IE_SHORTCUT_ICON, size);
-  if (item && item.customIcon === 'solitaireshortcut') return imgIcon(SOLITAIRE_SHORTCUT_ICON, size);
+  if (item && item.customIcon === 'ieshortcut') return imgIcon(IE_SHORTCUT_ICON, size, 'icon-ie');
+  if (item && item.customIcon === 'solitaireshortcut') return imgIcon(SOLITAIRE_SHORTCUT_ICON, size, 'icon-solitaire');
   if (item && item.customIcon === 'watchthisbaby') return imgIcon(WATCHTHISBABY_ICON, size);
-  if (item && item.customIcon === 'paintshortcut') return imgIcon(PAINT_SHORTCUT_ICON, size);
+  if (item && item.customIcon === 'paintshortcut') return imgIcon(PAINT_SHORTCUT_ICON, size, 'icon-paint');
   if (item && item.customIcon === 'chromashortcut') return imgIcon(CHROMA_SHORTCUT_ICON, size);
   if (item && item.customIcon === 'rldshortcut') return imgIcon(RLD_SHORTCUT_ICON, size);
   if (item && item.customIcon === 'echotrailshortcut') return imgIcon(ECHO_TRAIL_SHORTCUT_ICON, size);

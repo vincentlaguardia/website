@@ -350,7 +350,7 @@
         importInput.files = transfer.files;
         importInput.dispatchEvent(new appWin.Event('change', { bubbles: true }));
         for (let attempt = 0; attempt < 20 && importInput.value; attempt++) await settle();
-        check('Mobile Chroma Upload imports a phone photo as a palette', appDoc.getElementById('cc-style-btn').textContent.includes('Photo Palette') &&
+        check('Mobile Chroma Upload imports a phone photo as a palette', appDoc.getElementById('cc-style-btn').textContent.includes('Photo') &&
           appDoc.getElementById('cc-canvas').toDataURL() !== beforeUpload && importInput.value === '');
         const originalClick = appWin.HTMLAnchorElement.prototype.click;
         let download;

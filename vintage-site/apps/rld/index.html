@@ -251,9 +251,9 @@
   /* Sub-group bracket: left [ bracket to visually group contingent sliders */
   /* Effect card: the main effect heads a box with its parameters nested and indented beneath it. */
   .fx-group{ border:2px solid #222; background:color-mix(in srgb, var(--group-color,#888) 16%, transparent); margin:8px 0; padding:2px 5px 4px; }
-  .fx-group > .control-row:first-child{ margin-top:3px; font-weight:bold; }
+  .fx-group > .control-row:first-child, .fx-title + .control-row{ margin-top:3px; font-weight:bold; }
   .fx-title{ font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:1px; margin:2px 0 3px; }
-  .fx-misc > .control-row:nth-child(2){ margin-top:3px; font-weight:normal; }
+  .fx-misc > .fx-title + .control-row{ font-weight:normal; }
   .sub-group{ position:relative; margin:3px 0 0 14px; padding-left:12px; border-left:2px solid #222; }
   .sub-group > .control-row{ position:relative; }
   .sub-group > .control-row::before{ content:''; position:absolute; left:-12px; top:50%; width:10px; border-top:2px solid #222; }
@@ -587,7 +587,7 @@
             <span id="image-exposure-val">50</span>
           </div>
           <div class="control-row" style="--row-color:#C7D66E;">
-            <button type="button" class="item-toggle" data-target="dither-levels" data-off="4">Levels</button>
+            <button type="button" class="item-toggle" data-target="dither-levels" data-off="4">Dither Levels</button>
             <input type="range" id="dither-levels" min="2" max="8" value="4">
             <span id="dither-levels-val">4</span>
           </div>
@@ -616,6 +616,7 @@
           </div>
           </div>
           <div class="fx-group" style="--group-color:#8B7EC8;">
+            <div class="fx-title">Topographic</div>
           <div class="control-row topo-setting" style="--row-color:#8B7EC8;">
             <button type="button" class="item-toggle" data-target="topo-strength" data-off="0">Strength</button>
             <input type="range" id="topo-strength" min="0" max="100" value="100">
@@ -663,6 +664,7 @@
           </div>
           </div>
           <div class="fx-group" style="--group-color:#8FC3E8;">
+            <div class="fx-title">Grain</div>
           <div class="control-row" style="--row-color:#8FC3E8;">
             <button type="button" class="item-toggle" data-target="grain-intensity" data-off="0">Intensity</button>
             <input type="range" id="grain-intensity" min="0" max="100" value="35">

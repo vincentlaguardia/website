@@ -640,7 +640,7 @@
           <div class="fx-group" style="--group-color:#8B7EC8;">
             <div class="fx-title">Topographic</div>
           <div class="control-row palette-system topo-setting" style="--row-color:#E8834E;">
-            <button type="button" class="item-toggle active" data-target="topo-palette" data-off="survey">Palette</button>
+            <button type="button" class="item-toggle" data-target="topo-palette" data-off="survey">Palette</button>
             <select id="topo-palette">
               <option value="survey" selected>Survey</option>
               <option value="classic">Classic Topo</option>
@@ -4440,7 +4440,10 @@
     'vm-amount':['vm-dot-size','vm-spacing','vm-glow','vm-chroma'],
     'splat-density':['splat-rot-h','splat-rot-v']
   };
-  function setRowActive(id, isActive){
+  // Palette and Strength are one switch: setting either sets both.
+  const LINKED_ROWS = { 'topo-palette':'topo-strength', 'topo-strength':'topo-palette' };
+  function setRowActive(id, isActive, fromLink){
+    if(LINKED_ROWS[id] && !fromLink) setRowActive(LINKED_ROWS[id], isActive, true);
     const btn = document.querySelector('.item-toggle[data-target="'+id+'"]');
     if(btn) btn.classList.toggle('active', isActive);
     const row = ($(id) || btn)?.closest('.control-row') || null;
@@ -5370,6 +5373,7 @@
           if(layer) layer.effectActive[TEXT_DISTORT_KEYS[targetId]] = isActive;
         }
         // Turning a main effect on also turns on all of its parameters.
+        if(LINKED_ROWS[targetId]) setRowActive(targetId, isActive);
         if(isActive && EFFECT_PARAMS[targetId]) EFFECT_PARAMS[targetId].forEach(id => setRowActive(id, true));
                 if(isActive){
           if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);

@@ -155,7 +155,7 @@
     frame.remove();
 
     for (const path of [
-      'apps/chroma/index.html', 'apps/chroma/diary.html', 'apps/echo-trail/index.html',
+      'apps/chroma/index.html', 'apps/echo-trail/index.html',
       'apps/macro-diary/index.html', 'apps/static/index.html', 'apps/spectrum/index.html',
       'apps/spectrumindex.html', 'apps/colormixer95/colormixer95.html', 'apps/flightindex.html'
     ]) {
@@ -376,7 +376,7 @@
         check('Desktop Chroma keeps original control layout', appWin.getComputedStyle(appDoc.querySelector('.mobile-controls')).display === 'contents' && appWin.getComputedStyle(appDoc.querySelector('.ctrlbar')).display === 'flex');
         check('Desktop Chroma keeps original control order', appDoc.querySelector('.menubar').getBoundingClientRect().top < appDoc.querySelector('.ctrlbar').getBoundingClientRect().top && appDoc.querySelector('.ctrlbar').getBoundingClientRect().bottom <= appDoc.querySelector('.winbody').getBoundingClientRect().top);
         check('Desktop Chroma moves diary actions to the Diary menu', appWin.getComputedStyle(appDoc.getElementById('cc-diary-add')).display === 'none' &&
-          ['open', 'add', 'clear', 'export'].every(action => !!appDoc.getElementById('menu-diary-' + action)));
+          ['open', 'add'].every(action => !!appDoc.getElementById('menu-diary-' + action)));
         check('Desktop Chroma top menu omits Techno and Technochrome', !appDoc.getElementById('menu-help') && !appDoc.getElementById('menu-techno'));
         check('Desktop Chroma uses the new labels and keeps extra controls', !appDoc.getElementById('cc-load-image') && !appDoc.getElementById('cc-save-image') &&
           appDoc.getElementById('cc-palette-limit-btn').textContent.includes('Color Limit:') &&

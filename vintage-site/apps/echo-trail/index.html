@@ -151,6 +151,8 @@
   select{ font-family:inherit; font-size:11px; background:#fff; box-shadow: inset -1px -1px 0 #fff, inset 1px 1px 0 #808080; border:none; padding:3px; flex:1; }
 
   /* Per-item toggle: the control's own name doubles as its on/off switch */
+  .btn95.recording{ color:#c00; font-weight:bold; }
+  .btn95:disabled{ opacity:.5; }
   .item-toggle{
     width:80px; flex-shrink:0; text-align:left; font-family:inherit; font-size:11px;
     background:var(--face); color:#000; border:none; cursor:pointer; padding:3px 5px;
@@ -330,6 +332,9 @@
     <div class="toolbar">
       <button class="btn95" id="btn-load">Load Image</button>
       <button class="btn95" id="btn-save">Save</button>
+      <button class="btn95" id="btn-rec" title="Record an 8s loop of your changes">&#9679; Rec GIF</button>
+      <button class="btn95" id="btn-rec-stop" title="Stop recording and save the GIF" disabled>&#9632; Stop</button>
+      <button class="btn95" id="btn-loop" title="Play the stored loop" disabled>Play Loop</button>
       <button class="btn95" id="btn-randomize">Randomize</button>
       <button class="btn95" id="btn-reset">Reset</button>
       <button class="btn95" id="btn-off">Off</button>
@@ -2883,6 +2888,337 @@
       scheduleRender();
     });
   }
+
+  // ---------- Loop recorder (GIF) ----------
+  // Rec captures every control change for an 8s window as keyframes, then loops that
+  // automation while still layering new changes on top, until Stop writes a GIF.
+  const LOOP_SECONDS = 8;
+  const GIF_FPS = 12.5;
+  const GIF_PREFIX = 'echo-trail';
+  const LOOP = { mode:'idle', stored:null, tracks:null, baseline:null, last:null, sent:null, touched:null, start:0, raf:0, dragKey:null, restore:null, keyCache:null, statusText:'' };
+
+  function loopKeys(){
+    if(!LOOP.keyCache){
+      const ids = [...document.querySelectorAll('.controls-panel input[type="range"][id], .controls-panel select[id]')]
+        .map(el=>el.id).filter(id=>!/^text-/.test(id));
+      const toggles = [...document.querySelectorAll('.item-toggle[data-target]')].map(b=>'tog:'+b.dataset.target);
+      LOOP.keyCache = ids.concat(toggles);
+    }
+    return LOOP.keyCache;
+  }
+  function loopSnap(){
+    const s = {};
+    for(const k of loopKeys()){
+      if(k.startsWith('tog:')){
+        const b = document.querySelector('.item-toggle[data-target="'+k.slice(4)+'"]');
+        s[k] = b && b.classList.contains('active') ? 1 : 0;
+      } else {
+        const el = $(k);
+        if(el) s[k] = el.tagName==='SELECT' ? el.value : parseFloat(el.value);
+      }
+    }
+    return s;
+  }
+  function loopApply(k, v){
+    if(k.startsWith('tog:')){ setRowActive(k.slice(4), !!v); return; }
+    const el = $(k);
+    if(!el) return;
+    el.value = v;
+    const span = $(k+'-val');
+    if(span) span.textContent = el.value;
+  }
+  function loopValueAt(k, tr, t){
+    const n = tr.length;
+    if(t <= tr[0].t) return tr[0].v;
+    if(t >= tr[n-1].t) return tr[n-1].v;
+    let i = 1;
+    while(tr[i].t < t) i++;
+    const a = tr[i-1], b = tr[i];
+    if(typeof a.v !== 'number' || k.startsWith('tog:')) return a.v;
+    return a.v + (b.v - a.v) * ((t - a.t) / ((b.t - a.t) || 1));
+  }
+  function loopInsertKey(tr, key){
+    let i = 0;
+    while(i < tr.length && tr[i].t < key.t) i++;
+    if(i < tr.length && tr[i].t === key.t) tr[i] = key; else tr.splice(i, 0, key);
+  }
+  function loopRecordChange(k, v, prev, t, now){
+    const tr = LOOP.tracks[k] || (LOOP.tracks[k] = [{ t:0, v:LOOP.baseline[k] }]);
+    const tc = LOOP.touched[k];
+    if(tc && now - tc.at < 250 && t >= tc.t){
+      // Continuing a drag: the new samples replace whatever the old loop had over that span.
+      for(let i = tr.length-1; i >= 0; i--) if(tr[i].t > tc.t && tr[i].t <= t) tr.splice(i, 1);
+    } else {
+      for(let i = tr.length-1; i >= 0; i--) if(tr[i].t >= t-0.05 && tr[i].t <= t+0.02) tr.splice(i, 1);
+      // Hold the previous value until just before the change so jumps don't glide from an old keyframe.
+      if(typeof v === 'number' && !k.startsWith('tog:') && typeof prev === 'number') loopInsertKey(tr, { t:Math.max(0, t-0.05), v:prev });
+    }
+    loopInsertKey(tr, { t, v });
+  }
+
+  function loopSetStatus(text){
+    if(text === LOOP.statusText) return;
+    LOOP.statusText = text;
+    $('status-main').textContent = text;
+  }
+  function loopUi(){
+    const m = LOOP.mode;
+    $('btn-rec').disabled = (m === 'record' || m === 'encoding');
+    $('btn-rec').classList.toggle('recording', m === 'record');
+    $('btn-rec-stop').disabled = (m !== 'record');
+    const loopBtn = $('btn-loop');
+    loopBtn.textContent = m === 'play' ? 'Stop Loop' : 'Play Loop';
+    loopBtn.disabled = (m === 'record' || m === 'encoding' || (m !== 'play' && !LOOP.stored));
+  }
+
+  function loopTick(now){
+    LOOP.raf = requestAnimationFrame(loopTick);
+    const rec = LOOP.mode === 'record';
+    const elapsed = (now - LOOP.start) / 1000;
+    const looping = elapsed >= LOOP_SECONDS;
+    const t = looping ? elapsed % LOOP_SECONDS : elapsed;
+
+    // Anything that differs from what we last applied was changed by the user.
+    const cur = loopSnap();
+    for(const k in cur){
+      if(cur[k] === LOOP.last[k]) continue;
+      if(rec) loopRecordChange(k, cur[k], LOOP.last[k], t, now);
+      LOOP.touched[k] = { at:now, t };
+      LOOP.last[k] = cur[k];
+      delete LOOP.sent[k];
+    }
+
+    let changed = false;
+    if(looping || LOOP.mode === 'play'){
+      const src = rec ? LOOP.tracks : LOOP.stored.tracks;
+      for(const k in src){
+        const tc = LOOP.touched[k];
+        if(LOOP.dragKey === k || (tc && now - tc.at < 250)) continue;
+        const v = loopValueAt(k, src[k], t);
+        if(v === LOOP.sent[k]) continue;
+        loopApply(k, v);
+        LOOP.sent[k] = v;
+        LOOP.last[k] = loopSnap()[k];
+        changed = true;
+      }
+    }
+    if(changed) doRender();
+
+    if(rec){
+      loopSetStatus(looping
+        ? '● REC — looping: new changes layer onto the loop. Press Stop to save the GIF'
+        : '● REC '+elapsed.toFixed(1)+' / '+LOOP_SECONDS+'.0 s');
+    } else {
+      loopSetStatus('▶ Playing loop '+t.toFixed(1)+' / '+LOOP_SECONDS+'.0 s');
+    }
+  }
+
+  function loopBegin(mode){
+    LOOP.mode = mode;
+    LOOP.last = loopSnap();
+    LOOP.touched = {};
+    LOOP.sent = {};
+    LOOP.start = performance.now();
+    cancelAnimationFrame(LOOP.raf);
+    LOOP.raf = requestAnimationFrame(loopTick);
+    loopUi();
+  }
+  function loopHalt(){
+    cancelAnimationFrame(LOOP.raf);
+    if(LOOP.mode === 'play' && LOOP.restore){
+      for(const k in LOOP.restore) loopApply(k, LOOP.restore[k]);
+      LOOP.restore = null;
+      doRender();
+    }
+    LOOP.mode = 'idle';
+    loopUi();
+  }
+
+  function loopStartRecord(){
+    if(LOOP.mode === 'record' || LOOP.mode === 'encoding') return;
+    if(LOOP.mode === 'play') loopHalt();
+    LOOP.baseline = loopSnap();
+    LOOP.tracks = {};
+    loopBegin('record');
+  }
+  async function loopStopRecord(){
+    if(LOOP.mode !== 'record') return;
+    cancelAnimationFrame(LOOP.raf);
+    const tracks = LOOP.tracks;
+    if(!Object.keys(tracks).length){
+      LOOP.mode = 'idle';
+      loopUi();
+      loopSetStatus('Nothing changed during the recording, so there is no loop to save');
+      return;
+    }
+    LOOP.stored = { tracks, baseline:LOOP.baseline };
+    LOOP.mode = 'encoding';
+    loopUi();
+    try{
+      await loopExportGif();
+    } catch(err){
+      console.error(err);
+      alert('GIF export failed.');
+    }
+    LOOP.mode = 'idle';
+    loopUi();
+    loopSetStatus('Ready — loop saved. Press Play Loop to preview it again');
+  }
+  function loopTogglePlay(){
+    if(LOOP.mode === 'play'){ loopHalt(); loopSetStatus('Ready'); return; }
+    if(LOOP.mode !== 'idle' || !LOOP.stored) return;
+    LOOP.restore = loopSnap();
+    loopBegin('play');
+  }
+
+  async function loopExportGif(){
+    const canvas = previewCanvas;
+    const w = canvas.width, h = canvas.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently:true });
+    const tracks = LOOP.stored.tracks;
+    const saved = loopSnap();
+    const frames = Math.round(LOOP_SECONDS * GIF_FPS);
+    const delay = Math.round(100 / GIF_FPS);
+    const parts = [gifHeader(w, h)];
+    for(let i = 0; i < frames; i++){
+      const t = i / GIF_FPS;
+      for(const k in tracks) loopApply(k, loopValueAt(k, tracks[k], t));
+      doRender();
+      gifAddFrame(parts, ctx.getImageData(0, 0, w, h).data, w, h, delay);
+      loopSetStatus('Encoding GIF '+(i+1)+' / '+frames+'…');
+      await new Promise(r=>setTimeout(r, 0));
+    }
+    parts.push(Uint8Array.of(0x3B));
+    for(const k in saved) loopApply(k, saved[k]);
+    doRender();
+    const blob = new Blob(parts, { type:'image/gif' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = GIF_PREFIX + '-loop-' + timestampTag() + '.gif';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url), 10000);
+  }
+
+  function gifHeader(w, h){
+    const b = [0x47,0x49,0x46,0x38,0x39,0x61, w&255,w>>8, h&255,h>>8, 0x00,0x00,0x00];
+    const app = 'NETSCAPE2.0';
+    b.push(0x21,0xFF,0x0B);
+    for(let i = 0; i < app.length; i++) b.push(app.charCodeAt(i));
+    b.push(0x03,0x01,0x00,0x00,0x00);
+    return Uint8Array.from(b);
+  }
+  // Median-cut over a 15-bit colour histogram: returns a 256-colour palette and per-pixel indices.
+  function gifQuantize(rgba, n){
+    const hist = new Uint32Array(32768), keys = new Uint16Array(n);
+    for(let i = 0, p = 0; i < n; i++, p += 4){
+      const k = ((rgba[p]>>3)<<10) | ((rgba[p+1]>>3)<<5) | (rgba[p+2]>>3);
+      keys[i] = k;
+      hist[k]++;
+    }
+    const all = [];
+    for(let k = 0; k < 32768; k++) if(hist[k]) all.push(k);
+    const chan = (k, c)=> c === 0 ? (k>>10)&31 : c === 1 ? (k>>5)&31 : k&31;
+    const mkBox = c=>{
+      let best = 0, bestRange = -1;
+      for(let ch = 0; ch < 3; ch++){
+        let lo = 31, hi = 0;
+        for(let i = 0; i < c.length; i++){ const v = chan(c[i], ch); if(v < lo) lo = v; if(v > hi) hi = v; }
+        if(hi - lo > bestRange){ bestRange = hi - lo; best = ch; }
+      }
+      return { c, ch:best, range:bestRange };
+    };
+    const boxes = [mkBox(all)];
+    while(boxes.length < 256){
+      let bi = -1, br = 0;
+      for(let i = 0; i < boxes.length; i++) if(boxes[i].c.length > 1 && boxes[i].range > br){ br = boxes[i].range; bi = i; }
+      if(bi < 0) break;
+      const box = boxes[bi], ch = box.ch;
+      const c = box.c.slice().sort((a, b)=>chan(a, ch) - chan(b, ch));
+      let total = 0;
+      for(let i = 0; i < c.length; i++) total += hist[c[i]];
+      let acc = 0, cut = 1;
+      for(let i = 0; i < c.length - 1; i++){ acc += hist[c[i]]; cut = i + 1; if(acc*2 >= total) break; }
+      boxes[bi] = mkBox(c.slice(0, cut));
+      boxes.push(mkBox(c.slice(cut)));
+    }
+    const pal = new Uint8Array(768), map = new Uint8Array(32768);
+    boxes.forEach((box, bi)=>{
+      let r = 0, g = 0, b = 0, tot = 0;
+      for(const k of box.c){
+        const wgt = hist[k];
+        r += ((k>>10)&31) * wgt; g += ((k>>5)&31) * wgt; b += (k&31) * wgt; tot += wgt;
+        map[k] = bi;
+      }
+      const e = v=>{ const q = Math.round(v / tot); return (q<<3) | (q>>2); };
+      pal[bi*3] = e(r); pal[bi*3+1] = e(g); pal[bi*3+2] = e(b);
+    });
+    const idx = new Uint8Array(n);
+    for(let i = 0; i < n; i++) idx[i] = map[keys[i]];
+    return { pal, idx };
+  }
+  function gifLZW(px){
+    const clear = 256, eoi = 257;
+    const out = new Uint8Array(Math.ceil(px.length * 1.6) + 1024);
+    let pos = 0, cur = 0, bits = 0, size = 9, next = 258;
+    let dict = new Map();
+    const emit = code=>{
+      cur |= code << bits;
+      bits += size;
+      while(bits >= 8){ out[pos++] = cur & 255; cur >>= 8; bits -= 8; }
+    };
+    emit(clear);
+    let prefix = px[0];
+    for(let i = 1; i < px.length; i++){
+      const k = px[i], key = (prefix << 8) | k;
+      const hit = dict.get(key);
+      if(hit !== undefined){ prefix = hit; continue; }
+      emit(prefix);
+      if(next === 4096){
+        emit(clear);
+        dict = new Map();
+        next = 258;
+        size = 9;
+      } else {
+        if(next >= (1 << size)) size++;
+        dict.set(key, next++);
+      }
+      prefix = k;
+    }
+    emit(prefix);
+    emit(eoi);
+    if(bits > 0) out[pos++] = cur & 255;
+    return out.subarray(0, pos);
+  }
+  function gifAddFrame(parts, rgba, w, h, delay){
+    const { pal, idx } = gifQuantize(rgba, w * h);
+    parts.push(Uint8Array.of(0x21,0xF9,0x04,0x04, delay&255, delay>>8, 0x00, 0x00));
+    parts.push(Uint8Array.of(0x2C,0,0,0,0, w&255,w>>8, h&255,h>>8, 0x87));
+    parts.push(pal);
+    parts.push(Uint8Array.of(8));
+    const lzw = gifLZW(idx);
+    for(let p = 0; p < lzw.length; p += 255){
+      const len = Math.min(255, lzw.length - p);
+      parts.push(Uint8Array.of(len));
+      parts.push(lzw.subarray(p, p + len));
+    }
+    parts.push(Uint8Array.of(0));
+  }
+
+  document.addEventListener('DOMContentLoaded', ()=>{
+    $('btn-rec').addEventListener('click', loopStartRecord);
+    $('btn-rec-stop').addEventListener('click', loopStopRecord);
+    $('btn-loop').addEventListener('click', loopTogglePlay);
+    document.addEventListener('pointerdown', e=>{
+      if(e.target && e.target.matches && e.target.matches('input[type="range"]')) LOOP.dragKey = e.target.id;
+    }, true);
+    const endDrag = ()=>{ LOOP.dragKey = null; };
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    loopUi();
+  });
 
   function setRowActive(id, isActive){
     const btn = document.querySelector('.item-toggle[data-target="'+id+'"]');

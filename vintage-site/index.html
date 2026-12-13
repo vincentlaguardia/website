@@ -9116,6 +9116,39 @@ function cleanUpDesktopBySort(sortBy) {
   buildDesktopIcons();
 }
 
+// Moves any desktop icon that overlaps an earlier one (e.g. from stale saved positions) to the nearest free spot.
+function resolveDesktopIconOverlaps(wrap) {
+  const exclusion = desktopMediaPlayerExclusionRect();
+  const placed = [];
+  const metaFor = el => (el.id === 'trash-can-icon' ? { trash: true } : items[el.dataset.itemId]);
+  Array.from(wrap.querySelectorAll('.desktop-icon-item')).forEach(el => {
+    const item = metaFor(el);
+    if (!item) return;
+    const pos = { left: parseFloat(el.style.left) || 0, top: parseFloat(el.style.top) || 0 };
+    if (canPlaceDesktopPos(pos, item, placed, null)) { reserveDesktopPos(pos, item, placed); return; }
+    const b = desktopIconPlacementBounds(item);
+    const stepX = b.width + 12, stepY = b.height + 12;
+    let best = null;
+    [exclusion, null].some(excl => {
+      for (let top = b.minTop; top <= b.maxTop; top += stepY) {
+        for (let left = b.minLeft; left <= b.maxLeft; left += stepX) {
+          const cand = { left: Math.round(left), top: Math.round(top) };
+          if (!canPlaceDesktopPos(cand, item, placed, excl)) continue;
+          const d = Math.hypot(cand.left - pos.left, cand.top - pos.top);
+          if (!best || d < best.d) best = { pos: cand, d };
+        }
+      }
+      return !!best;
+    });
+    if (!best) { reserveDesktopPos(pos, item, placed); return; }
+    el.style.left = best.pos.left + 'px';
+    el.style.top = best.pos.top + 'px';
+    const key = el.id === 'trash-can-icon' ? 'desktop-icon-pos-trash' : 'desktop-icon-pos-' + el.dataset.itemId;
+    localStorage.setItem(key, JSON.stringify(best.pos));
+    reserveDesktopPos(best.pos, item, placed);
+  });
+}
+
 function buildDesktopIcons() {
   snapshotDesktopPositions();
   const wrap = document.getElementById('desktop-icons');
@@ -9166,6 +9199,7 @@ function buildDesktopIcons() {
     });
     wrap.appendChild(el);
   });
+  resolveDesktopIconOverlaps(wrap);
 
   // right-click on blank desktop space -> view/arrange options only (read-only mode)
   if (!wrap.dataset.newFolderBound) {

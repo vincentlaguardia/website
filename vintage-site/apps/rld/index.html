@@ -295,10 +295,21 @@
   .toolbar #slide-control > span{ width:auto; text-align:left; }
   .toolbar #slide-control input[type=range]{ flex:1 1 auto; width:auto; min-width:0; }
   .zoom-control span:last-child{ width:36px; text-align:right; flex-shrink:0; }
-  .palette-system.row-active select{
-    background:ButtonFace;
-    color:ButtonText;
+  /* Dropdown styled like the Palette button beside it. */
+  .control-row.palette-system select{
+    -webkit-appearance:none; appearance:none; border-radius:0; cursor:pointer;
+    font-weight:bold; color:#000; padding:3px 22px 3px 6px; min-height:22px;
+    background-color:color-mix(in srgb, var(--row-color,#a9c6f5) 40%, #fff);
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 7px center;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
   }
+  .control-row.palette-system select:hover{ filter:brightness(1.08) saturate(1.15); }
+  .control-row.palette-system select:active, .palette-system select:focus{
+    box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
+    outline:none;
+  }
+  .control-row.palette-system select option{ background:#fff; color:#000; font-weight:normal; }
 
   @media (max-width: 900px) {
     .main-area{ flex-direction:column; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; }

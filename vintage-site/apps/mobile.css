@@ -29,7 +29,6 @@
   .dialog, .window.modal { max-height: 90dvh; overflow-y: auto; }
   img, video, iframe { max-width: 100%; }
   input[type="range"] { min-height: 32px; }
-  .diary-grid { grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); }
 
   html[data-mobile-app="chroma"] #desktop { height: 100dvh; min-height: 0; }
   html[data-mobile-app="chroma"] body.embedded #desktop { height: 100dvh; }
@@ -87,9 +86,6 @@
     width: calc(100% - 16px); max-height: calc(100dvh - 16px);
   }
   html[data-mobile-app="chroma"] body.embedded .dialog .titlebar { display: flex; }
-  html[data-mobile-app="chroma"] #diary-dialog { height: min(520px, calc(100dvh - 16px)); }
-  html[data-mobile-app="chroma"] .diary-grid { flex: 1 1 0; min-height: 0; }
-  html[data-mobile-app="chroma"] .diary-footer { flex-wrap: wrap; }
   html[data-mobile-app="chroma"] #theory-plus-content pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   html[data-mobile-app="chroma"] #theory-plus-content table { display: block; overflow-x: auto; }
 

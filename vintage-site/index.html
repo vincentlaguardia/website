@@ -306,8 +306,6 @@
   .echo-trail-window.echo-trail-drag-over .echo-trail-frame { outline: 3px dashed #0078d7; outline-offset: -3px; }
   .desktop-icon-item.chroma-drop-target,
   .desktop-icon-item.echo-trail-drop-target { outline: 3px dashed #0078d7; outline-offset: -2px; background: rgba(0,120,215,0.12); }
-  .chroma-diary-window { resize: both; overflow: hidden; }
-  .chroma-diary-frame { border: none; background: #c0c0c0; display: block; width: 100%; height: 100%; }
   .macro-diary-window { resize: both; overflow: hidden; }
   .macro-diary-frame { border: none; background: #c0c0c0; display: block; width: 100%; height: 100%; }
 
@@ -7743,52 +7741,6 @@ function openMyComputerWindow() {
 }
 
 
-function openChromaDiaryWindow() {
-  const id = 'chroma_diary';
-  if (openWindows[id]) {
-    if (openWindows[id].minimized) toggleMinimize(id);
-    else bringToFront(id);
-    return;
-  }
-  const win = document.createElement('div');
-  win.className = 'win98-window bevel-out chroma-diary-window';
-  const openW = 420, openH = 500;
-  win.style.left = Math.max(0, Math.round((window.innerWidth - openW) / 2)) + 'px';
-  win.style.top = Math.max(0, Math.round((window.innerHeight - openH) / 2)) + 'px';
-  win.style.width = openW + 'px';
-  win.style.height = openH + 'px';
-  win.style.minWidth = '300px';
-  win.style.minHeight = '260px';
-
-  const titlebar = document.createElement('div');
-  titlebar.className = 'win98-titlebar';
-  titlebar.innerHTML = `
-    <span class="title-text">Color Diary — technochrome</span>
-    <div class="win-buttons">
-      <div class="win-btn" data-action="min">_</div>
-      <div class="win-btn" data-action="close">&times;</div>
-    </div>
-  `;
-
-  const content = document.createElement('div');
-  content.className = 'win98-content';
-  content.style.cssText = 'padding:0;flex:1;display:flex;flex-direction:column;overflow:hidden;';
-  content.innerHTML = `<iframe class="chroma-diary-frame" src="apps/chroma/diary.html" title="Color Diary — technochrome"></iframe>`;
-
-  win.appendChild(titlebar);
-  win.appendChild(content);
-  document.getElementById('desktop').appendChild(win);
-
-  win.addEventListener('mousedown', () => bringToFront(id));
-  titlebar.querySelector('[data-action="close"]').addEventListener('click', () => closeWindow(id));
-  titlebar.querySelector('[data-action="min"]').addEventListener('click', () => toggleMinimize(id));
-  makeDraggable(win, titlebar);
-
-  openWindows[id] = { el: win, minimized: false, titlebarEl: titlebar };
-  addTaskbarEntry(id, 'Color Diary', imgIcon(CHROMA_SHORTCUT_ICON, 14));
-  bringToFront(id);
-}
-
 // ── Color Diary ───────────────────────────────────────────────────────────────
 const MACRO_DIARY_ICON = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAALEwAACxMBAJqcGAAAADZJREFUOI1jYGBg+M9AAWAiVgMjIyOBmoYiMFIbiJGRkaCBGIbgNQCXIXgNwGUIMoGBgQEAEAwEAtF4RJEAAAAASUVORK5CYII=';
 
@@ -9575,37 +9527,27 @@ window.addEventListener('message', function(e) {
   if (e.origin !== window.location.origin) return;
 
   const chromaFrame = document.querySelector('.chroma-frame');
-  const diaryFrame = document.querySelector('.chroma-diary-frame');
   const echoTrailFrame = document.querySelector('.echo-trail-frame');
   const rldFrame = document.querySelector('.rld-frame');
   const colorMixer95Frame = document.querySelector('iframe[title="colormixer95"]');
   const staticFrame = document.querySelector('iframe[title="static coefficient calculator"]');
   const macroDiaryFrame = document.querySelector('.macro-diary-frame');
   const isFromChroma = chromaFrame && e.source === chromaFrame.contentWindow;
-  const isFromDiary = diaryFrame && e.source === diaryFrame.contentWindow;
   const isFromEchoTrail = echoTrailFrame && e.source === echoTrailFrame.contentWindow;
   const isFromRld = rldFrame && e.source === rldFrame.contentWindow;
   const isFromColorMixer95 = colorMixer95Frame && e.source === colorMixer95Frame.contentWindow;
   const isFromStatic = staticFrame && e.source === staticFrame.contentWindow;
   const isFromMacroDiary = macroDiaryFrame && e.source === macroDiaryFrame.contentWindow;
 
-  if (e.data.type === 'chroma-open-diary' && isFromChroma) {
-    openChromaDiaryWindow();
-    return;
-  }
   if (e.data.type === 'static-close' && isFromStatic) {
     closeWindow('static');
-    return;
-  }
-  if (e.data.type === 'chroma-diary-close' && isFromDiary) {
-    closeWindow('chroma_diary');
     return;
   }
   if (e.data.type === 'macro-diary-close' && isFromMacroDiary) {
     closeWindow('macro_diary');
     return;
   }
-  if (e.data.type === 'chroma-save-to-desktop' && (isFromChroma || isFromDiary)) {
+  if (e.data.type === 'chroma-save-to-desktop' && isFromChroma) {
     const name = String(e.data.name || '').trim() || 'chroma-palette.jpg';
     const dataUrl = String(e.data.dataUrl || '');
     addCustomPictureToDesktop(name, dataUrl, 'chroma');

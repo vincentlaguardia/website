@@ -216,34 +216,6 @@
   .modal-text p{ margin:4px 0; font-size:11px; line-height:1.5; }
   .modal-actions{ display:flex; gap:8px; justify-content:flex-end; padding:0 16px 14px; }
 
-  .diary-lastswatch{
-    width:26px; height:26px; flex-shrink:0;
-    background:var(--face);
-    cursor:default;
-  }
-  #diary-overlay .window.modal{ width:440px; max-width:92vw; }
-  .diary-winbody{
-    display:flex; flex-direction:column; padding:6px; flex:1; min-height:0; overflow:hidden;
-  }
-  .diary-grid{
-    display:grid; grid-template-columns:repeat(6,1fr);
-    gap:4px; padding:4px; overflow-y:auto; align-content:start;
-    max-height:360px; min-height:60px;
-  }
-  .diary-swatch{
-    position:relative; aspect-ratio:1; cursor:default;
-    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
-    overflow:hidden; border:1px solid rgba(0,0,0,0.25);
-    padding:0 3px 4px; user-select:none;
-  }
-  .diary-swatch.empty{
-    background:var(--face) !important; border:1px dashed var(--shadow) !important; opacity:0.35;
-  }
-  .dsw-hex{ font-size:9px; font-weight:bold; text-align:center; line-height:1.3; word-break:break-all; }
-  .dsw-rgb{ font-size:8px; text-align:center; line-height:1.3; word-break:break-all; }
-  .diary-footer{
-    display:flex; align-items:center; gap:8px; padding:4px 4px 2px; flex:0 0 auto;
-  }
   /* ---- Advanced text overlay + distortion additions ---- */
   .ctrl-section-label {
     font-size:10px; color:#555; padding:4px 5px 2px; margin:6px 0 2px;
@@ -306,27 +278,12 @@
     box-shadow:inset 1px 1px 0 #808080, inset -1px -1px 0 #fff;
   }
 
-  /* Text color diary popup */
-  #text-color-diary-popup {
-    display:none; position:fixed; z-index:300; background:var(--face);
-    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
-    padding:4px;
-  }
-  #text-color-diary-popup.show { display:block; }
-  .tcd-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:3px; }
-  .tcd-swatch {
-    width:22px; height:22px; cursor:pointer; border:1px solid rgba(0,0,0,0.25);
-  }
-  .tcd-swatch:hover { outline:2px solid #000080; outline-offset:-1px; }
-  .tcd-empty { width:22px; height:22px; background:var(--face); border:1px dashed var(--shadow); opacity:0.3; }
-
   /* Multi-select indicator for text layers */
   .text-layer-select.multi-selected {
     background: #c8d8f0;
     box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
   }
 
-  #diary-ctx-menu,
   #app-ctx-menu{
     position:fixed; z-index:250; min-width:140px; padding:2px; display:none;
     background:var(--face);
@@ -657,10 +614,6 @@
     <span id="status-dims">&mdash; &times; &mdash; px</span>
   </div>
 
-  <div id="text-color-diary-popup" role="dialog" aria-label="Color Diary Picker" aria-modal="true">
-    <div class="tcd-grid" id="tcd-grid"></div>
-  </div>
-
   <div class="modal-overlay" id="about-overlay">
     <div class="window modal">
       <div class="modal-body">
@@ -690,33 +643,11 @@
     </div>
   </div>
 
-  <div class="modal-overlay" id="diary-overlay">
-    <div class="window modal">
-      <div class="title-bar">
-        <div class="title-bar-text">Color Diary</div>
-        <div class="title-bar-controls">
-          <button id="diary-close-btn" title="Close">&times;</button>
-        </div>
-      </div>
-      <div class="diary-winbody">
-        <div id="diary-grid" class="diary-grid"></div>
-        <div class="diary-footer">
-          <span id="diary-count" style="font-size:11px;">0 / 100</span>
-          <button class="btn95" id="diary-clear-btn" style="margin-left:auto;">Clear All</button>
-          <button class="btn95" id="diary-export-btn">Export JPG</button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div id="diary-ctx-menu">
-    <div class="ctx-menu-option" id="diary-copy-hex-btn">Copy Hex</div>
-    <div class="ctx-menu-sep"></div>
-    <div class="ctx-menu-option" id="diary-delete-btn">Delete</div>
-  </div>
   <div id="app-ctx-menu">
     <div class="ctx-menu-option" id="app-add-diary-btn">Add to Diary</div>
   </div>
 
+<script src="../macro-diary/embed.js"></script>
 <script>
 (function(){
   "use strict";
@@ -724,18 +655,7 @@
   const embeddedMode = new URLSearchParams(window.location.search).get('embedded') === '1' || window.self !== window.top;
   const DEFAULT_IMAGE_URL = '/content/_assets/private/blood_teeth.jpg';
   const DEFAULT_IMAGE_NAME = 'blood_teeth.jpg';
-  const DIARY_KEY = 'echo-trail.diary';
-  const DIARY_MAX = 100;
-  const DIARY_EXPORT_COLS = 6;
-  const DIARY_SW = 110, DIARY_SH = 110, DIARY_GAP = 6, DIARY_PAD = 16, DIARY_HEADER = 36;
-  const DIARY_JPEG_QUALITY = 0.92;
-  const LUM_R = 0.299, LUM_G = 0.587, LUM_B = 0.114, LUM_THRESH = 0.55;
-  let diaryColors;
-  try { diaryColors = JSON.parse(localStorage.getItem(DIARY_KEY)) || []; }
-  catch(e) { console.warn('echo-trail: failed to load diary from localStorage', e); diaryColors = []; }
   let diaryLastColor = null;
-  let diaryCtxIdx = -1;
-  let diaryCtxColor = null;
   let appCtxColor = null;
   let onboardingActive = false;
 
@@ -744,55 +664,6 @@
   }
 
   function clamp(v,min,max){ return v<min?min:(v>max?max:v); }
-
-  function diarySwatchTextColor(r,g,b){
-    return (LUM_R*r + LUM_G*g + LUM_B*b)/255 > LUM_THRESH ? '#000' : '#fff';
-  }
-
-  function saveDiaryColors(){
-    localStorage.setItem(DIARY_KEY, JSON.stringify(diaryColors));
-  }
-
-  function renderDiary(){
-    const grid = $('diary-grid');
-    $('diary-count').textContent = diaryColors.length + ' / ' + DIARY_MAX;
-    grid.innerHTML = '';
-    diaryColors.forEach((c, idx)=>{
-      const tc = diarySwatchTextColor(c.r, c.g, c.b);
-      const div = document.createElement('div');
-      div.className = 'diary-swatch';
-      div.style.background = c.hex;
-      div.title = c.hex + ' — right-click to delete';
-      const hexSpan = document.createElement('span');
-      hexSpan.className = 'dsw-hex';
-      hexSpan.style.color = tc;
-      hexSpan.textContent = c.hex;
-      const rgbSpan = document.createElement('span');
-      rgbSpan.className = 'dsw-rgb';
-      rgbSpan.style.color = tc;
-      rgbSpan.textContent = c.r + ',' + c.g + ',' + c.b;
-      div.appendChild(hexSpan);
-      div.appendChild(rgbSpan);
-      div.addEventListener('contextmenu', e=>{
-        e.preventDefault(); e.stopPropagation();
-        diaryCtxIdx = idx; diaryCtxColor = c;
-        const menu = $('diary-ctx-menu');
-        menu.style.left = e.clientX + 'px'; menu.style.top = e.clientY + 'px';
-        menu.style.display = 'block';
-      });
-      grid.appendChild(div);
-    });
-    for(let i=diaryColors.length; i<DIARY_MAX; i++){
-      const div = document.createElement('div');
-      div.className = 'diary-swatch empty';
-      grid.appendChild(div);
-    }
-  }
-
-  function hideDiaryCtxMenu(){
-    $('diary-ctx-menu').style.display = 'none';
-    diaryCtxIdx = -1; diaryCtxColor = null;
-  }
 
   function showAppCtxMenu(e, color){
     appCtxColor = color;
@@ -807,22 +678,13 @@
     appCtxColor = null;
   }
 
-  function openDiary(){
-    renderDiary();
-    $('diary-overlay').classList.add('show');
-  }
-
-  function closeDiary(){
-    $('diary-overlay').classList.remove('show');
-    hideDiaryCtxMenu();
+  function openDiary(onPick){
+    SharedDiary.open({ app: 'echo', onPick });
   }
 
   function addToDiary(color){
     if(!color) return;
-    if(diaryColors.length >= DIARY_MAX){ alert(`Diary is full (${DIARY_MAX} colors max). Delete some to add more.`); return; }
-    diaryColors.push({ hex: color.hex, r: color.r, g: color.g, b: color.b });
-    saveDiaryColors();
-    if($('diary-overlay').classList.contains('show')) renderDiary();
+    SharedDiary.add('echo', color);
   }
 
   function setLastClickedColor(r, g, b){
@@ -861,12 +723,6 @@
     } else {
       fallbackCopy(text);
     }
-  }
-
-  function diaryTimestampTag(){
-    const now = new Date();
-    return now.getFullYear() + String(now.getMonth()+1).padStart(2,'0') + String(now.getDate()).padStart(2,'0') + '-' +
-           String(now.getHours()).padStart(2,'0') + String(now.getMinutes()).padStart(2,'0') + String(now.getSeconds()).padStart(2,'0');
   }
 
   // ---------- Bayer matrix ----------
@@ -3172,79 +3028,13 @@
     $('text-layer-add-btn').addEventListener('click', addTextLayer);
     $('text-color').addEventListener('input',    ()=>{ syncSelectedTextLayerFromControls(); scheduleRender(); });
 
-    // Text color diary picker popup
-    const tcdPopup = $('text-color-diary-popup');
-    const tcdGrid = $('tcd-grid');
-    const TCD_MAX_SWATCHES = 18;
-    function renderTcdGrid() {
-      tcdGrid.innerHTML = '';
-      const colors = diaryColors.slice();
-      const total = Math.min(colors.length, TCD_MAX_SWATCHES);
-      for (let i = 0; i < total; i++) {
-        const c = colors[i];
-        const sw = document.createElement('div');
-        sw.className = 'tcd-swatch';
-        sw.style.background = c.hex;
-        sw.title = c.hex;
-        sw.addEventListener('click', () => {
-          $('text-color').value = c.hex;
-          $('text-color').dispatchEvent(new Event('input'));
-          tcdPopup.classList.remove('show');
-        });
-        tcdGrid.appendChild(sw);
-      }
-      if (!total) {
-        const msg = document.createElement('div');
-        msg.style.cssText = 'font-size:10px;padding:4px;color:#555;white-space:nowrap;';
-        msg.textContent = 'Diary is empty';
-        tcdGrid.appendChild(msg);
-      }
-    }
+    // The Diary button next to the text color opens the shared Color Diary as its picker.
     $('text-color-diary-btn').addEventListener('click', e => {
       e.stopPropagation();
-      renderTcdGrid();
-      if (tcdPopup.classList.contains('show')) {
-        tcdPopup.classList.remove('show');
-        return;
-      }
-      const rect = e.currentTarget.getBoundingClientRect();
-      tcdPopup.classList.add('show');
-      const popupRect = tcdPopup.getBoundingClientRect();
-      const appWindow = document.getElementById('app-window');
-      const appRect = appWindow ? appWindow.getBoundingClientRect() : document.body.getBoundingClientRect();
-      const pad = 6;
-      const minLeft = appRect.left + pad;
-      const maxLeft = appRect.right - popupRect.width - pad;
-      const preferredLeft = rect.right - popupRect.width;
-      // If the popup is wider than the available panel space, anchor it to the
-      // panel's left padding so it stays inside as much as possible instead of
-      // spilling farther out to the right.
-      let left = minLeft;
-      if (maxLeft >= minLeft) {
-        left = Math.min(Math.max(preferredLeft, minLeft), maxLeft);
-      }
-      const minTop = appRect.top + pad;
-      const maxTop = Math.max(minTop, appRect.bottom - popupRect.height - pad);
-      const preferredTop = rect.bottom + 2;
-      const fallbackTop = rect.top - popupRect.height - 2;
-      let top = preferredTop;
-      if (preferredTop > maxTop) {
-        top = Math.max(minTop, Math.min(fallbackTop, maxTop));
-      }
-      tcdPopup.style.left = left + 'px';
-      tcdPopup.style.top = top + 'px';
-    });
-    document.addEventListener('pointerdown', e => {
-      if (!tcdPopup.classList.contains('show')) return;
-      if (!tcdPopup.contains(e.target) && e.target.id !== 'text-color-diary-btn') {
-        tcdPopup.classList.remove('show');
-      }
-    }, true);
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && tcdPopup.classList.contains('show')) {
-        tcdPopup.classList.remove('show');
-        $('text-color-diary-btn').focus();
-      }
+      openDiary(hex => {
+        $('text-color').value = hex;
+        $('text-color').dispatchEvent(new Event('input'));
+      });
     });
     ['text-size','text-scale-x','text-scale-y','text-rotation','text-opacity',...TEXT_DISTORT_IDS].forEach(id=>{
       $(id).addEventListener('input', ()=>{ syncSelectedTextLayerFromControls(); });
@@ -3425,7 +3215,6 @@
       if(!color) return;
       setLastClickedColor(color.r, color.g, color.b);
       closeMenus();
-      hideDiaryCtxMenu();
       showAppCtxMenu(e, color);
     });
 
@@ -3486,49 +3275,6 @@
       $(buttonId).addEventListener('click', ()=>$(overlayId).classList.remove('show'));
     });
     $('exit-reset').addEventListener('click', ()=>{ resetAll(); $('exit-overlay').classList.remove('show'); });
-    $('diary-close-btn').addEventListener('click', closeDiary);
-    $('diary-overlay').addEventListener('click', e=>{ if(e.target.id === 'diary-overlay') closeDiary(); });
-    $('diary-clear-btn').addEventListener('click', ()=>{
-      if(!diaryColors.length) return;
-      if(!confirm('Clear all diary colors?')) return;
-      diaryColors = []; saveDiaryColors(); renderDiary();
-    });
-    $('diary-export-btn').addEventListener('click', ()=>{
-      if(!diaryColors.length){ alert('Diary is empty.'); return; }
-      const rows = Math.ceil(diaryColors.length / DIARY_EXPORT_COLS);
-      const cw = DIARY_EXPORT_COLS * DIARY_SW + (DIARY_EXPORT_COLS - 1) * DIARY_GAP + DIARY_PAD * 2;
-      const ch = rows * DIARY_SH + (rows - 1) * DIARY_GAP + DIARY_PAD * 2 + DIARY_HEADER;
-      const c = document.createElement('canvas'); c.width = cw; c.height = ch;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#c0c0c0'; ctx.fillRect(0, 0, cw, ch);
-      ctx.fillStyle = '#000'; ctx.font = window.SiteFontManager?.getCanvasFont(13, 'Tahoma,Arial,sans-serif', { weight: 'bold' }) || 'bold 13px Tahoma,Arial,sans-serif';
-      ctx.textAlign = 'left'; ctx.fillText('Echo Trail — Color Diary', DIARY_PAD, DIARY_PAD + 14);
-      diaryColors.forEach((color, i)=>{
-        const columnIndex = i % DIARY_EXPORT_COLS, rowIndex = Math.floor(i / DIARY_EXPORT_COLS);
-        const x = DIARY_PAD + columnIndex * (DIARY_SW + DIARY_GAP);
-        const y = DIARY_PAD + DIARY_HEADER + rowIndex * (DIARY_SH + DIARY_GAP);
-        ctx.fillStyle = color.hex; ctx.fillRect(x, y, DIARY_SW, DIARY_SH);
-        ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1; ctx.strokeRect(x+0.5, y+0.5, DIARY_SW-1, DIARY_SH-1);
-        const tc = diarySwatchTextColor(color.r, color.g, color.b);
-        ctx.fillStyle = tc; ctx.font = window.SiteFontManager?.getCanvasFont(10, 'Tahoma,Arial,sans-serif', { weight: 'bold' }) || 'bold 10px Tahoma,Arial,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(color.hex, x + DIARY_SW/2, y + DIARY_SH/2 - 6);
-        ctx.font = window.SiteFontManager?.getCanvasFont(9, 'Tahoma,Arial,sans-serif') || '9px Tahoma,Arial,sans-serif'; ctx.fillText(color.r+','+color.g+','+color.b, x + DIARY_SW/2, y + DIARY_SH/2 + 8);
-      });
-      const link = document.createElement('a');
-      link.download = 'echo-trail-diary-' + diaryTimestampTag() + '.jpg';
-      link.href = c.toDataURL('image/jpeg', DIARY_JPEG_QUALITY);
-      link.click();
-    });
-    $('diary-copy-hex-btn').addEventListener('click', e=>{
-      e.stopPropagation();
-      if(diaryCtxColor) copyToClipboard(diaryCtxColor.hex);
-      hideDiaryCtxMenu();
-    });
-    $('diary-delete-btn').addEventListener('click', e=>{
-      e.stopPropagation();
-      if(diaryCtxIdx >= 0){ diaryColors.splice(diaryCtxIdx, 1); saveDiaryColors(); renderDiary(); }
-      hideDiaryCtxMenu();
-    });
     $('app-add-diary-btn').addEventListener('click', e=>{
       e.stopPropagation();
       if(appCtxColor){
@@ -3544,7 +3290,6 @@
         const dialog = overlay.querySelector('.window.modal');
         if(dialog && !dialog.contains(e.target)) overlay.classList.remove('show');
       });
-      if(!$('diary-ctx-menu').contains(e.target)) hideDiaryCtxMenu();
       if(!$('app-ctx-menu').contains(e.target)) hideAppCtxMenu();
     });
 
@@ -3561,17 +3306,6 @@
         alert(err && err.message ? err.message : 'Could not load the dropped desktop image.');
       }
     });
-    window.addEventListener('storage', e=>{
-      if(e.key === DIARY_KEY){
-        if(e.newValue === null){ diaryColors = []; }
-        else {
-          try{ diaryColors = JSON.parse(e.newValue) || []; }
-          catch(err){ console.warn('echo-trail: failed to sync diary from localStorage', err); diaryColors = []; }
-        }
-        if($('diary-overlay').classList.contains('show')) renderDiary();
-      }
-    });
-
     // Title bar controls
     $('btn-close').addEventListener('click', ()=>$('exit-overlay').classList.add('show'));
     $('btn-min').addEventListener('click', ()=>{

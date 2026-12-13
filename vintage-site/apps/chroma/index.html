@@ -365,86 +365,6 @@
   .dialog.show{ display:flex; }
   .dialog .winbody{ padding:8px; min-height:0; }
   .dialog .content-panel{ overflow-y:auto; max-height:calc(85vh - 90px); display:block; }
-  #diary-dialog{
-    width:min(580px, calc(100vw - 32px));
-    max-height:calc(100vh - 96px);
-    top:42px;
-    left:24px;
-    transform:none;
-    z-index:75;
-  }
-  #diary-dialog .winbody{
-    overflow:hidden;
-  }
-  #diary-dialog .content-panel{
-    overflow:hidden;
-    max-height:none;
-    display:flex;
-    flex-direction:column;
-    height:100%;
-  }
-  .diary-grid{
-    display:grid;
-    grid-template-columns:repeat(var(--diary-grid-columns), 1fr);
-    gap:4px;
-    padding:4px;
-    flex:1;
-    overflow-y:auto;
-    align-content:start;
-  }
-  .diary-swatch{
-    position:relative;
-    aspect-ratio:1;
-    cursor:default;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    justify-content:flex-end;
-    overflow:hidden;
-    border:1px solid rgba(0,0,0,0.25);
-    padding:0 3px 4px;
-    user-select:none;
-  }
-  .diary-swatch.empty{
-    background:var(--face) !important;
-    border:1px dashed var(--shadow) !important;
-    opacity:0.35;
-  }
-  .dsw-hex{
-    font-size:9px;
-    font-weight:bold;
-    text-align:center;
-    line-height:1.3;
-    word-break:break-all;
-  }
-  .dsw-rgb{
-    font-size:8px;
-    text-align:center;
-    line-height:1.3;
-    word-break:break-all;
-  }
-  .dsw-coord{
-    position:absolute;
-    left:4px;
-    bottom:3px;
-    font-size:9px;
-    font-weight:bold;
-    line-height:1;
-  }
-  .diary-footer{
-    display:flex;
-    align-items:center;
-    gap:8px;
-    padding:4px 4px 2px;
-    flex:0 0 auto;
-  }
-  #diary-ctx-menu{
-    position:fixed;
-    z-index:80;
-    min-width:140px;
-    padding:2px;
-    display:none;
-  }
   #help-content[contenteditable="true"]{
     background:#fff;
     outline:none;
@@ -606,7 +526,7 @@
     pointer-events:none;
   }
   @media (min-width: 769px) and (min-height: 501px), (min-width: 1025px), (min-width: 769px) and (pointer: fine), (min-width: 769px) and (pointer: none) {
-    #cc-diary-add, #diary-clear, #diary-export, #cc-lastswatch,
+    #cc-diary-add, #cc-lastswatch,
     #cc-match-sat, .match-sat-control > .color-swatch-wrap{ display:none; }
     .lastcolor-field{ max-width:100%; min-width:0; }
     .cc-lastcolor{ flex-wrap:wrap; }
@@ -669,9 +589,6 @@
       <div class="menu-dropdown raised" id="dropdown-diary">
         <div class="menu-option" id="menu-diary-open" tabindex="0" role="menuitem">Open Diary</div>
         <div class="menu-option" id="menu-diary-add" tabindex="0" role="menuitem">Add Last Color</div>
-        <div class="menu-sep"></div>
-        <div class="menu-option" id="menu-diary-clear" tabindex="0" role="menuitem">Clear All</div>
-        <div class="menu-option" id="menu-diary-export" tabindex="0" role="menuitem">Export JPG</div>
       </div>
     </div>
     <div class="mobile-controls" role="region" aria-label="Color controls" tabindex="0">
@@ -1015,29 +932,8 @@
     </div>
   </div>
 </div>
-<div id="diary-dialog" class="dialog">
-  <div class="titlebar">
-    <div class="titlebar-left"><span class="titlebar-icon"></span><span>Color Diary — technochrome</span></div>
-    <div class="titlebar-btns"><div class="tbtn" id="diary-close" title="Close">X</div></div>
-  </div>
-  <div class="winbody">
-    <div class="content-panel sunken">
-      <div id="diary-grid" class="diary-grid"></div>
-      <div class="diary-footer">
-        <span id="diary-count" style="font-size:11px;">0 / 100</span>
-        <button class="win-btn" id="diary-clear" style="margin-left:auto;">Clear All</button>
-        <button class="win-btn" id="diary-export">Export JPG</button>
-      </div>
-    </div>
-  </div>
-</div>
 <div id="cc-ctx-menu" class="raised">
   <div class="menu-option" id="ctx-add-diary">Add to Diary</div>
-</div>
-<div id="diary-ctx-menu" class="raised">
-  <div class="menu-option" id="dctx-copy-hex">Copy Hex</div>
-  <div class="menu-sep"></div>
-  <div class="menu-option" id="dctx-delete">Delete</div>
 </div>
 <div id="taskbar">
   <div id="start-btn"><span class="flag"></span>Start</div>
@@ -1060,6 +956,7 @@
   </div>
 </div>
 <input type="file" id="cc-photo-import" accept="image/*" style="display:none;">
+<script src="../macro-diary/embed.js"></script>
 <script>
 (function(){
   function hslToHex(h,s,l){
@@ -2559,233 +2456,17 @@
     setFocusHex(focusInput.value);
   });
   setFocusHex(focusInput.value);
-  // --- Diary ---
-  const DIARY_KEY = 'chroma.diary';
-  const MAX_DIARY = 100;
-  const DEFAULT_DIARY_GRID_COLUMNS = 6;
-  // ITU-R BT.601 luma weights keep the diary label readable against each swatch color.
-  const LUM_R = 0.299;
-  const LUM_G = 0.587;
-  const LUM_B = 0.114;
-  const LUM_THRESHOLD = 0.55;
-  const DIARY_EXPORT_SWATCH_WIDTH = 110;
-  const DIARY_EXPORT_SWATCH_HEIGHT = 110;
-  const DIARY_EXPORT_SWATCH_GAP = 6;
-  const DIARY_EXPORT_CANVAS_PADDING = 16;
-  const DIARY_EXPORT_HEADER_HEIGHT = 36;
-  let diaryGridColumns = null;
-  let diaryColors = (()=>{ try{ return JSON.parse(localStorage.getItem(DIARY_KEY)) || []; }catch(err){ console.warn('chroma: failed to load diary from localStorage', err); return []; } })();
-  const diaryDialog = document.getElementById('diary-dialog');
-  const diaryGrid = document.getElementById('diary-grid');
-  const diaryCount = document.getElementById('diary-count');
-  const diaryCtxMenu = document.getElementById('diary-ctx-menu');
-  let diaryCtxIdx = -1;
-  let diaryCtxColor = null;
-  function enableDialogDragging(dialogElement){
-    const titlebar = dialogElement.querySelector('.titlebar');
-    if(!titlebar) return;
-    let dragging = false;
-    let activePointerId = null;
-    let startX = 0, startY = 0, startLeft = 0, startTop = 0;
-    function endDrag(){
-      dragging = false;
-      activePointerId = null;
-    }
-    function handlePointerDown(e){
-      if(e.button !== 0) return;
-      if(e.target.closest('.tbtn')) return;
-      const rect = dialogElement.getBoundingClientRect();
-      dragging = true;
-      activePointerId = e.pointerId;
-      startX = e.clientX;
-      startY = e.clientY;
-      startLeft = rect.left;
-      startTop = rect.top;
-      dialogElement.style.left = startLeft + 'px';
-      dialogElement.style.top = startTop + 'px';
-      dialogElement.style.transform = 'none';
-      try{
-        titlebar.setPointerCapture(e.pointerId);
-      } catch(err){
-        endDrag();
-        return;
-      }
-      e.preventDefault();
-    }
-    function handlePointerMove(e){
-      if(!dragging || e.pointerId !== activePointerId) return;
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
-      const maxLeft = Math.max(0, window.innerWidth - dialogElement.offsetWidth);
-      const maxTop = Math.max(0, window.innerHeight - dialogElement.offsetHeight);
-      const nextLeft = Math.min(Math.max(0, startLeft + dx), maxLeft);
-      const nextTop = Math.min(Math.max(0, startTop + dy), maxTop);
-      dialogElement.style.left = nextLeft + 'px';
-      dialogElement.style.top = nextTop + 'px';
-    }
-    function handlePointerUp(e){
-      if(e.pointerId === activePointerId) endDrag();
-    }
-    function handlePointerCancel(e){
-      if(e.pointerId === activePointerId) endDrag();
-    }
-    titlebar.addEventListener('pointerdown', handlePointerDown);
-    titlebar.addEventListener('pointermove', handlePointerMove);
-    titlebar.addEventListener('pointerup', handlePointerUp);
-    titlebar.addEventListener('pointercancel', handlePointerCancel);
-    titlebar.addEventListener('lostpointercapture', endDrag);
-  }
-  enableDialogDragging(diaryDialog);
-  function saveDiary(){
-    localStorage.setItem(DIARY_KEY, JSON.stringify(diaryColors));
-    if(diaryDialog.classList.contains('show')) renderDiary();
-  }
+  // --- Diary (shared across apps; see ../macro-diary) ---
   function addToDiary(color){
-    if(diaryColors.length >= MAX_DIARY){ alert('Diary is full (' + MAX_DIARY + ' colors max). Delete some to add more.'); return false; }
-    diaryColors.push({ hex: color.hex, r: color.r, g: color.g, b: color.b });
-    saveDiary(); return true;
+    SharedDiary.add('chroma', color);
+    return true;
   }
-  function swatchTextColor(r,g,b){
-    return (LUM_R*r + LUM_G*g + LUM_B*b)/255 > LUM_THRESHOLD ? '#000' : '#fff';
-  }
-  function getDiaryGridColumns(){
-    if(diaryGridColumns !== null) return diaryGridColumns;
-    diaryGridColumns = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--diary-grid-columns'), 10) || DEFAULT_DIARY_GRID_COLUMNS;
-    return diaryGridColumns;
-  }
-  function renderDiary(){
-    diaryGrid.innerHTML = '';
-    diaryCount.textContent = diaryColors.length + ' / ' + MAX_DIARY;
-    diaryColors.forEach((color, idx)=>{
-      const tc = swatchTextColor(color.r, color.g, color.b);
-      const div = document.createElement('div');
-      div.className = 'diary-swatch';
-      div.style.background = color.hex;
-      div.title = color.hex + ' — right-click to delete';
-      const hexSpan = document.createElement('span');
-      hexSpan.className = 'dsw-hex';
-      hexSpan.style.color = tc;
-      hexSpan.textContent = color.hex;
-      const rgbSpan = document.createElement('span');
-      rgbSpan.className = 'dsw-rgb';
-      rgbSpan.style.color = tc;
-      rgbSpan.textContent = color.r + ',' + color.g + ',' + color.b;
-      div.appendChild(hexSpan);
-      div.appendChild(rgbSpan);
-      div.addEventListener('contextmenu', e=>{
-        e.preventDefault();
-        e.stopPropagation();
-        diaryCtxIdx = idx;
-        diaryCtxColor = color;
-        diaryCtxMenu.style.left = e.clientX + 'px';
-        diaryCtxMenu.style.top = e.clientY + 'px';
-        diaryCtxMenu.style.display = 'block';
-      });
-      diaryGrid.appendChild(div);
-    });
-    for(let i=diaryColors.length; i<MAX_DIARY; i++){
-      const div = document.createElement('div');
-      div.className = 'diary-swatch empty';
-      diaryGrid.appendChild(div);
-    }
-  }
-  function hideDiaryCtxMenu(){
-    diaryCtxMenu.style.display = 'none';
-    diaryCtxIdx = -1;
-    diaryCtxColor = null;
-  }
-  function closeDiary(){
-    diaryDialog.classList.remove('show');
-    hideDiaryCtxMenu();
-  }
-  function openDiary(){
-    if (window.self !== window.top) {
-      window.parent.postMessage({ type: 'chroma-open-diary' }, window.location.origin);
-      return;
-    }
-    renderDiary();
-    diaryDialog.classList.add('show');
-  }
-  function clearDiary(){
-    if(!diaryColors.length) return;
-    if(!confirm('Clear all diary colors?')) return;
-    diaryColors = [];
-    saveDiary();
-  }
-  function exportDiaryJPG(){
-    if(!diaryColors.length){ alert('Diary is empty.'); return; }
-    const gridColumns = getDiaryGridColumns();
-    const gridRows = Math.ceil(diaryColors.length / gridColumns);
-    const cw = gridColumns * DIARY_EXPORT_SWATCH_WIDTH + (gridColumns - 1) * DIARY_EXPORT_SWATCH_GAP + DIARY_EXPORT_CANVAS_PADDING * 2;
-    const ch = gridRows * DIARY_EXPORT_SWATCH_HEIGHT + (gridRows - 1) * DIARY_EXPORT_SWATCH_GAP + DIARY_EXPORT_CANVAS_PADDING * 2 + DIARY_EXPORT_HEADER_HEIGHT;
-    const c = document.createElement('canvas');
-    c.width = cw; c.height = ch;
-    const cx = c.getContext('2d');
-    cx.fillStyle = '#c0c0c0';
-    cx.fillRect(0, 0, cw, ch);
-    cx.fillStyle = '#000000';
-    cx.font = 'bold 13px Tahoma,Arial,sans-serif';
-    cx.textAlign = 'left';
-    cx.fillText('technochrome — Color Diary', DIARY_EXPORT_CANVAS_PADDING, DIARY_EXPORT_CANVAS_PADDING + 14);
-    diaryColors.forEach((color, i)=>{
-      const col = i % gridColumns;
-      const row = Math.floor(i / gridColumns);
-      const x = DIARY_EXPORT_CANVAS_PADDING + col * (DIARY_EXPORT_SWATCH_WIDTH + DIARY_EXPORT_SWATCH_GAP);
-      const y = DIARY_EXPORT_CANVAS_PADDING + DIARY_EXPORT_HEADER_HEIGHT + row * (DIARY_EXPORT_SWATCH_HEIGHT + DIARY_EXPORT_SWATCH_GAP);
-      cx.fillStyle = color.hex;
-      cx.fillRect(x, y, DIARY_EXPORT_SWATCH_WIDTH, DIARY_EXPORT_SWATCH_HEIGHT);
-      cx.strokeStyle = 'rgba(0,0,0,0.22)';
-      cx.lineWidth = 1;
-      cx.strokeRect(x + 0.5, y + 0.5, DIARY_EXPORT_SWATCH_WIDTH - 1, DIARY_EXPORT_SWATCH_HEIGHT - 1);
-      const tc = swatchTextColor(color.r, color.g, color.b);
-      cx.fillStyle = tc;
-      cx.font = 'bold 10px Tahoma,Arial,sans-serif';
-      cx.textAlign = 'center';
-      cx.fillText(color.hex, x + DIARY_EXPORT_SWATCH_WIDTH / 2, y + DIARY_EXPORT_SWATCH_HEIGHT / 2 - 6);
-      cx.font = '9px Tahoma,Arial,sans-serif';
-      cx.fillText(color.r + ',' + color.g + ',' + color.b, x + DIARY_EXPORT_SWATCH_WIDTH / 2, y + DIARY_EXPORT_SWATCH_HEIGHT / 2 + 8);
-    });
-    const link = document.createElement('a');
-    link.download = 'technochrome-diary-' + timestampTag() + '.jpg';
-    link.href = c.toDataURL('image/jpeg', EXPORT_JPEG_QUALITY);
-    link.click();
-  }
+  function openDiary(){ SharedDiary.open({ app: 'chroma' }); }
   document.getElementById('menu-diary-open').addEventListener('click', ()=>{ closeAllMenus(); openDiary(); });
   document.getElementById('menu-diary-add').addEventListener('click', ()=>{ closeAllMenus(); if(lastColor) addToDiary(lastColor); });
-  document.getElementById('menu-diary-clear').addEventListener('click', ()=>{ closeAllMenus(); clearDiary(); });
-  document.getElementById('menu-diary-export').addEventListener('click', ()=>{ closeAllMenus(); exportDiaryJPG(); });
-  document.getElementById('diary-close').addEventListener('click', closeDiary);
-  document.getElementById('diary-clear').addEventListener('click', clearDiary);
-  document.getElementById('diary-export').addEventListener('click', exportDiaryJPG);
-  document.getElementById('dctx-copy-hex').addEventListener('click', e=>{
-    e.stopPropagation();
-    if(diaryCtxColor) copyText(diaryCtxColor.hex);
-    hideDiaryCtxMenu();
-  });
-  document.getElementById('dctx-delete').addEventListener('click', e=>{
-    e.stopPropagation();
-    if(diaryCtxIdx >= 0){
-      diaryColors.splice(diaryCtxIdx, 1);
-      saveDiary();
-    }
-    hideDiaryCtxMenu();
-  });
   document.getElementById('cc-diary-add').addEventListener('click', ()=>{
     if(!lastColor) return;
     addToDiary(lastColor);
-  });
-  document.addEventListener('click', e=>{
-    if(!diaryCtxMenu.contains(e.target)) hideDiaryCtxMenu();
-  });
-  window.addEventListener('storage', e=>{
-    if(e.key === DIARY_KEY){
-      if(e.newValue === null){ diaryColors = []; }
-      else {
-        try{ diaryColors = JSON.parse(e.newValue) || []; }
-        catch(err){ console.warn('chroma: failed to sync diary from localStorage', err); diaryColors = []; }
-      }
-      if(diaryDialog.classList.contains('show')) renderDiary();
-    }
   });
   // --- Canvas context menu ---
   const ccCtxMenu = document.getElementById('cc-ctx-menu');

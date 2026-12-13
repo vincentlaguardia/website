@@ -114,6 +114,10 @@
     }
     if (Math.hypot(event.clientX - startX, event.clientY - startY) > 10) cancelHold();
   }, { passive: true });
+  // Icons allow native vertical panning; once a long-press drag starts, stop the pan.
+  document.addEventListener('touchmove', event => {
+    if (iconDrag && event.cancelable) event.preventDefault();
+  }, { passive: false });
   document.addEventListener('pointerup', cancelHold);
   document.addEventListener('pointercancel', cancelHold);
   function endTouchDrag(event) {

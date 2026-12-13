@@ -5520,8 +5520,8 @@ function openWindow(id) {
     pdfToolbar = document.createElement('div');
     pdfToolbar.className = 'pdf-toolbar';
     pdfToolbar.innerHTML = `
-      <div class="ie-btn" data-action="pdf-zoom-out">Zoom&nbsp;−</div>
-      <div class="ie-btn" data-action="pdf-zoom-in">Zoom&nbsp;+</div>
+      <div class="ie-btn" data-action="pdf-zoom-out">Zoom&nbsp;100%</div>
+      <div class="ie-btn" data-action="pdf-zoom-in">Zoom&nbsp;10,000%</div>
     `;
     pdfToolbar.querySelector('[data-action="pdf-zoom-out"]').addEventListener('click', () => { pdfZoom = '100'; applyPdfZoom(); });
     pdfToolbar.querySelector('[data-action="pdf-zoom-in"]').addEventListener('click', () => { pdfZoom = '10000'; applyPdfZoom(); });

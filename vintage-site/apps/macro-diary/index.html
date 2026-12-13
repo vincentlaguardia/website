@@ -176,6 +176,9 @@
     box-shadow: inset -1px -1px 0 var(--dark), inset 1px 1px 0 var(--white),
                 inset -2px -2px 0 var(--shadow), inset 2px 2px 0 var(--hi);
   }
+  .slider-row{ display:flex; align-items:center; gap:8px; width:200px; }
+  .slider-row span{ width:62px; flex:0 0 auto; }
+  .slider-row input{ flex:1; min-width:0; }
   #wheel-wrap{ position:relative; width:200px; height:200px; touch-action:none; }
   #wheel{ width:200px; height:200px; display:block; border-radius:50%; }
   #wheel-dot{
@@ -223,7 +226,8 @@
     <div id="picker">
       <div class="picker-box">
         <div id="wheel-wrap"><canvas id="wheel" width="400" height="400"></canvas><div id="wheel-dot"></div></div>
-        <input type="range" id="val" min="0" max="100" value="100" aria-label="Brightness">
+        <label class="slider-row"><span>Chroma</span><input type="range" id="sat" min="0" max="100" value="0" aria-label="Chroma"></label>
+        <label class="slider-row"><span>Brightness</span><input type="range" id="val" min="0" max="100" value="100" aria-label="Brightness"></label>
         <div class="picker-row"><div id="picker-preview"></div><span id="picker-hex">#ffffff</span></div>
         <div class="picker-dest" id="picker-dest"></div>
         <div class="picker-btns">
@@ -452,6 +456,7 @@
     const hex = toHex(r,g,b);
     $('picker-preview').style.background = hex;
     $('picker-hex').textContent = hex;
+    $('sat').value = Math.round(pick.s * 100);
     const rad = 100, ang = pick.h * Math.PI/180;
     $('wheel-dot').style.left = (rad + Math.cos(ang) * pick.s * rad) + 'px';
     $('wheel-dot').style.top = (rad + Math.sin(ang) * pick.s * rad) + 'px';
@@ -468,6 +473,7 @@
   $('wheel-wrap').addEventListener('pointerdown', e => { wheelDrag = true; $('wheel-wrap').setPointerCapture(e.pointerId); wheelPoint(e); });
   $('wheel-wrap').addEventListener('pointermove', e => { if(wheelDrag) wheelPoint(e); });
   ['pointerup', 'pointercancel'].forEach(t => $('wheel-wrap').addEventListener(t, () => { wheelDrag = false; }));
+  $('sat').addEventListener('input', () => { pick.s = $('sat').value / 100; updatePicker(); });
   $('val').addEventListener('input', () => { pick.v = $('val').value / 100; drawWheel(); updatePicker(); });
   function pickerTarget(){ return current === 'all' ? hostApp : current; }
   $('pick-btn').addEventListener('click', () => {

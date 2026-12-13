@@ -235,6 +235,17 @@
   .item-toggle.active{
     box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
   }
+  .control-row{ --fill:0%; }
+  .item-toggle{ transition:filter .12s, transform .06s; }
+  .item-toggle:hover{ filter:brightness(1.08); }
+  .item-toggle:active{ transform:translateY(1px); }
+  /* Active buttons take the row's color and fill left-to-right with the slider value. */
+  .control-row.row-active .item-toggle{
+    background:linear-gradient(90deg, var(--row-color,#a9c6f5) 0, var(--row-color,#a9c6f5) var(--fill),
+      color-mix(in srgb, var(--row-color,#a9c6f5) 40%, #fff) var(--fill), color-mix(in srgb, var(--row-color,#a9c6f5) 40%, #fff) 100%);
+    color:#000; font-weight:bold; text-shadow:0 0 2px rgba(255,255,255,.7);
+  }
+  .control-row.row-active .item-toggle:hover{ filter:brightness(1.12) saturate(1.15); }
   .lock-btn{
     width:20px; height:20px; flex-shrink:0; padding:0; font-size:11px; line-height:1; cursor:pointer;
     background:var(--face); color:#000; border:none; opacity:.55;
@@ -617,12 +628,6 @@
           </div>
           <div class="fx-group" style="--group-color:#8B7EC8;">
             <div class="fx-title">Topographic</div>
-          <div class="control-row topo-setting" style="--row-color:#8B7EC8;">
-            <button type="button" class="item-toggle" data-target="topo-strength" data-off="0">Strength</button>
-            <input type="range" id="topo-strength" min="0" max="100" value="100">
-            <span id="topo-strength-val">100</span>
-          </div>
-          <div class="sub-group" style="--group-color:#8B7EC8;">
           <div class="control-row palette-system topo-setting" style="--row-color:#E8834E;">
             <button type="button" class="item-toggle active" data-target="topo-palette" data-off="survey">Palette</button>
             <select id="topo-palette">
@@ -632,6 +637,12 @@
               <option value="mono">Mono Lines</option>
             </select>
           </div>
+          <div class="control-row topo-setting" style="--row-color:#8B7EC8;">
+            <button type="button" class="item-toggle" data-target="topo-strength" data-off="0">Strength</button>
+            <input type="range" id="topo-strength" min="0" max="100" value="100">
+            <span id="topo-strength-val">100</span>
+          </div>
+          <div class="sub-group" style="--group-color:#8B7EC8;">
           <div class="control-row topo-setting" style="--row-color:#F3D250;">
             <button type="button" class="item-toggle active" data-target="topo-levels" data-off="4">Color Bands</button>
             <input type="range" id="topo-levels" min="2" max="8" value="4">
@@ -3544,7 +3555,16 @@
   let imgLayer = null, imgSelected = false;
   let renderPending=false;
   let grainSeed=0;
+  function updateToggleFills(){
+    document.querySelectorAll('.control-row').forEach(row=>{
+      const r = row.querySelector('input[type=range]');
+      if(!r) return;
+      const lo = +r.min || 0, hi = +r.max || 100;
+      row.style.setProperty('--fill', Math.round(100*((+r.value)-lo)/((hi-lo)||1))+'%');
+    });
+  }
   function scheduleRender(){
+    updateToggleFills();
     if(renderPending) return;
     renderPending=true;
     requestAnimationFrame(()=>{ renderPending=false; doRender(); });

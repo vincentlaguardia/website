@@ -388,6 +388,12 @@
             <input type="range" id="image-exposure" aria-label="Exposure" min="0" max="100" value="50">
             <span id="image-exposure-val">50</span>
           </div>
+          <div class="control-row topo-setting" style="--row-color:#8B7EC8;">
+            <button type="button" class="item-toggle" data-target="topo-strength" data-off="0">Strength</button>
+            <input type="range" id="topo-strength" min="0" max="100" value="100">
+            <span id="topo-strength-val">100</span>
+          </div>
+          <div class="sub-group">
           <div class="control-row palette-system topo-setting" style="--row-color:#E8834E;">
             <button type="button" class="item-toggle active" data-target="topo-palette" data-off="survey">Palette</button>
             <select id="topo-palette">
@@ -412,15 +418,18 @@
             <input type="range" id="topo-thickness" min="1" max="4" value="1">
             <span id="topo-thickness-val">1</span>
           </div>
-          <div class="control-row topo-setting" style="--row-color:#8B7EC8;">
-            <button type="button" class="item-toggle" data-target="topo-strength" data-off="0">Strength</button>
-            <input type="range" id="topo-strength" min="0" max="100" value="100">
-            <span id="topo-strength-val">100</span>
           </div>
+          <div class="control-row" style="--row-color:#ADA8E4;">
+            <button type="button" class="item-toggle" data-target="scan-intensity" data-off="0">Scanlines</button>
+            <input type="range" id="scan-intensity" min="0" max="100" value="40">
+            <span id="scan-intensity-val">40</span>
+          </div>
+          <div class="sub-group">
           <div class="control-row" style="--row-color:#7DDBD3;">
             <button type="button" class="item-toggle active" data-target="scan-spacing" data-off="2">Spacing</button>
             <input type="range" id="scan-spacing" min="1" max="6" value="2">
             <span id="scan-spacing-val">2</span>
+          </div>
           </div>
           <div class="control-row" style="--row-color:#C7D66E;">
             <button type="button" class="item-toggle" data-target="dither-levels" data-off="4">Levels</button>
@@ -432,20 +441,24 @@
             <input type="range" id="grain-intensity" min="0" max="100" value="35">
             <span id="grain-intensity-val">35</span>
           </div>
+          <div class="sub-group">
           <div class="control-row" style="--row-color:#7B7FD4;">
             <button type="button" class="item-toggle active" data-target="grain-size" data-off="1">Grain Size</button>
             <input type="range" id="grain-size" min="1" max="10" value="1">
             <span id="grain-size-val">1</span>
           </div>
-          <div class="control-row" style="--row-color:#ADA8E4;">
-            <button type="button" class="item-toggle" data-target="scan-intensity" data-off="0">Scanlines</button>
-            <input type="range" id="scan-intensity" min="0" max="100" value="40">
-            <span id="scan-intensity-val">40</span>
           </div>
           <div class="control-row" style="--row-color:#3D8080;">
             <button type="button" class="item-toggle" data-target="echo-amount" data-off="0">Motion Echo</button>
             <input type="range" id="echo-amount" min="0" max="100" value="50">
             <span id="echo-amount-val">50</span>
+          </div>
+          <div class="sub-group">
+          <div class="control-row" style="--row-color:#A9781F;">
+            <button type="button" class="item-toggle active" data-target="echo-trail" data-off="40">Echo Trail</button>
+            <input type="range" id="echo-trail" min="0" max="100" value="40">
+            <span id="echo-trail-val">40</span>
+          </div>
           </div>
           <div class="control-row" style="--row-color:#5FADAD;">
             <button type="button" class="item-toggle" data-target="moire-amount" data-off="0">Moire</button>
@@ -498,11 +511,6 @@
             <button type="button" class="item-toggle" data-target="scan-vmisalign" data-off="0">V-Misalign</button>
             <input type="range" id="scan-vmisalign" min="0" max="100" value="55">
             <span id="scan-vmisalign-val">55</span>
-          </div>
-          <div class="control-row" style="--row-color:#A9781F;">
-            <button type="button" class="item-toggle active" data-target="echo-trail" data-off="40">Echo Trail</button>
-            <input type="range" id="echo-trail" min="0" max="100" value="40">
-            <span id="echo-trail-val">40</span>
           </div>
           <div class="control-row" style="--row-color:#3A7A4A;">
             <button type="button" class="item-toggle" data-target="infrared" id="infrared-toggle">Infrared</button>
@@ -2621,7 +2629,23 @@
 
   let renderPending=false;
   let grainSeed=0;
+  // Point Cloud frames better slightly zoomed out; the previous zoom returns when it is turned off.
+  let pcZoomPrev = null;
+  function syncPointCloudZoom(){
+    const z = $('zoom-slider');
+    if(!z) return;
+    const on = rowActive('splat-density');
+    if(on && pcZoomPrev === null){
+      pcZoomPrev = z.value;
+      z.value = 95;
+      setZoom(95);
+    } else if(!on && pcZoomPrev !== null){
+      if(z.value === '95'){ z.value = pcZoomPrev; setZoom(parseInt(pcZoomPrev, 10)); }
+      pcZoomPrev = null;
+    }
+  }
   function scheduleRender(){
+    syncPointCloudZoom();
     if(renderPending) return;
     renderPending=true;
     requestAnimationFrame(()=>{ renderPending=false; doRender(); });
@@ -3287,6 +3311,16 @@
     loopUi();
   });
 
+  const EFFECT_PARAMS = {
+    'topo-strength':['topo-palette','topo-levels','topo-spacing','topo-thickness'],
+    'scan-intensity':['scan-spacing'],
+    'grain-intensity':['grain-size'],
+    'echo-amount':['echo-trail'],
+    'moire-amount':['moire-scale'],
+    'scan-tear':['scan-tear-shift','scan-tear-asym'],
+    'vm-amount':['vm-dot-size','vm-spacing','vm-glow','vm-chroma'],
+    'splat-density':['splat-rot-h','splat-rot-v']
+  };
   function setRowActive(id, isActive){
     const btn = document.querySelector('.item-toggle[data-target="'+id+'"]');
     if(btn) btn.classList.toggle('active', isActive);
@@ -3620,9 +3654,8 @@
           const layer = getSelectedTextLayer();
           if(layer) layer.effectActive[TEXT_DISTORT_KEYS[targetId]] = isActive;
         }
-        if(targetId === 'vm-amount' && isActive){
-          ['vm-dot-size','vm-spacing','vm-glow','vm-chroma'].forEach(id => setRowActive(id, true));
-        }
+        // Turning a main effect on also turns on all of its parameters.
+        if(isActive && EFFECT_PARAMS[targetId]) EFFECT_PARAMS[targetId].forEach(id => setRowActive(id, true));
                 if(isActive){
           if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);
           if(targetId === 'moire-scale') setRowActive('moire-amount', true);

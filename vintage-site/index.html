@@ -5397,10 +5397,16 @@ function openWindow(id) {
 
   let pdfZoom = '100';
   let pdfFrame = null;
+  const pdfPan = { x: 0, y: 0 };
   function applyPdfZoom() {
     if (!pdfFrame) return;
-    pdfFrame.style.transform = pdfZoom === '100' ? 'scale(1)' : 'scale(100)';
+    if (pdfZoom === '100') pdfPan.x = pdfPan.y = 0;
+    pdfFrame.style.transform = pdfZoom === '100' ? 'scale(1)' : 'translate(' + pdfPan.x + 'px,' + pdfPan.y + 'px) scale(100)';
     pdfFrame.style.transformOrigin = 'center center';
+    if (pdfFrame.parentElement) {
+      pdfFrame.parentElement.style.cursor = pdfZoom === '100' ? '' : 'grab';
+      pdfFrame.parentElement.style.touchAction = pdfZoom === '100' ? '' : 'none';
+    }
     const label = win.querySelector('.pdf-zoom-label');
     if (label) label.textContent = (pdfZoom === '100' ? '100%' : '10,000%');
   }
@@ -5475,6 +5481,28 @@ function openWindow(id) {
     // rendered ourselves), not an iframe -- that's what makes the live
     // page counter below possible in the first place.
     pdfFrame = bodyContent._pagesEl || bodyContent.querySelector('iframe');
+    // At 10,000% the page is far larger than the window: drag to pan around.
+    const panHost = pdfFrame && pdfFrame.parentElement;
+    if (panHost) {
+      let drag = null;
+      panHost.addEventListener('pointerdown', e => {
+        if (pdfZoom === '100') return;
+        drag = { x: e.clientX, y: e.clientY, px: pdfPan.x, py: pdfPan.y };
+        panHost.setPointerCapture(e.pointerId);
+        panHost.style.cursor = 'grabbing';
+        e.preventDefault();
+      });
+      panHost.addEventListener('pointermove', e => {
+        if (!drag) return;
+        pdfPan.x = drag.px + e.clientX - drag.x;
+        pdfPan.y = drag.py + e.clientY - drag.y;
+        applyPdfZoom();
+        panHost.style.cursor = 'grabbing';
+      });
+      const endDrag = () => { if (drag) { drag = null; applyPdfZoom(); } };
+      panHost.addEventListener('pointerup', endDrag);
+      panHost.addEventListener('pointercancel', endDrag);
+    }
   }
 
   const statusbar = document.createElement('div');

@@ -176,7 +176,6 @@
   html body .doc-tabs > #file-dd{ order:1; }
   /* File stays pinned while the tab row scrolls sideways. */
   html body .doc-tabs #file-dd{ position:sticky; left:0; z-index:60; background:var(--face, #c0c0c0); padding-right:2px; }
-  html body .doc-tabs #btn-load{ order:2; }
   html body .doc-tabs #mode-fx-btn{ order:4; }
   html body .doc-tabs > #mode-text-btn{ order:5; margin-right:4px; }
   html body .doc-tabs > .layer-dd[data-kind="combined"]{ order:6; }
@@ -393,6 +392,7 @@
   .text-layer-select.active{
     box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
   }
+  .layer-dd-icon.active{ background:#c9b6e4; }
   .text-layer-font-select{
     flex:0 0 88px;
     min-width:70px;
@@ -610,13 +610,12 @@
         <div class="file-dd-menu" id="file-dd-menu" hidden>
           <div class="dropdown-item" id="fd-save-desktop">Save to desktop</div>
           <div class="dropdown-item" id="fd-save-irl">Save to irl desktop</div>
-          <div class="dropdown-item" id="fd-load">Photo</div>
+          <div class="dropdown-item" id="fd-load">Add photo</div>
           <div class="dropdown-item" id="fd-diary">Color diary</div>
           <div class="dropdown-item" id="fd-off">Off</div>
           <div class="dropdown-item" id="fd-reset">Reset</div>
         </div>
       </div>
-      <button class="btn95 quick-tool" id="btn-load" title="Upload a photo or take one with the camera">Photo</button>
       <input type="hidden" id="sleeve-color" value="#ffffff">
       <div class="layer-dd" data-kind="label"><button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true" aria-haspopup="true" aria-expanded="false">Label &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <div class="layer-dd" data-kind="sleeve"><button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Jacket &#9662;</button><div class="layer-dd-menu" hidden></div></div>
@@ -2885,7 +2884,7 @@
       row.className = 'layer-dd-row' + (layer.enabled ? ' on' : '');
       row.dataset.lid = layer.id;
       const idx = fxLayers.indexOf(layer);
-      const icon = makeLayerIcon(idx + 1, 'Edit ' + layer.name, layer.id === selectedFxId && !document.body.classList.contains('mobile-text-mode'), () => {
+      const icon = makeLayerIcon(idx + 1, 'Edit ' + layer.name, layer.id === selectedFxId && !activePhotoId && !document.body.classList.contains('mobile-text-mode'), () => {
         selectFxLayer(layer.id); setEditMode('fx'); renderLayerMenus();
       }, FX_ICON);
       const toggle = makeLayerToggle(layer.enabled, layer.name, () => { layer.enabled = !layer.enabled; renderLayerMenus(); scheduleRender(); });
@@ -2925,7 +2924,7 @@
       const row = document.createElement('div');
       row.className = 'layer-dd-row' + (layer.enabled ? ' on' : '');
       row.dataset.lid = layer.id;
-      const icon = makeLayerIcon(i + 1, layer.file || layer.name, false, () => {}, PHOTO_ICON);
+      const icon = makeLayerIcon(i + 1, layer.file || layer.name, layer.id === activePhotoId, () => { activePhotoId = layer.id; renderLayerMenus(); }, PHOTO_ICON);
       const toggle = makeLayerToggle(layer.enabled, layer.name, () => { layer.enabled = !layer.enabled; renderLayerMenus(); scheduleRender(); });
       const opacity = makeLayerSlider(layer.opacity, 'Opacity for ' + layer.name, v => { layer.opacity = v; scheduleRender(); });
       const blend = document.createElement('select');
@@ -2985,15 +2984,16 @@
       const row = document.createElement('div');
       row.className = 'layer-dd-row' + (layer.enabled ? ' on' : '');
       row.dataset.lid = layer.id;
-      const icon = makeLayerIcon(i + 1, 'Select ' + layer.label + ' (Shift+click to multi-select)', layer.id === selectedTextLayerId, e => {
+      const icon = makeLayerIcon(i + 1, 'Select ' + layer.label + ' (Shift+click to multi-select)', layer.id === selectedTextLayerId && !activePhotoId && document.body.classList.contains('mobile-text-mode'), e => {
         if (e.shiftKey) {
           if (layer.id === selectedTextLayerId) return;
           if (selectedTextLayerIds.has(layer.id)) selectedTextLayerIds.delete(layer.id);
           else selectedTextLayerIds.add(layer.id);
           renderTextLayerList();
-        } else if (selectAndSyncTextLayer(layer.id)) {
+        } else {
+          if (selectAndSyncTextLayer(layer.id)) scheduleRender();
           setEditMode('text');
-          scheduleRender();
+          renderLayerMenus();
         }
       });
       if (layer.id !== selectedTextLayerId && selectedTextLayerIds.has(layer.id)) icon.classList.add('multi-selected');
@@ -3149,7 +3149,9 @@
     }
   }
 
+  let activePhotoId = null;
   function setEditMode(mode) {
+    activePhotoId = null;
     document.body.classList.toggle('mobile-text-mode', mode === 'text');
     $('mode-text-btn').classList.toggle('active', mode === 'text');
     $('mode-fx-btn').classList.toggle('active', mode === 'fx');
@@ -5752,7 +5754,6 @@
     document.addEventListener('pointerdown', e=>{ if(!e.target.closest('#file-dd, #file-dd-menu')) closeFileMenu(); });
     $('fd-save-desktop').addEventListener('click', ()=>{ closeFileMenu(); exportToVirtualDesktop(); });
     $('fd-save-irl').addEventListener('click', ()=>{ closeFileMenu(); savePNGToDisk(); });
-    $('btn-load').addEventListener('click', promptForImageFile);
     $('fd-load').addEventListener('click', ()=>{ closeFileMenu(); promptForImageFile(); });
     $('fd-diary').addEventListener('click', ()=>{ closeFileMenu(); openDiary(); });
     $('fd-off').addEventListener('click', ()=>{ closeFileMenu(); turnAllOff(); });

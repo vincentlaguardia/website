@@ -154,6 +154,9 @@
   .layer-dd-row.drop-above{ box-shadow:0 -2px 0 #5a2d80; }
   .layer-dd-row.drop-below{ box-shadow:0 2px 0 #5a2d80; }
   .layer-dd-add{ margin-top:2px; border-top:1px solid var(--shadow); cursor:pointer; }
+  .layer-dd-add-row{ display:flex; }
+  .layer-dd-add-row > .dropdown-item{ flex:1 1 0; text-align:center; padding:5px 2px; }
+  .layer-dd-icon.active{ background:#c9b6e4; }
   .layer-dd .text-layer-blend-select, .layer-dd-menu .text-layer-blend-select{ flex:0 0 84px; min-width:70px; }
   .layer-dd-menu select{
     -webkit-appearance:none; appearance:none; border-radius:0; box-sizing:border-box; border:none;
@@ -2528,7 +2531,7 @@
   }
 
   // Drag a row by its grip; on release the layer lands where the row's center is.
-  function makeLayerGrip(row, menu) {
+  function makeLayerGrip(row, menu, group, reorder) {
     const g = document.createElement('button');
     g.type = 'button';
     g.className = 'btn95 layer-dd-mini layer-dd-grip';
@@ -2537,7 +2540,7 @@
     g.addEventListener('pointerdown', e => {
       if (e.button !== 0) return;
       e.preventDefault(); e.stopPropagation();
-      const rows = [...menu.querySelectorAll('.layer-dd-row[data-lid]')];
+      const rows = [...menu.querySelectorAll('.layer-dd-row[data-group="' + group + '"]')];
       const startY = e.clientY, id = e.pointerId;
       let target = row;
       try { g.setPointerCapture(id); } catch (_) {}
@@ -2562,10 +2565,7 @@
           const ids = rows.map(r => r.dataset.lid);
           ids.splice(rows.indexOf(row), 1);
           ids.splice(rows.indexOf(target), 0, row.dataset.lid);
-          // Menu is top-first; the array is bottom-first.
-          const byId = new Map(textLayers.map(l => [l.id, l]));
-          textLayers = ids.reverse().map(lid => byId.get(lid));
-          renderTextLayerList();
+          reorder(ids);
           renderLayersMenu();
           scheduleRender();
         }
@@ -2587,6 +2587,70 @@
     return b;
   }
 
+  const FX_ICON = n => '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8l1.6 3.4 3.2-2-.7 3.8 3.7.4-2.6 2.7 2.4 2.9-3.6-.1.4 3.5-3-2-2.2 2.9-1.4-3.4-3.5.9 1.3-3.3L.8 7.4l3.6-.8-.9-3.5 3 1.7z" fill="#ffd84a" stroke="#000" stroke-linejoin="round"/><text x="8" y="10.6" text-anchor="middle" font-size="' + (n >= 10 ? 5.5 : 7) + '" font-family="Arial,sans-serif" font-weight="bold" fill="#000">' + n + '</text></svg>';
+  const PHOTO_ICON = n => '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10.5" fill="#cfe8ff" stroke="#000"/><path d="M2 13l4-5 3 3 2-2 3.5 4z" fill="#4a8a4a" stroke="#000" stroke-linejoin="round"/><text x="12" y="7.6" text-anchor="middle" font-size="5.5" font-family="Arial,sans-serif" font-weight="bold" fill="#000">' + n + '</text></svg>';
+
+  // Rows are listed top-first: text, then FX, then photos (the render order, top to bottom).
+  function buildLayerRow(o) {
+    const row = document.createElement('div');
+    row.className = 'layer-dd-row' + (o.layer.enabled ? ' on' : '');
+    row.dataset.lid = o.layer.id;
+    row.dataset.group = o.group;
+    const icon = document.createElement('button');
+    icon.type = 'button';
+    icon.className = 'text-layer-select layer-dd-icon' + (o.active ? ' active' : '');
+    icon.innerHTML = o.iconFn(o.n);
+    icon.title = o.selectTitle;
+    icon.setAttribute('aria-label', o.selectTitle);
+    icon.addEventListener('click', o.onSelect);
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'btn95 layer-dd-toggle' + (o.layer.enabled ? ' active' : '');
+    toggle.textContent = o.layer.enabled ? 'On' : 'Off';
+    toggle.title = (o.layer.enabled ? 'Turn off ' : 'Turn on ') + o.label;
+    toggle.setAttribute('aria-pressed', o.layer.enabled ? 'true' : 'false');
+    toggle.addEventListener('click', () => {
+      o.layer.enabled = !o.layer.enabled;
+      o.onChange();
+      renderLayersMenu();
+      scheduleRender();
+    });
+
+    const opacity = document.createElement('span');
+    opacity.className = 'layer-dd-opacity';
+    const range = document.createElement('input');
+    range.type = 'range'; range.min = '0'; range.max = '100'; range.value = String(o.layer.opacity);
+    range.title = 'Opacity for ' + o.label;
+    range.setAttribute('aria-label', range.title);
+    const val = document.createElement('span');
+    val.textContent = o.layer.opacity;
+    range.addEventListener('input', () => {
+      o.layer.opacity = Number(range.value);
+      val.textContent = range.value;
+      o.onOpacity();
+      scheduleRender();
+    });
+    opacity.append(range, val);
+
+    const blend = document.createElement('select');
+    blend.className = 'text-layer-blend-select';
+    blend.title = 'Type for ' + o.label;
+    syncSelectOptionsFromTemplate(blend, 'text-blend', o.layer.blendMode);
+    blend.addEventListener('change', () => {
+      o.layer.blendMode = blend.value;
+      o.onBlend();
+      scheduleRender();
+    });
+
+    const dup = miniBtn('\u29C9', 'Duplicate ' + o.label, o.onDuplicate);
+    const del = miniBtn('\u00D7', 'Delete ' + o.label, o.onDelete);
+    del.disabled = !o.canDelete();
+    row.append(makeLayerGrip(row, $('layers-menu'), o.group, o.reorder), icon, toggle, opacity, blend, dup, del);
+    attachSwipeToDelete(row, o.canDelete, o.onDelete);
+    return row;
+  }
+
   function renderLayersMenu() {
     const menu = $('layers-menu');
     if (!menu || menu.hidden) return;
@@ -2596,86 +2660,79 @@
     header.textContent = 'Layers (top covers the ones below)';
     menu.appendChild(header);
     const inTextMode = document.body.classList.contains('mobile-text-mode');
+    // ids arrive top-first; the arrays are bottom-first.
+    const reorderBy = (getList, setList) => ids => {
+      const byId = new Map(getList().map(l => [l.id, l]));
+      setList(ids.slice().reverse().map(id => byId.get(id)));
+    };
+
     textLayers.map((layer, i) => [layer, i]).reverse().forEach(([layer, i]) => {
-      const row = document.createElement('div');
-      row.className = 'layer-dd-row' + (layer.enabled ? ' on' : '');
-      row.dataset.lid = layer.id;
-
-      const icon = document.createElement('button');
-      icon.type = 'button';
-      icon.className = 'text-layer-select layer-dd-icon' + (layer.id === selectedTextLayerId && inTextMode ? ' active' : '');
-      icon.innerHTML = PAPER_ICON(i + 1);
-      icon.title = 'Select ' + layer.label;
-      icon.setAttribute('aria-label', icon.title);
-      icon.addEventListener('click', () => {
-        if (selectAndSyncTextLayer(layer.id)) scheduleRender();
-        setEditMode('text');
-        renderLayersMenu();
-      });
-
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      toggle.className = 'btn95 layer-dd-toggle' + (layer.enabled ? ' active' : '');
-      toggle.textContent = layer.enabled ? 'On' : 'Off';
-      toggle.title = (layer.enabled ? 'Turn off ' : 'Turn on ') + layer.label;
-      toggle.setAttribute('aria-pressed', layer.enabled ? 'true' : 'false');
-      toggle.addEventListener('click', () => {
-        layer.enabled = !layer.enabled;
-        renderTextLayerList();
-        renderLayersMenu();
-        scheduleRender();
-      });
-
-      const opacity = document.createElement('span');
-      opacity.className = 'layer-dd-opacity';
-      const range = document.createElement('input');
-      range.type = 'range'; range.min = '0'; range.max = '100'; range.value = String(layer.opacity);
-      range.title = 'Opacity for ' + layer.label;
-      range.setAttribute('aria-label', range.title);
-      const val = document.createElement('span');
-      val.textContent = layer.opacity;
-      range.addEventListener('input', () => {
-        layer.opacity = Number(range.value);
-        val.textContent = range.value;
-        if (layer.id === selectedTextLayerId) setControlValue('text-opacity', layer.opacity);
-        scheduleRender();
-      });
-      opacity.append(range, val);
-
-      const blend = document.createElement('select');
-      blend.className = 'text-layer-blend-select';
-      blend.title = 'Type for ' + layer.label;
-      syncSelectOptionsFromTemplate(blend, 'text-blend', layer.blendMode);
-      blend.addEventListener('change', () => {
-        layer.blendMode = blend.value;
-        ensureSingleTextLayerSelectedAndSynced(layer.id);
-      });
-
-      const dup = miniBtn('\u29C9', 'Duplicate ' + layer.label, () => duplicateTextLayer(layer.id));
-      const del = miniBtn('\u00D7', 'Delete ' + layer.label, () => deleteTextLayer(layer.id));
-      del.disabled = textLayers.length === 1;
-
-      row.append(icon, toggle, opacity, blend, dup, del);
-      row.prepend(makeLayerGrip(row, menu));
-      attachSwipeToDelete(row, () => textLayers.length > 1, () => deleteTextLayer(layer.id));
-      menu.appendChild(row);
+      menu.appendChild(buildLayerRow({
+        layer, group: 'text', n: i + 1, iconFn: PAPER_ICON, label: layer.label,
+        active: layer.id === selectedTextLayerId && inTextMode,
+        selectTitle: 'Select ' + layer.label,
+        onSelect: () => {
+          if (selectAndSyncTextLayer(layer.id)) scheduleRender();
+          setEditMode('text');
+          renderLayersMenu();
+        },
+        onChange: renderTextLayerList,
+        onOpacity: () => {
+          if (layer.id === selectedTextLayerId) setControlValue('text-opacity', layer.opacity);
+        },
+        onBlend: () => ensureSingleTextLayerSelectedAndSynced(layer.id),
+        onDuplicate: () => duplicateTextLayer(layer.id),
+        onDelete: () => deleteTextLayer(layer.id),
+        canDelete: () => textLayers.length > 1,
+        reorder: reorderBy(() => textLayers, list => { textLayers = list; renderTextLayerList(); })
+      }));
     });
-    // FX is a single stack for now, so it gets one row that jumps to the FX page.
-    const fxRow = document.createElement('div');
-    fxRow.className = 'layer-dd-row on';
-    const fxBtn = document.createElement('button');
-    fxBtn.type = 'button';
-    fxBtn.className = 'btn95 layer-dd-name' + (inTextMode ? '' : ' active');
-    fxBtn.textContent = 'FX';
-    fxBtn.title = 'Edit FX';
-    fxBtn.addEventListener('click', () => { setEditMode('fx'); renderLayersMenu(); });
-    fxRow.appendChild(fxBtn);
-    menu.appendChild(fxRow);
-    const add = document.createElement('div');
-    add.className = 'dropdown-item layer-dd-add';
-    add.textContent = '+ Add text layer';
-    add.addEventListener('click', () => { addTextLayer(); setEditMode('text'); renderLayersMenu(); });
-    menu.appendChild(add);
+
+    fxLayers.map((layer, i) => [layer, i]).reverse().forEach(([layer, i]) => {
+      menu.appendChild(buildLayerRow({
+        layer, group: 'fx', n: i + 1, iconFn: FX_ICON, label: layer.name,
+        active: layer.id === selectedFxId && !inTextMode,
+        selectTitle: 'Edit ' + layer.name,
+        onSelect: () => { selectFxLayer(layer.id); setEditMode('fx'); renderLayersMenu(); },
+        onChange() {},
+        onOpacity() {},
+        onBlend() {},
+        onDuplicate: () => { duplicateFxLayer(layer.id); renderLayersMenu(); },
+        onDelete: () => { deleteFxLayer(layer.id); renderLayersMenu(); },
+        canDelete: () => fxLayers.length > 1,
+        reorder: reorderBy(() => fxLayers, list => { fxLayers = list; })
+      }));
+    });
+
+    photoLayers.map((layer, i) => [layer, i]).reverse().forEach(([layer, i]) => {
+      menu.appendChild(buildLayerRow({
+        layer, group: 'photo', n: i + 1, iconFn: PHOTO_ICON, label: layer.name,
+        active: false,
+        selectTitle: layer.file || layer.name,
+        onSelect() {},
+        onChange() {},
+        onOpacity() {},
+        onBlend() {},
+        onDuplicate: () => { duplicatePhotoLayer(layer.id); renderLayersMenu(); },
+        onDelete: () => { deletePhotoLayer(layer.id); renderLayersMenu(); },
+        canDelete: () => true,
+        reorder: reorderBy(() => photoLayers, list => { photoLayers = list; })
+      }));
+    });
+
+    const addRow = document.createElement('div');
+    addRow.className = 'layer-dd-add layer-dd-add-row';
+    const addItem = (text, onClick) => {
+      const d = document.createElement('div');
+      d.className = 'dropdown-item';
+      d.textContent = text;
+      d.addEventListener('click', onClick);
+      addRow.appendChild(d);
+    };
+    addItem('+ Add text layer', () => { addTextLayer(); setEditMode('text'); renderLayersMenu(); });
+    addItem('+ Add FX layer', () => { addFxLayer(); setEditMode('fx'); renderLayersMenu(); });
+    addItem('+ Add photo layer', () => $('photo-layer-input').click());
+    menu.appendChild(addRow);
   }
 
   function initFileAndLayerMenus() {
@@ -2699,6 +2756,31 @@
     document.addEventListener('pointerdown', e => {
       if (!e.target.closest('#file-dd, #file-dd-menu')) closeFileMenu();
       if (!e.target.closest('#layers-dd, #layers-menu')) closeLayersMenu();
+    });
+    const photoInput = document.createElement('input');
+    photoInput.type = 'file';
+    photoInput.accept = 'image/*';
+    photoInput.id = 'photo-layer-input';
+    photoInput.hidden = true;
+    document.body.appendChild(photoInput);
+    photoInput.addEventListener('change', () => {
+      const file = photoInput.files[0];
+      photoInput.value = '';
+      if (!file || !isLikelyImageFile(file)) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+        c.width = Math.max(1, Math.round(img.naturalWidth * k));
+        c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        addPhotoLayer(c, file.name);
+        closeLayersMenu();
+      };
+      img.onerror = () => URL.revokeObjectURL(url);
+      img.src = url;
     });
     $('fd-save').addEventListener('click', () => { closeFileMenu(); savePNGToDisk(); });
     $('fd-reset').addEventListener('click', () => { closeFileMenu(); resetAll(); });
@@ -3209,9 +3291,149 @@
     };
   }
 
-  function renderToCanvas(srcCanvas, destCanvas, opts){
+  // FX layers: the FX controls always edit the selected layer; the others keep a saved copy of their
+  // controls (snap) and render options (opts). Enabled layers stack in order, each mixed over the result below.
+  const FX_COLS = '.controls-col:not(.text-settings-col)';
+  const LAYER_BLEND_OPS = { additive: 'lighter', subtractive: 'difference', exclusion: 'exclusion', division: 'color-dodge' };
+  let fxLayers = [], selectedFxId = null, nextFxNumber = 1, fxUid = 0, defaultSnap = null;
+  let photoLayers = [], nextPhotoNumber = 1, photoUid = 0;
+  function newFxLayer(){ return { id: 'fx' + (++fxUid), name: 'FX ' + (nextFxNumber++), enabled: true, opacity: 100, blendMode: 'normal', snap: null, opts: null }; }
+  function resetFxLayers(){
+    nextFxNumber = 1;
+    fxLayers = [newFxLayer()];
+    selectedFxId = fxLayers[0].id;
+  }
+  function resetPhotoLayers(){ photoLayers = []; nextPhotoNumber = 1; }
+  function ctrlSnap(){
+    const values = {};
+    document.querySelectorAll(FX_COLS + ' input[id], ' + FX_COLS + ' select[id]').forEach(el=>{
+      if(el.type !== 'file') values[el.id] = el.value;
+    });
+    const active = {};
+    document.querySelectorAll(FX_COLS + ' .item-toggle[data-target]').forEach(btn=>{
+      active[btn.dataset.target] = btn.classList.contains('active');
+    });
+    return { values, active };
+  }
+  function loadCtrlSnap(d){
+    Object.keys(d.values).forEach(id=>{ const el = $(id); if(el) el.value = d.values[id]; });
+    document.querySelectorAll(FX_COLS + ' .item-toggle[data-target]').forEach(btn=>{
+      if(btn.dataset.target in d.active) btn.classList.toggle('active', d.active[btn.dataset.target]);
+    });
+    syncRowClasses();
+    updateAllSpans();
+  }
+  function commitFx(){
+    const l = fxLayers.find(x => x.id === selectedFxId);
+    if(l){ l.snap = ctrlSnap(); l.opts = getOpts(); }
+  }
+  function selectFxLayer(id){
+    if(id === selectedFxId) return;
+    const l = fxLayers.find(x => x.id === id);
+    if(!l) return;
+    commitFx();
+    selectedFxId = id;
+    loadCtrlSnap(l.snap || defaultSnap);
+    scheduleRender();
+  }
+  function addFxLayer(){
+    commitFx();
+    const l = newFxLayer();
+    fxLayers.push(l);
+    selectedFxId = l.id;
+    loadCtrlSnap(defaultSnap);
+    commitFx();
+    scheduleRender();
+  }
+  function duplicateFxLayer(id){
+    commitFx();
+    const i = fxLayers.findIndex(x => x.id === id);
+    if(i < 0) return;
+    const src = fxLayers[i];
+    const copy = { ...newFxLayer(), opacity: src.opacity, blendMode: src.blendMode, snap: src.snap, opts: src.opts };
+    fxLayers.splice(i + 1, 0, copy);
+    selectFxLayer(copy.id);
+  }
+  function deleteFxLayer(id){
+    if(fxLayers.length < 2) return;
+    const i = fxLayers.findIndex(x => x.id === id);
+    if(i < 0) return;
+    fxLayers.splice(i, 1);
+    if(id === selectedFxId){
+      const next = fxLayers[Math.max(0, i - 1)];
+      selectedFxId = next.id;
+      loadCtrlSnap(next.snap || defaultSnap);
+    }
+    scheduleRender();
+  }
+  function addPhotoLayer(canvas, name){
+    photoLayers.push({ id: 'ph' + (++photoUid), name: 'Photo ' + (nextPhotoNumber++), file: name || '', enabled: true, opacity: 100, blendMode: 'normal', canvas });
+    scheduleRender();
+  }
+  function duplicatePhotoLayer(id){
+    const i = photoLayers.findIndex(x => x.id === id);
+    if(i < 0) return;
+    photoLayers.splice(i + 1, 0, { ...photoLayers[i], id: 'ph' + (++photoUid), name: 'Photo ' + (nextPhotoNumber++) });
+    scheduleRender();
+  }
+  function deletePhotoLayer(id){
+    photoLayers = photoLayers.filter(x => x.id !== id);
+    scheduleRender();
+  }
+  function mixLayer(base, top, opacity, blend){
+    const op = LAYER_BLEND_OPS[blend];
+    if(opacity >= 100 && !op) return top;
+    const mix = document.createElement('canvas');
+    mix.width = base.width; mix.height = base.height;
+    const mc = mix.getContext('2d');
+    mc.drawImage(base, 0, 0);
+    mc.globalAlpha = opacity / 100;
+    if(op) mc.globalCompositeOperation = op;
+    mc.drawImage(top, 0, 0);
+    return mix;
+  }
+  // Photo layers are cover-fit and centered over the base image, below the FX.
+  function drawPhotoLayers(base){
+    const on = photoLayers.filter(l => l.enabled);
+    if(!on.length) return base;
+    const out = document.createElement('canvas');
+    out.width = base.width; out.height = base.height;
+    const c = out.getContext('2d');
+    c.drawImage(base, 0, 0);
+    on.forEach(l => {
+      const k = Math.max(out.width / l.canvas.width, out.height / l.canvas.height);
+      const w = l.canvas.width * k, h = l.canvas.height * k;
+      c.save();
+      c.globalAlpha = l.opacity / 100;
+      c.globalCompositeOperation = LAYER_BLEND_OPS[l.blendMode] || 'source-over';
+      c.drawImage(l.canvas, (out.width - w) / 2, (out.height - h) / 2, w, h);
+      c.restore();
+    });
+    return out;
+  }
+
+  function renderToCanvas(srcCanvas, destCanvas, liveOpts){
     const w=srcCanvas.width, h=srcCanvas.height;
     if(w===0||h===0) return;
+    let cur = drawPhotoLayers(srcCanvas);
+    fxLayers.filter(l => l.enabled).forEach(l => {
+      const o = l.id === selectedFxId ? liveOpts : l.opts;
+      if(!o) return;
+      const out = document.createElement('canvas');
+      applyFxPass(cur, out, o);
+      cur = mixLayer(cur, out, l.opacity, l.blendMode);
+    });
+    destCanvas.width=w; destCanvas.height=h;
+    const dctx = destCanvas.getContext('2d');
+    dctx.drawImage(cur, 0, 0);
+    // Text overlays render after the image stack so each layer can keep its own settings.
+    textLayers.forEach(layer => {
+      drawTextOverlay(dctx, w, h, layer, getActiveTextDistort(layer));
+    });
+  }
+
+  function applyFxPass(srcCanvas, destCanvas, opts){
+    const w=srcCanvas.width, h=srcCanvas.height;
     destCanvas.width=w; destCanvas.height=h;
     const sctx = srcCanvas.getContext('2d');
     const dctx = destCanvas.getContext('2d');
@@ -3235,10 +3457,6 @@
     applyVendingMachine(data,w,h,opts.vm.amount,opts.vm.dotSize,opts.vm.spacing,opts.vm.glow,opts.vm.chroma);
     applyPointCloud(data,w,h,opts.splat.density,opts.splat.rotH,opts.splat.rotV);
     dctx.putImageData(imgData,0,0);
-    // Text overlays render after the image stack so each layer can keep its own settings.
-    textLayers.forEach(layer => {
-      drawTextOverlay(dctx, w, h, layer, getActiveTextDistort(layer));
-    });
   }
 
   let renderPending=false;
@@ -4144,8 +4362,11 @@
       layer.enabled = false;
       Object.keys(layer.effectActive).forEach(key=>{ layer.effectActive[key] = false; });
     });
+    fxLayers.forEach(l=>{ if(l.id !== selectedFxId) l.enabled = false; });
+    photoLayers.forEach(l=>{ l.enabled = false; });
     renderTextLayerList();
     syncTextControlsFromSelectedLayer();
+    renderLayersMenu();
     scheduleRender();
   }
 
@@ -4201,6 +4422,10 @@
 
     syncParentOff();
     resetTextLayers();
+    defaultSnap = ctrlSnap();
+    resetFxLayers();
+    resetPhotoLayers();
+    renderLayersMenu();
 
     $('zoom-slider').value=115;               setZoom(115);
 
@@ -4384,6 +4609,8 @@
       $('mode-' + mode + '-btn').addEventListener('click', ()=>setEditMode(mode));
     });
     initFileAndLayerMenus();
+    defaultSnap = ctrlSnap();
+    resetFxLayers();
     $('file-input').addEventListener('change', e=>{
       if(e.target.files[0]) loadImageFile(e.target.files[0]);
       e.target.value='';

@@ -5423,7 +5423,7 @@
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.55)';
     ctx.shadowBlur = unit*0.05;
-    ctx.shadowOffsetX = unit*0.025; ctx.shadowOffsetY = unit*0.012;
+    ctx.shadowOffsetX = unit*WALL_SHADOW_DX; ctx.shadowOffsetY = unit*WALL_SHADOW_DY;
     ctx.drawImage(scene, x0, shelfTop - unit, scene.width*k, unit);
     ctx.restore();
   }
@@ -5518,9 +5518,10 @@
   function getExportLook(){
     return exportLook || (exportLook = { shadow: randomShadowStyle(), wear: 1 + Math.random() * 0.15 });
   }
-  // Light always comes from above (shadow falls on the upper edge of the window, at a random tilt), so the label reads as sunk below the jacket.
+  // One light source: the window shadow falls in the same direction as the jacket's shadow on the wall.
+  const WALL_SHADOW_DX = 0.025, WALL_SHADOW_DY = 0.012;
   function randomShadowStyle(){
-    return { angle: Math.PI / 6 + Math.random() * Math.PI * 2 / 3, depth: 1, alpha: 0.5 };
+    return { angle: Math.atan2(WALL_SHADOW_DY, WALL_SHADOW_DX), depth: 1, alpha: 0.5 };
   }
   // Shadow cast by the jacket's cut edge onto the label below: dark against the edge, fading toward the label.
   function drawWindowShadow(c, cx, cy, r, S, st){

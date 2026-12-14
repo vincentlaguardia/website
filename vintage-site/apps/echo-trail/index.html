@@ -121,10 +121,10 @@
   }
 
   /* Toolbar buttons share RLD's purple-tinted tab look; FX/TEXT use its dark purple palette. */
-  .toolbar > .btn95:not(#btn-randomize):not(.mode-btn){
+  .toolbar > .btn95:not(#btn-randomize):not(.mode-btn), .tb-dd > .btn95{
     font-size:11px; padding:3px 8px; color:#3b1c54; border:2px outset #fff; box-shadow:none; background:#c0c0c0; white-space:nowrap; min-width:0;
   }
-  .toolbar > .btn95:not(#btn-randomize):not(.mode-btn):active{ border-style:inset; box-shadow:none; }
+  .toolbar > .btn95:not(#btn-randomize):not(.mode-btn):active, .tb-dd > .btn95:active{ border-style:inset; box-shadow:none; }
   .toolbar > .btn95.recording{ color:#c00; }
   .toolbar > .btn95:disabled{ color:#3b1c54; }
   .toolbar .mode-btn{
@@ -132,6 +132,37 @@
   }
   .toolbar .mode-btn.active{ background:#5a2d80; color:#fff; border-style:inset; box-shadow:none; font-weight:bold; }
 
+  .tb-dd{ position:relative; display:inline-flex; }
+  .file-dd-menu, .layer-dd-menu{ position:fixed; z-index:1000; background:var(--face); color:#000; padding:3px;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf; }
+  .file-dd-menu{ min-width:160px; }
+  .file-dd-menu .dropdown-item{ white-space:nowrap; }
+  .file-dd-menu .dropdown-item[aria-disabled=true]{ color:#808080; pointer-events:none; }
+  .file-dd-menu[hidden], .layer-dd-menu[hidden]{ display:none; }
+  .layer-dd-menu{ width:min(360px, calc(100vw - 8px)); box-sizing:border-box; max-height:60vh; overflow:auto; font-size:11px; }
+  .layer-dd-row{ display:flex; align-items:center; gap:4px; padding:2px 0; touch-action:pan-y; }
+  .layer-dd-row:not(.on) .layer-dd-opacity{ opacity:.55; }
+  .layer-dd-toggle{ min-width:34px; padding:2px 4px; font-size:11px; }
+  .layer-dd-toggle.active{ font-weight:bold; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
+  .layer-dd-opacity{ display:flex; align-items:center; gap:3px; flex:1 1 80px; min-width:60px; }
+  .layer-dd-opacity input[type=range]{ flex:1 1 auto; width:100%; min-width:40px; }
+  .layer-dd-opacity span{ width:26px; text-align:right; flex-shrink:0; }
+  .layer-dd-name{ flex:1 1 auto; text-align:left; padding:2px 8px; min-height:22px; }
+  .layer-dd-mini{ width:22px; min-width:22px; height:22px; min-height:22px; padding:0; line-height:1; font-size:13px; }
+  .layer-dd-grip{ cursor:grab; touch-action:none; font-size:12px; }
+  .layer-dd-row.dragging{ position:relative; z-index:2; opacity:.75; }
+  .layer-dd-row.drop-above{ box-shadow:0 -2px 0 #5a2d80; }
+  .layer-dd-row.drop-below{ box-shadow:0 2px 0 #5a2d80; }
+  .layer-dd-add{ margin-top:2px; border-top:1px solid var(--shadow); cursor:pointer; }
+  .layer-dd .text-layer-blend-select, .layer-dd-menu .text-layer-blend-select{ flex:0 0 84px; min-width:70px; }
+  .layer-dd-menu select{
+    -webkit-appearance:none; appearance:none; border-radius:0; box-sizing:border-box; border:none;
+    height:22px; padding:0 18px 0 5px; background-color:var(--face); color:#000; cursor:pointer; font-size:10px;
+    background-image:linear-gradient(45deg, transparent 50%, #000 50%), linear-gradient(135deg, #000 50%, transparent 50%);
+    background-position:calc(100% - 9px) 9px, calc(100% - 5px) 9px;
+    background-size:4px 4px, 4px 4px; background-repeat:no-repeat;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+  }
   .main-area{ display:flex; flex-direction:row; gap:8px; padding:8px; flex:1; min-height:0; overflow:auto; }
   .canvas-panel{
     flex:1 1 auto; min-width:0; min-height:80px; background:#000;
@@ -391,8 +422,22 @@
     </div>
 
     <div class="toolbar">
-      <button class="btn95" id="btn-load">Load Image</button>
-      <button class="btn95" id="btn-save">Save</button>
+      <div class="tb-dd" id="file-dd">
+        <button type="button" class="btn95" id="btn-file" aria-haspopup="true" aria-expanded="false">File &#9662;</button>
+        <div class="file-dd-menu" id="file-dd-menu" hidden>
+          <div class="dropdown-item" id="fd-save">Save</div>
+          <div class="dropdown-item" id="fd-save-video" aria-disabled="true">Save video</div>
+          <div class="dropdown-item" id="fd-reset">Reset</div>
+          <div class="dropdown-item" id="fd-off">Off</div>
+          <div class="dropdown-item" id="fd-load">Load image</div>
+        </div>
+      </div>
+      <div class="tb-dd" id="layers-dd">
+        <button type="button" class="btn95" id="btn-layers" aria-haspopup="true" aria-expanded="false">Layers &#9662;</button>
+        <div class="layer-dd-menu" id="layers-menu" hidden></div>
+      </div>
+      <button class="btn95 mode-btn" id="mode-text-btn">TEXT</button>
+      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
       <button class="btn95" id="btn-rec" title="Record an 8s loop of your changes (3s countdown)">&#9679; Rec GIF</button>
       <button class="btn95" id="btn-loop-mode" title="Loop mode" aria-haspopup="true" aria-expanded="false">Rec Mode &#9662;</button>
       <select id="loop-mode" title="Loop mode" hidden>
@@ -402,12 +447,7 @@
       <button class="btn95" id="btn-rec-stop" title="Stop recording or looping" disabled>&#9632; Stop</button>
       <button class="btn95" id="btn-loop" title="Play the stored loop" disabled>Play Loop</button>
       <button class="btn95" id="btn-loop-clear" title="Discard the stored loop so Save exports a still image again" disabled>Clear Loop</button>
-      <button class="btn95" id="btn-loop-video" title="Save the stored loop as a video" disabled>Save Video</button>
       <button class="btn95" id="btn-randomize">Randomize</button>
-      <button class="btn95" id="btn-reset">Reset</button>
-      <button class="btn95" id="btn-off">Off</button>
-      <button class="btn95 mode-btn" id="mode-text-btn">TEXT</button>
-      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
       <div class="zoom-control">
         <span>Zoom</span>
         <input type="range" id="zoom-slider" min="25" max="300" step="5" value="115">
@@ -655,9 +695,6 @@
         <div class="controls-col text-settings-col">
           <div class="ctrl-section-label">— Text Settings —</div>
           <input type="color" id="text-color" value="#39ff14" hidden>
-          <div class="control-row text-layer-add-row">
-            <button type="button" class="btn95 text-layer-add-btn" id="text-layer-add-btn" title="Add text layer">+</button>
-          </div>
           <div class="control-row">
             <div id="text-layer-list" class="text-layer-stack"></div>
           </div>
@@ -2391,18 +2428,282 @@
     });
   }
 
-  // Scroll the add-layer row just out of view; pulling down reveals it.
-  function hideAddLayerRow() {
-    const list = $('text-layer-list');
-    let el = list && list.parentElement;
-    while (el && el !== document.documentElement) {
-      const oy = getComputedStyle(el).overflowY;
-      if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight) {
-        el.scrollTop += list.getBoundingClientRect().top - el.getBoundingClientRect().top;
-        return;
-      }
-      el = el.parentElement;
+
+  // ---------- File and Layers dropdowns ----------
+  function setEditMode(mode) {
+    document.body.classList.toggle('mobile-text-mode', mode === 'text');
+    $('mode-text-btn').classList.toggle('active', mode === 'text');
+    $('mode-fx-btn').classList.toggle('active', mode === 'fx');
+  }
+
+  function closeFileMenu() {
+    $('file-dd-menu').hidden = true;
+    $('btn-file').setAttribute('aria-expanded', 'false');
+  }
+  function closeLayersMenu() {
+    $('layers-menu').hidden = true;
+    $('btn-layers').setAttribute('aria-expanded', 'false');
+  }
+
+  function placeMenuUnder(btn, menu) {
+    const br = btn.getBoundingClientRect();
+    menu.style.top = br.bottom + 'px';
+    const w = menu.offsetWidth || 160;
+    menu.style.left = Math.max(4, Math.min(br.left, window.innerWidth - w - 4)) + 'px';
+  }
+
+  const PAPER_ICON = n => '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="#fff" stroke="#000"/><path d="M9.5 1.5v3h3" fill="#dfdfdf" stroke="#000"/><text x="8" y="12.6" text-anchor="middle" font-size="' + (n >= 10 ? 6 : 7.5) + '" font-family="Arial,sans-serif" font-weight="bold" fill="#000">' + n + '</text></svg>';
+
+  function duplicateTextLayer(layerId) {
+    const idx = textLayers.findIndex(entry => entry.id === layerId);
+    if (idx === -1) return;
+    const source = textLayers[idx];
+    const copy = createTextLayer({
+      cloneFrom: source,
+      enabled: true,
+      x: clamp(source.x + 6, 0, 100),
+      y: clamp(source.y + 6, 0, 100)
+    });
+    textLayers.splice(idx + 1, 0, copy);
+    selectedTextLayerId = copy.id;
+    selectedTextLayerIds = new Set([copy.id]);
+    renderTextLayerList();
+    syncTextControlsFromSelectedLayer();
+    renderLayersMenu();
+    scheduleRender();
+  }
+
+  function deleteTextLayer(layerId) {
+    if (textLayers.length === 1) return;
+    const idx = textLayers.findIndex(entry => entry.id === layerId);
+    if (idx === -1) return;
+    textLayers.splice(idx, 1);
+    selectedTextLayerIds.delete(layerId);
+    if (selectedTextLayerId === layerId) {
+      selectedTextLayerId = textLayers[Math.min(idx, textLayers.length - 1)].id;
+      selectedTextLayerIds = new Set([selectedTextLayerId]);
+      syncTextControlsFromSelectedLayer();
     }
+    renderTextLayerList();
+    renderLayersMenu();
+    scheduleRender();
+  }
+
+  function attachSwipeToDelete(row, canDelete, onDelete) {
+    let sx = 0, sy = 0, id = null, dx = 0, swiping = false;
+    const reset = () => { row.style.transition = 'transform .15s'; row.style.transform = ''; row.style.opacity = ''; };
+    row.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || !canDelete() || e.target.closest('input[type=range], select')) return;
+      sx = e.clientX; sy = e.clientY; id = e.pointerId; dx = 0; swiping = false;
+      row.style.transition = 'none';
+    });
+    row.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return;
+      const mx = e.clientX - sx, my = e.clientY - sy;
+      if (!swiping) {
+        if (Math.abs(mx) < 8 || Math.abs(mx) < Math.abs(my) * 1.5) return;
+        swiping = true;
+        try { row.setPointerCapture(id); } catch (_) {}
+      }
+      dx = Math.min(0, mx);
+      row.style.transform = 'translateX(' + dx + 'px)';
+      row.style.opacity = String(Math.max(0.3, 1 + dx / (row.offsetWidth || 300)));
+    });
+    const end = e => {
+      if (e.pointerId !== id) return;
+      id = null;
+      if (!swiping) return;
+      swiping = false;
+      if (e.type === 'pointerup' && dx < -Math.max(70, row.offsetWidth * 0.35)) {
+        row.style.transition = 'transform .15s, opacity .15s';
+        row.style.transform = 'translateX(-100%)';
+        row.style.opacity = '0';
+        setTimeout(onDelete, 140);
+      } else {
+        reset();
+      }
+    };
+    row.addEventListener('pointerup', end);
+    row.addEventListener('pointercancel', end);
+  }
+
+  // Drag a row by its grip; on release the layer lands where the row's center is.
+  function makeLayerGrip(row, menu) {
+    const g = document.createElement('button');
+    g.type = 'button';
+    g.className = 'btn95 layer-dd-mini layer-dd-grip';
+    g.textContent = '\u2630';
+    g.title = 'Drag to reorder';
+    g.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      const rows = [...menu.querySelectorAll('.layer-dd-row[data-lid]')];
+      const startY = e.clientY, id = e.pointerId;
+      let target = row;
+      try { g.setPointerCapture(id); } catch (_) {}
+      row.classList.add('dragging');
+      const move = ev => {
+        if (ev.pointerId !== id) return;
+        row.style.transform = 'translateY(' + (ev.clientY - startY) + 'px)';
+        const rb = row.getBoundingClientRect(), cy = rb.top + rb.height / 2;
+        rows.forEach(r => r.classList.remove('drop-above', 'drop-below'));
+        target = rows.find(r => { const b = r.getBoundingClientRect(); return r !== row && cy > b.top && cy < b.bottom; }) || row;
+        if (target !== row) target.classList.add(rows.indexOf(target) < rows.indexOf(row) ? 'drop-above' : 'drop-below');
+      };
+      const end = ev => {
+        if (ev.pointerId !== id) return;
+        g.removeEventListener('pointermove', move);
+        g.removeEventListener('pointerup', end);
+        g.removeEventListener('pointercancel', end);
+        row.classList.remove('dragging');
+        row.style.transform = '';
+        rows.forEach(r => r.classList.remove('drop-above', 'drop-below'));
+        if (ev.type === 'pointerup' && target !== row) {
+          const ids = rows.map(r => r.dataset.lid);
+          ids.splice(rows.indexOf(row), 1);
+          ids.splice(rows.indexOf(target), 0, row.dataset.lid);
+          // Menu is top-first; the array is bottom-first.
+          const byId = new Map(textLayers.map(l => [l.id, l]));
+          textLayers = ids.reverse().map(lid => byId.get(lid));
+          renderTextLayerList();
+          renderLayersMenu();
+          scheduleRender();
+        }
+      };
+      g.addEventListener('pointermove', move);
+      g.addEventListener('pointerup', end);
+      g.addEventListener('pointercancel', end);
+    });
+    return g;
+  }
+
+  function miniBtn(text, title, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn95 layer-dd-mini';
+    b.textContent = text;
+    b.title = title;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function renderLayersMenu() {
+    const menu = $('layers-menu');
+    if (!menu || menu.hidden) return;
+    menu.innerHTML = '';
+    const header = document.createElement('div');
+    header.className = 'dropdown-header';
+    header.textContent = 'Layers (top covers the ones below)';
+    menu.appendChild(header);
+    const inTextMode = document.body.classList.contains('mobile-text-mode');
+    textLayers.map((layer, i) => [layer, i]).reverse().forEach(([layer, i]) => {
+      const row = document.createElement('div');
+      row.className = 'layer-dd-row' + (layer.enabled ? ' on' : '');
+      row.dataset.lid = layer.id;
+
+      const icon = document.createElement('button');
+      icon.type = 'button';
+      icon.className = 'text-layer-select layer-dd-icon' + (layer.id === selectedTextLayerId && inTextMode ? ' active' : '');
+      icon.innerHTML = PAPER_ICON(i + 1);
+      icon.title = 'Select ' + layer.label;
+      icon.setAttribute('aria-label', icon.title);
+      icon.addEventListener('click', () => {
+        if (selectAndSyncTextLayer(layer.id)) scheduleRender();
+        setEditMode('text');
+        renderLayersMenu();
+      });
+
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'btn95 layer-dd-toggle' + (layer.enabled ? ' active' : '');
+      toggle.textContent = layer.enabled ? 'On' : 'Off';
+      toggle.title = (layer.enabled ? 'Turn off ' : 'Turn on ') + layer.label;
+      toggle.setAttribute('aria-pressed', layer.enabled ? 'true' : 'false');
+      toggle.addEventListener('click', () => {
+        layer.enabled = !layer.enabled;
+        renderTextLayerList();
+        renderLayersMenu();
+        scheduleRender();
+      });
+
+      const opacity = document.createElement('span');
+      opacity.className = 'layer-dd-opacity';
+      const range = document.createElement('input');
+      range.type = 'range'; range.min = '0'; range.max = '100'; range.value = String(layer.opacity);
+      range.title = 'Opacity for ' + layer.label;
+      range.setAttribute('aria-label', range.title);
+      const val = document.createElement('span');
+      val.textContent = layer.opacity;
+      range.addEventListener('input', () => {
+        layer.opacity = Number(range.value);
+        val.textContent = range.value;
+        if (layer.id === selectedTextLayerId) setControlValue('text-opacity', layer.opacity);
+        scheduleRender();
+      });
+      opacity.append(range, val);
+
+      const blend = document.createElement('select');
+      blend.className = 'text-layer-blend-select';
+      blend.title = 'Type for ' + layer.label;
+      syncSelectOptionsFromTemplate(blend, 'text-blend', layer.blendMode);
+      blend.addEventListener('change', () => {
+        layer.blendMode = blend.value;
+        ensureSingleTextLayerSelectedAndSynced(layer.id);
+      });
+
+      const dup = miniBtn('\u29C9', 'Duplicate ' + layer.label, () => duplicateTextLayer(layer.id));
+      const del = miniBtn('\u00D7', 'Delete ' + layer.label, () => deleteTextLayer(layer.id));
+      del.disabled = textLayers.length === 1;
+
+      row.append(icon, toggle, opacity, blend, dup, del);
+      row.prepend(makeLayerGrip(row, menu));
+      attachSwipeToDelete(row, () => textLayers.length > 1, () => deleteTextLayer(layer.id));
+      menu.appendChild(row);
+    });
+    // FX is a single stack for now, so it gets one row that jumps to the FX page.
+    const fxRow = document.createElement('div');
+    fxRow.className = 'layer-dd-row on';
+    const fxBtn = document.createElement('button');
+    fxBtn.type = 'button';
+    fxBtn.className = 'btn95 layer-dd-name' + (inTextMode ? '' : ' active');
+    fxBtn.textContent = 'FX';
+    fxBtn.title = 'Edit FX';
+    fxBtn.addEventListener('click', () => { setEditMode('fx'); renderLayersMenu(); });
+    fxRow.appendChild(fxBtn);
+    menu.appendChild(fxRow);
+    const add = document.createElement('div');
+    add.className = 'dropdown-item layer-dd-add';
+    add.textContent = '+ Add text layer';
+    add.addEventListener('click', () => { addTextLayer(); setEditMode('text'); renderLayersMenu(); });
+    menu.appendChild(add);
+  }
+
+  function initFileAndLayerMenus() {
+    const fileMenu = $('file-dd-menu'), layersMenu = $('layers-menu');
+    document.body.appendChild(fileMenu);
+    document.body.appendChild(layersMenu);
+    $('btn-file').addEventListener('click', e => {
+      e.stopPropagation();
+      closeLayersMenu();
+      fileMenu.hidden = !fileMenu.hidden;
+      if (!fileMenu.hidden) placeMenuUnder($('btn-file'), fileMenu);
+      $('btn-file').setAttribute('aria-expanded', String(!fileMenu.hidden));
+    });
+    $('btn-layers').addEventListener('click', e => {
+      e.stopPropagation();
+      closeFileMenu();
+      layersMenu.hidden = !layersMenu.hidden;
+      if (!layersMenu.hidden) { renderLayersMenu(); placeMenuUnder($('btn-layers'), layersMenu); }
+      $('btn-layers').setAttribute('aria-expanded', String(!layersMenu.hidden));
+    });
+    document.addEventListener('pointerdown', e => {
+      if (!e.target.closest('#file-dd, #file-dd-menu')) closeFileMenu();
+      if (!e.target.closest('#layers-dd, #layers-menu')) closeLayersMenu();
+    });
+    $('fd-save').addEventListener('click', () => { closeFileMenu(); savePNGToDisk(); });
+    $('fd-reset').addEventListener('click', () => { closeFileMenu(); resetAll(); });
+    $('fd-off').addEventListener('click', () => { closeFileMenu(); turnAllOff(); });
+    $('fd-load').addEventListener('click', () => { closeFileMenu(); promptForImageFile(); });
   }
 
   function addTextLayer() {
@@ -3343,12 +3644,12 @@
     $('btn-rec-stop').disabled = !(m === 'countdown' || m === 'record' || m === 'play');
     const loopBtn = $('btn-loop');
     loopBtn.textContent = m === 'play' ? 'Stop Loop' : 'Play Loop';
-    const saveBtn = $('btn-save');
+    const saveBtn = $('fd-save');
     if(saveBtn) saveBtn.textContent = (LOOP.stored && (m === 'idle' || m === 'play')) ? 'Save GIF' : 'Save';
     loopBtn.disabled = (m === 'countdown' || m === 'record' || m === 'encoding' || (m !== 'play' && !LOOP.stored));
     const noExport = ((m !== 'idle' && m !== 'play') || !LOOP.stored);
     $('btn-loop-clear').disabled = noExport;
-    $('btn-loop-video').disabled = noExport || typeof MediaRecorder === 'undefined';
+    $('fd-save-video').setAttribute('aria-disabled', String(noExport || typeof MediaRecorder === 'undefined'));
   }
 
   function loopTick(now){
@@ -3658,7 +3959,7 @@
     $('btn-rec-stop').addEventListener('click', loopStop);
     $('btn-loop').addEventListener('click', loopTogglePlay);
     $('btn-loop-clear').addEventListener('click', ()=>{ if(LOOP.mode === 'play') loopHalt(); LOOP.stored = null; loopUi(); loopSetStatus('Loop cleared — Save exports a still image'); });
-    $('btn-loop-video').addEventListener('click', ()=>loopExport('video'));
+    $('fd-save-video').addEventListener('click', ()=>{ if($('fd-save-video').getAttribute('aria-disabled') !== 'true'){ closeFileMenu(); loopExport('video'); } });
     document.addEventListener('pointerdown', e=>{
       if(e.target && e.target.matches && e.target.matches('input[type="range"]')) LOOP.dragKey = e.target.id;
     }, true);
@@ -4070,7 +4371,6 @@
     syncParentOff();
 
     // Toolbar
-    $('btn-load').addEventListener('click', promptForImageFile);
     $('btn-randomize').addEventListener('click', randomize);
     $('splat-rot-reset').addEventListener('click', () => {
       ['splat-rot-h', 'splat-rot-v'].forEach(id => {
@@ -4080,24 +4380,16 @@
       });
       scheduleRender();
     });
-    $('btn-reset').addEventListener('click', resetAll);
-    $('btn-off').addEventListener('click', turnAllOff);
-    $('btn-save').addEventListener('click', savePNGToDisk);
     ['text','fx'].forEach(mode=>{
-      $('mode-' + mode + '-btn').addEventListener('click', ()=>{
-        document.body.classList.toggle('mobile-text-mode', mode === 'text');
-        $('mode-text-btn').classList.toggle('active', mode === 'text');
-        $('mode-fx-btn').classList.toggle('active', mode === 'fx');
-        if (mode === 'text') hideAddLayerRow();
-      });
+      $('mode-' + mode + '-btn').addEventListener('click', ()=>setEditMode(mode));
     });
+    initFileAndLayerMenus();
     $('file-input').addEventListener('change', e=>{
       if(e.target.files[0]) loadImageFile(e.target.files[0]);
       e.target.value='';
     });
 
     // Text overlay controls
-    $('text-layer-add-btn').addEventListener('click', addTextLayer);
     $('text-color').addEventListener('input',    ()=>{ syncSelectedTextLayerFromControls(); scheduleRender(); });
 
     ['text-size','text-scale-x','text-scale-y','text-rotation','text-opacity',...TEXT_DISTORT_IDS].forEach(id=>{

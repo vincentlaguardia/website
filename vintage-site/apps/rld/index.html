@@ -3162,6 +3162,12 @@
     document.querySelectorAll('.layer-dd').forEach(dd => setLayerMenuOpen(dd, false));
   }
 
+  // First tap just activates the layer; tapping the already-active layer opens its dropdown.
+  function onLayerTabClick(kind) {
+    if (docMode !== kind) { switchDoc(kind); closeLayerMenus(); }
+    else toggleLayerMenu(kind);
+  }
+
   function toggleLayerMenu(kind) {
     const dd = document.querySelector('.layer-dd[data-kind="' + kind + '"]');
     const willOpen = layerMenuOf(dd).hidden;
@@ -5770,9 +5776,9 @@
     $('fd-diary').addEventListener('click', ()=>{ closeFileMenu(); openDiary(); });
     $('fd-off').addEventListener('click', ()=>{ closeFileMenu(); turnAllOff(); });
     $('fd-reset').addEventListener('click', ()=>{ closeFileMenu(); withLocks(resetAll); });
-    $('tab-label').addEventListener('click', ()=>{ switchDoc('label'); toggleLayerMenu('label'); });
-    $('tab-sleeve').addEventListener('click', ()=>{ switchDoc('sleeve'); toggleLayerMenu('sleeve'); });
-    $('tab-combined').addEventListener('click', ()=>{ switchDoc('combined'); toggleLayerMenu('combined'); });
+    $('tab-label').addEventListener('click', ()=>onLayerTabClick('label'));
+    $('tab-sleeve').addEventListener('click', ()=>onLayerTabClick('sleeve'));
+    $('tab-combined').addEventListener('click', ()=>onLayerTabClick('combined'));
     document.addEventListener('pointerdown', e=>{ if(!e.target.closest('.layer-dd, .layer-dd-menu')) closeLayerMenus(); });
     document.addEventListener('click', e=>{
       if(e.target.closest('#btn-randomize, #fd-reset, #fd-off')) setTimeout(renderLayerMenus, 0);

@@ -156,13 +156,11 @@
   .loop-bar{ width:140px; height:12px; background:#c0c0c0; border:2px inset #fff; box-sizing:border-box; flex:none; }
   .loop-bar-fill{ height:100%; width:0; background:#000080; }
   .loop-bar.recording .loop-bar-fill{ background:#c00; }
-  #loop-mode{
-    flex:none; width:auto; -webkit-appearance:none; appearance:none; border:none; border-radius:0;
-    background:var(--face) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0h8L4 5z'/%3E%3C/svg%3E") no-repeat right 8px center;
-    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
-    padding:5px 24px 5px 12px; font-family:inherit; font-size:12px; color:#000; cursor:pointer;
-  }
-  #loop-mode:disabled{ color:#808080; cursor:default; }
+  #loop-mode-menu{ position:fixed; z-index:200; background:var(--face); min-width:120px;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf; }
+  #loop-mode-menu[hidden]{ display:none; }
+  #loop-mode-menu .dropdown-item{ cursor:pointer; padding-left:24px; position:relative; }
+  #loop-mode-menu .dropdown-item.checked::before{ content:"\2713"; position:absolute; left:8px; }
   .btn95.recording{ color:#c00; font-weight:bold; }
   .btn95:disabled{ opacity:.5; }
   .item-toggle{
@@ -369,7 +367,8 @@
       <button class="btn95" id="btn-load">Load Image</button>
       <button class="btn95" id="btn-save">Save</button>
       <button class="btn95" id="btn-rec" title="Record an 8s loop of your changes (3s countdown)">&#9679; Rec GIF</button>
-      <select id="loop-mode" title="Loop mode">
+      <button class="btn95" id="btn-loop-mode" title="Loop mode" aria-haspopup="true" aria-expanded="false">Rec Mode &#9662;</button>
+      <select id="loop-mode" title="Loop mode" hidden>
         <option value="overlay">Overlay</option>
         <option value="erase">Erase</option>
       </select>
@@ -3299,6 +3298,8 @@
     $('btn-rec').disabled = busy;
     $('btn-rec').classList.toggle('recording', m === 'record' || m === 'countdown');
     $('loop-mode').disabled = busy;
+    $('btn-loop-mode').disabled = busy;
+    if(busy) closeLoopModeMenu();
     $('btn-rec-stop').disabled = !(m === 'countdown' || m === 'record' || m === 'play');
     const loopBtn = $('btn-loop');
     loopBtn.textContent = m === 'play' ? 'Stop Loop' : 'Play Loop';
@@ -3939,6 +3940,38 @@
     }, window.location.origin);
   }
 
+  var loopModeMenu = null;
+  function closeLoopModeMenu(){
+    if(loopModeMenu) loopModeMenu.hidden = true;
+    $('btn-loop-mode').setAttribute('aria-expanded', 'false');
+  }
+  function toggleLoopModeMenu(){
+    const btn = $('btn-loop-mode');
+    if(!loopModeMenu){
+      loopModeMenu = document.createElement('div');
+      loopModeMenu.id = 'loop-mode-menu';
+      document.body.appendChild(loopModeMenu);
+    }
+    if(!loopModeMenu.hidden && btn.getAttribute('aria-expanded') === 'true'){ closeLoopModeMenu(); return; }
+    const sel = $('loop-mode');
+    loopModeMenu.innerHTML = '';
+    Array.from(sel.options).forEach(opt => {
+      const item = document.createElement('div');
+      item.className = 'dropdown-item' + (opt.value === sel.value ? ' checked' : '');
+      item.textContent = opt.textContent;
+      item.addEventListener('click', () => {
+        sel.value = opt.value;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        closeLoopModeMenu();
+      });
+      loopModeMenu.appendChild(item);
+    });
+    const r = btn.getBoundingClientRect();
+    loopModeMenu.style.left = Math.max(0, Math.min(r.left, window.innerWidth - 130)) + 'px';
+    loopModeMenu.style.top = r.bottom + 'px';
+    loopModeMenu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+  }
   function closeMenus(){
     document.querySelectorAll('.menu-item.open').forEach(i=>i.classList.remove('open'));
   }
@@ -4249,7 +4282,9 @@
     });
     document.addEventListener('pointerdown', e => {
       if(!e.target.closest('.menu-bar')) closeMenus();
+      if(!e.target.closest('#btn-loop-mode, #loop-mode-menu')) closeLoopModeMenu();
     });
+    $('btn-loop-mode').addEventListener('click', e=>{ e.stopPropagation(); toggleLoopModeMenu(); });
     $('menu-about').addEventListener('click', e=>{
       e.stopPropagation();
       closeMenus();

@@ -166,10 +166,10 @@
   html body.combined-mode .toolbar #slide-control{ flex:1 1 0; min-width:0; gap:3px; }
   html body.combined-mode .toolbar #slide-control input[type=range]{ min-width:30px; }
   /* mobile.css gives .mode-btn order:-2; keep the TEXT wrapper right after FX */
-  .doc-tabs > .layer-dd[data-kind="text"]{ order:-2; }
+  .doc-tabs > #mode-text-btn{ order:-2; }
   .doc-tabs .mode-btn, .doc-tabs .zoom-step{ background:#3b1c54; color:var(--face); }
   .doc-tabs #mode-fx-btn{ padding:3px 12px; min-width:44px; }
-  .doc-tabs > .layer-dd[data-kind="text"]{ margin-right:10px; }
+  .doc-tabs > #mode-text-btn{ margin-right:10px; }
   .doc-tabs .mode-btn.active{ background:#5a2d80; color:#fff; }
   .doc-tab.active{ font-weight:bold; padding-top:5px; position:relative; z-index:1; }
   /* Toolbar order: File, Photo, FX, TEXT, Both, Unit, Jacket, Label, Color, +, - */
@@ -178,8 +178,8 @@
   html body .doc-tabs #file-dd{ position:sticky; left:0; z-index:60; background:var(--face, #c0c0c0); padding-right:2px; }
   html body .doc-tabs #btn-load{ order:2; }
   html body .doc-tabs #mode-fx-btn{ order:4; }
-  html body .doc-tabs > .layer-dd[data-kind="text"]{ order:5; margin-right:4px; }
-  html body .doc-tabs > #tab-combined{ order:6; }
+  html body .doc-tabs > #mode-text-btn{ order:5; margin-right:4px; }
+  html body .doc-tabs > .layer-dd[data-kind="combined"]{ order:6; }
   html body .doc-tabs > .layer-dd[data-kind="sleeve"]{ order:8; }
   html body .doc-tabs > .layer-dd[data-kind="label"]{ order:9; }
   html body .doc-tabs #color-btn{ order:10; }
@@ -476,7 +476,6 @@
   .layer-dd{ position:relative; display:inline-flex; }
   .layer-dd > .btn95{ margin-left:6px; padding:3px 12px; }
   .layer-dd + .layer-dd > .btn95{ margin-left:0; }
-  .doc-tabs > .layer-dd[data-kind="text"] > .btn95{ margin-left:0; }
   .layer-dd-menu{ position:absolute; top:100%; left:0; z-index:1000; min-width:300px; max-width:calc(100vw - 8px); max-height:60vh; overflow:auto;
     background:var(--face); padding:3px; color:#000; font-size:11px;
     box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf; }
@@ -496,6 +495,8 @@
   .layer-dd-opacity{ display:flex; align-items:center; gap:3px; flex:1 1 80px; min-width:60px; }
   .layer-dd-opacity input[type=range]{ flex:1 1 auto; width:100%; min-width:40px; }
   .layer-dd-opacity span{ width:26px; text-align:right; flex-shrink:0; }
+  .layer-dd-name{ flex:1 1 auto; text-align:left; padding:2px 8px; min-height:22px; }
+  .layer-dd-name.active{ font-weight:bold; box-shadow:inset 1px 1px 0 #404040; }
   .layer-dd-mini{ width:22px; min-width:22px; height:22px; min-height:22px; padding:0; line-height:1; font-size:13px; }
   .layer-dd-add{ margin-top:2px; border-top:1px solid var(--shadow); cursor:pointer; }
   .layer-dd .text-layer-blend-select{ flex:0 0 84px; min-width:70px; }
@@ -613,10 +614,10 @@
       <input type="hidden" id="sleeve-color" value="#ffffff">
       <div class="layer-dd" data-kind="label"><button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true" aria-haspopup="true" aria-expanded="false">Label &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <div class="layer-dd" data-kind="sleeve"><button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Jacket &#9662;</button><div class="layer-dd-menu" hidden></div></div>
-      <button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false">Both</button>
-      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
+      <div class="layer-dd" data-kind="combined"><button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Both &#9662;</button><div class="layer-dd-menu" hidden></div></div>
+      <button class="btn95 mode-btn active" id="mode-fx-btn" title="Add an FX layer to the active page">FX+</button>
       <button type="button" class="btn95" id="color-btn" aria-pressed="false" title="Dye the active layer a solid color (click again to turn off)">Color</button>
-      <div class="layer-dd" data-kind="text"><button class="btn95 mode-btn" id="mode-text-btn" aria-haspopup="true" aria-expanded="false">TEXT &#9662;</button><div class="layer-dd-menu" hidden></div></div>
+      <button class="btn95 mode-btn" id="mode-text-btn" title="Add a text layer to the active page">TEXT+</button>
     </div>
 
     <div class="main-area">
@@ -2867,6 +2868,32 @@
     return wrap;
   }
 
+  function appendFxLayerMenuItems(menu) {
+    const header = document.createElement('div');
+    header.className = 'dropdown-header';
+    header.textContent = 'FX layers';
+    menu.appendChild(header);
+    fxLayers.slice().reverse().forEach(layer => {
+      const row = document.createElement('div');
+      row.className = 'layer-dd-row' + (layer.enabled ? ' on' : '');
+      const sel = document.createElement('button');
+      sel.type = 'button';
+      sel.className = 'btn95 layer-dd-name' + (layer.id === selectedFxId ? ' active' : '');
+      sel.textContent = layer.name;
+      sel.addEventListener('click', () => { selectFxLayer(layer.id); setEditMode('fx'); renderLayerMenus(); });
+      const toggle = makeLayerToggle(layer.enabled, layer.name, () => { layer.enabled = !layer.enabled; renderLayerMenus(); scheduleRender(); });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn95 layer-dd-mini';
+      del.textContent = '\u00D7';
+      del.title = 'Delete ' + layer.name;
+      del.disabled = fxLayers.length === 1;
+      del.addEventListener('click', () => { deleteFxLayer(layer.id); renderLayerMenus(); });
+      row.append(sel, toggle, del);
+      menu.appendChild(row);
+    });
+  }
+
   function appendTextLayerMenuItems(menu) {
     const header = document.createElement('div');
     header.className = 'dropdown-header';
@@ -2882,6 +2909,7 @@
           else selectedTextLayerIds.add(layer.id);
           renderTextLayerList();
         } else if (selectAndSyncTextLayer(layer.id)) {
+          setEditMode('text');
           scheduleRender();
         }
       });
@@ -2933,6 +2961,7 @@
       const menu = layerMenuOf(dd);
       if (!menu || menu.hidden) return;
       menu.innerHTML = '';
+      appendFxLayerMenuItems(menu);
       appendTextLayerMenuItems(menu);
     });
   }
@@ -2961,6 +2990,12 @@
         menu.style.cssText = 'position:fixed;transform:none;right:auto;width:' + w + 'px;top:' + bar.bottom + 'px;left:' + (bar.left + (bar.width - w) / 2) + 'px;';
       }
     }
+  }
+
+  function setEditMode(mode) {
+    document.body.classList.toggle('mobile-text-mode', mode === 'text');
+    $('mode-text-btn').classList.toggle('active', mode === 'text');
+    $('mode-fx-btn').classList.toggle('active', mode === 'fx');
   }
 
   function closeLayerMenus() {
@@ -3838,8 +3873,93 @@
   const states = {};
   let stateKey = 'both';
   const pageKey = mode => mode === 'combined' ? 'both' : mode;
-  function optsOf(key){ return key === stateKey || !states[key] ? getOpts() : states[key].opts; }
+  // FX layers: the FX controls always edit the selected layer of the current page; the others keep a
+  // saved copy of their controls (snap) and render options (opts). Each page stacks its enabled layers in order.
+  let fxLayers = [], selectedFxId = null, nextFxNumber = 1, fxUid = 0;
+  let defaultSnap = null, neutralOpts = null;
+  function newFxLayer(){ return { id: 'fx' + (++fxUid), name: 'FX ' + (nextFxNumber++), enabled: true, snap: null, opts: null }; }
+  function resetFxLayers(){
+    nextFxNumber = 1;
+    fxLayers = [newFxLayer()];
+    selectedFxId = fxLayers[0].id;
+  }
+  const fxOpts = () => ({ ...getOpts(), text: null });
+  function commitFx(){
+    const l = fxLayers.find(x => x.id === selectedFxId);
+    if(l){ l.snap = ctrlSnap(); l.opts = fxOpts(); }
+  }
+  function selectFxLayer(id){
+    if(id === selectedFxId) return;
+    commitFx();
+    const l = fxLayers.find(x => x.id === id);
+    if(!l) return;
+    selectedFxId = id;
+    loadCtrlSnap(l.snap || defaultSnap);
+    scheduleRender();
+  }
+  function addFxLayer(){
+    commitFx();
+    const l = newFxLayer();
+    fxLayers.push(l);
+    selectedFxId = l.id;
+    loadCtrlSnap(defaultSnap);
+    commitFx();
+    scheduleRender();
+  }
+  function deleteFxLayer(id){
+    if(fxLayers.length < 2) return;
+    const i = fxLayers.findIndex(x => x.id === id);
+    if(i < 0) return;
+    const wasSel = id === selectedFxId;
+    fxLayers.splice(i, 1);
+    if(wasSel){
+      selectedFxId = fxLayers[Math.max(0, i - 1)].id;
+      loadCtrlSnap(fxLayers.find(x => x.id === selectedFxId).snap || defaultSnap);
+    }
+    scheduleRender();
+  }
+  // Render options for each stage of a page: its enabled FX layers, with the page's text on the last one.
+  function stagesOf(key){
+    const live = key === stateKey || !states[key];
+    const layers = live ? fxLayers.map(l => l.id === selectedFxId ? { enabled: l.enabled, opts: fxOpts() } : l) : states[key].fxLayers;
+    const text = live ? textLayers : states[key].textLayers;
+    let list = layers.filter(l => l.enabled && l.opts).map(l => l.opts);
+    if(!list.length) list = [neutralOpts];
+    return list.map((o, i) => ({ ...o, text: i === list.length - 1 ? text : null }));
+  }
+  function runChain(src, dest, list, extra){
+    let cur = src;
+    list.forEach((o, i) => {
+      const out = i === list.length - 1 ? dest : document.createElement('canvas');
+      renderToCanvas(cur, out, { ...o, ...extra });
+      cur = out;
+    });
+  }
+  function ctrlSnap(){
+    const values = {};
+    document.querySelectorAll('.main-area input[id], .main-area select[id]').forEach(el=>{
+      if(el.type !== 'file') values[el.id] = el.value;
+    });
+    const active = {};
+    document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
+      active[btn.dataset.target] = btn.classList.contains('active');
+    });
+    return { values, active, dye: { on: dyeOn, color: dyeColor, amount: dyeAmount } };
+  }
+  function loadCtrlSnap(d){
+    Object.keys(d.values).forEach(id=>{ const el = $(id); if(el) el.value = d.values[id]; });
+    document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
+      if(btn.dataset.target in d.active) btn.classList.toggle('active', d.active[btn.dataset.target]);
+    });
+    syncRowClasses();
+    dyeOn = d.dye.on; dyeColor = d.dye.color; dyeAmount = d.dye.amount;
+    $('wheel-amount').value = dyeAmount;
+    refreshColorUi();
+    if(colorOpen) syncColorPopup();
+    updateAllSpans();
+  }
   function snapshotState(){
+    commitFx();
     const values = {};
     document.querySelectorAll('.main-area input[id], .main-area select[id]').forEach(el=>{
       if(el.type !== 'file') values[el.id] = el.value;
@@ -3849,7 +3969,7 @@
       active[btn.dataset.target] = btn.classList.contains('active');
     });
     return { values, active, textLayers, selectedTextLayerId, selectedTextLayerIds: new Set(selectedTextLayerIds),
-      nextTextLayerNumber, dye: { on: dyeOn, color: dyeColor, amount: dyeAmount }, opts: getOpts() };
+      nextTextLayerNumber, dye: { on: dyeOn, color: dyeColor, amount: dyeAmount }, fxLayers, selectedFxId, nextFxNumber };
   }
   function restoreState(d){
     Object.keys(d.values).forEach(id=>{ const el = $(id); if(el) el.value = d.values[id]; });
@@ -3868,26 +3988,25 @@
     refreshColorUi();
     if(colorOpen) syncColorPopup();
     updateAllSpans();
+    fxLayers = d.fxLayers; selectedFxId = d.selectedFxId; nextFxNumber = d.nextFxNumber;
   }
   function renderJacketStack(src, dest){
-    const prev = docMode, mid = document.createElement('canvas');
+    const prev = docMode;
     docMode = 'sleeve';
     try{
-      renderToCanvas(src, mid, optsOf('sleeve'));
-      renderToCanvas(mid, dest, optsOf('both'));
+      runChain(src, dest, [...stagesOf('sleeve'), ...stagesOf('both')]);
     } finally{ docMode = prev; }
   }
   // The label is its own print: the center of the image with the Label edits, then the Both edits on top.
   // Text is redrawn in label space so it keeps its size relative to the jacket.
   function renderLabelStack(src, dest, outSize){
-    const prev = docMode, mid = document.createElement('canvas'), base = document.createElement('canvas');
+    const prev = docMode, base = document.createElement('canvas');
     const L = Math.round(src.width * LABEL_SPAN), out = outSize || L;
     base.width = base.height = out;
     base.getContext('2d').drawImage(src, (src.width - L)/2, (src.height - L)/2, L, L, 0, 0, out, out);
     docMode = 'sleeve';
     try{
-      renderToCanvas(base, mid, { ...optsOf('label'), labelText: true });
-      renderToCanvas(mid, dest, { ...optsOf('both'), labelText: true });
+      runChain(base, dest, [...stagesOf('label'), ...stagesOf('both')], { labelText: true });
     } finally{ docMode = prev; }
     const c = dest.getContext('2d');
     c.save();
@@ -4730,6 +4849,7 @@
 
     syncParentOff();
     resetTextLayers();
+    resetFxLayers();
 
     dyeOn = false; dyeAmount = 100;
     $('wheel-amount').value = 100;
@@ -5402,7 +5522,7 @@
     $('fd-reset').addEventListener('click', ()=>{ closeFileMenu(); withLocks(resetAll); });
     $('tab-label').addEventListener('click', ()=>{ switchDoc('label'); toggleLayerMenu('label'); });
     $('tab-sleeve').addEventListener('click', ()=>{ switchDoc('sleeve'); toggleLayerMenu('sleeve'); });
-    $('tab-combined').addEventListener('click', ()=>{ switchDoc('combined'); closeLayerMenus(); });
+    $('tab-combined').addEventListener('click', ()=>{ switchDoc('combined'); toggleLayerMenu('combined'); });
     document.addEventListener('pointerdown', e=>{ if(!e.target.closest('.layer-dd, .layer-dd-menu')) closeLayerMenus(); });
     document.addEventListener('click', e=>{
       if(e.target.closest('#btn-randomize, #fd-reset, #fd-off')) setTimeout(renderLayerMenus, 0);
@@ -5462,14 +5582,9 @@
     if(document.fonts && document.fonts.addEventListener){
       document.fonts.addEventListener('loadingdone', ()=>{ fontEpoch++; if(docMode === 'combined') scheduleRender(); });
     }
-    ['text','fx'].forEach(mode=>{
-      $('mode-' + mode + '-btn').addEventListener('click', ()=>{
-        document.body.classList.toggle('mobile-text-mode', mode === 'text');
-        $('mode-text-btn').classList.toggle('active', mode === 'text');
-        $('mode-fx-btn').classList.toggle('active', mode === 'fx');
-        if(mode === 'text') toggleLayerMenu('text'); else closeLayerMenus();
-      });
-    });
+    // FX+ / TEXT+ add a layer to the active page (Label, Jacket or Both) and start editing it.
+    $('mode-fx-btn').addEventListener('click', ()=>{ addFxLayer(); setEditMode('fx'); renderLayerMenus(); });
+    $('mode-text-btn').addEventListener('click', ()=>{ addTextLayer(); setEditMode('text'); renderLayerMenus(); });
     $('file-input').addEventListener('change', e=>{
       if(e.target.files[0]) loadImageFile(e.target.files[0]);
       e.target.value='';
@@ -5835,6 +5950,9 @@
 
     docMode = 'sleeve';
     loadDefaultImage();
+    resetAll();
+    defaultSnap = ctrlSnap();
+    neutralOpts = fxOpts();
     ['sleeve','label','both'].forEach(k=>{ resetAll(); states[k] = snapshotState(); });
     stateKey = 'both';
     // Everything is one unit design; Both is the main design page.

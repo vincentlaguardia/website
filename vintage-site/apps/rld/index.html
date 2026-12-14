@@ -154,6 +154,11 @@
   .quick-tools{ display:flex; gap:6px; padding:6px; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; align-items:center; border-bottom:1px solid var(--shadow); flex:0 0 auto; }
   .quick-tools > :not([hidden]){ flex-shrink:0; }
   .quick-tools .shift-control{ display:flex; align-items:center; gap:6px; }
+  /* Same look as the tab buttons. */
+  .quick-tools .btn95{ font-size:11px; padding:3px 8px; color:#3b1c54; border:2px outset #fff; box-shadow:none; background:#c0c0c0; white-space:nowrap; min-width:0; }
+  .quick-tools .btn95.active{ font-weight:bold; border-style:inset; }
+  .quick-tools .file-dd{ margin-left:0; }
+  .quick-tools .file-dd-menu{ position:fixed; top:auto; right:auto; }
   .doc-tabs > #unit-btn{ margin-left:4px; white-space:nowrap; }
   .doc-tabs #mode-fx-btn{ margin-left:6px; }
   /* Randomize and the slide row share one line on the Both page. */
@@ -182,12 +187,11 @@
   body.combined-mode .text-layer-follow-btn,
   body.combined-mode .follow-panel{ display:none; }
   /* Without "Design as unit" the Both page only places shared text; with it, Both is the full design page. */
-  body.combined-mode:not(.unit-mode) #mode-fx-btn,
   body.combined-mode:not(.unit-mode) #btn-randomize,
   body.combined-mode:not(.unit-mode) #btn-reset{ display:none; }
   html body.combined-mode:not(.unit-mode) .controls-col:not(.text-settings-col){ display:none; }
   html body.combined-mode:not(.unit-mode) .text-settings-col{ display:block; }
-  body.text-locked .layer-dd[data-kind=text]{ display:none; }
+  body.text-locked #mode-text-btn, body.combined-mode:not(.unit-mode) #mode-fx-btn{ opacity:.45; }
   body.combined-mode #preview-canvas{ width:100%; height:100%; max-width:none; max-height:none; transform:none !important; }
 
   .main-area{ display:flex; flex-direction:row; gap:8px; padding:8px; flex:1; min-height:0; overflow:auto; }
@@ -579,21 +583,21 @@
       <button type="button" class="btn95" id="unit-btn" aria-pressed="false" title="Edit the jacket and label together as one design: artwork and text carry through the center hole" hidden>Design as unit</button>
       <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
       <div class="layer-dd" data-kind="text"><button class="btn95 mode-btn" id="mode-text-btn" aria-haspopup="true" aria-expanded="false">TEXT &#9662;</button><div class="layer-dd-menu" hidden></div></div>
+    </div>
+
+    <div class="quick-tools" id="quick-tools">
       <div class="file-dd" id="file-dd">
         <button type="button" class="btn95" id="btn-file" aria-haspopup="true" aria-expanded="false">File &#9662;</button>
         <div class="file-dd-menu" id="file-dd-menu" hidden>
           <div class="dropdown-item" id="fd-save-desktop">Save to desktop</div>
           <div class="dropdown-item" id="fd-save-irl">Save to irl desktop</div>
-          <div class="dropdown-item" id="fd-load">Load image</div>
+          <div class="dropdown-item" id="fd-load">Photo</div>
           <div class="dropdown-item" id="fd-diary">Color diary</div>
           <div class="dropdown-item" id="fd-off">Off</div>
           <div class="dropdown-item" id="fd-reset">Reset</div>
         </div>
       </div>
-    </div>
-
-    <div class="quick-tools" id="quick-tools">
-      <button class="btn95" id="btn-load" title="Upload a photo or take one with the camera">Load</button>
+      <button class="btn95" id="btn-load" title="Upload a photo or take one with the camera">Photo</button>
       <button class="btn95" id="btn-reset">Reset</button>
       <button type="button" class="btn95" id="sleeve-color" value="#ffffff" title="Blank jacket color: click to switch between white and black" hidden>Jacket: White</button>
       <button type="button" class="btn95" id="sleeve-pick" title="Pick a blank jacket color from your Color Diary" hidden>Jacket color</button>
@@ -3823,7 +3827,7 @@
   const SLEEVE_HOLE_RATIO = 3.75 / 12.375;
   let sleeveHole = true;
   // Unit mode: the sleeve is the master design; the label is cropped from what shows through the hole.
-  let unitMode = false;
+  let unitMode = true;
   let docMode = 'label';
   function applyLabelMask(ctx, w, h){
     if(renderBaseOnly) return;
@@ -5331,7 +5335,7 @@
     initParamLocks();
     updateAllSpans();
     setZoom(parseInt($('zoom-slider').value,10));
-    $('file-dd').parentNode.insertBefore($('zoom-control'), $('file-dd'));
+    document.querySelector('.doc-tabs').appendChild($('zoom-control'));
 
     const stepZoom = d=>{
       const z = $('zoom-slider');
@@ -5393,6 +5397,11 @@
     $('btn-file').addEventListener('click', e=>{
       e.stopPropagation();
       fileMenu.hidden = !fileMenu.hidden;
+      if(!fileMenu.hidden){
+        const br = $('btn-file').getBoundingClientRect();
+        fileMenu.style.left = Math.max(4, br.left) + 'px';
+        fileMenu.style.top = br.bottom + 'px';
+      }
       $('btn-file').setAttribute('aria-expanded', String(!fileMenu.hidden));
     });
     document.addEventListener('pointerdown', e=>{ if(!e.target.closest('#file-dd')) closeFileMenu(); });
@@ -5551,6 +5560,7 @@
     }
     ['text','fx'].forEach(mode=>{
       $('mode-' + mode + '-btn').addEventListener('click', ()=>{
+        if(mode === 'text' ? textEditLocked() : (docMode === 'combined' && !unitMode)) return;
         const wasText = document.body.classList.contains('mobile-text-mode');
         document.body.classList.toggle('mobile-text-mode', mode === 'text');
         $('mode-text-btn').classList.toggle('active', mode === 'text');
@@ -5923,6 +5933,13 @@
     $('btn-max').addEventListener('click', ()=>{ document.body.classList.toggle('maximized'); });
 
     loadDefaultImage();
+    // "Design as unit" starts on, and Both is the main design page.
+    $('unit-btn').textContent = 'Unit: On';
+    $('unit-btn').classList.add('active');
+    $('unit-btn').setAttribute('aria-pressed', 'true');
+    $('tab-label').title = 'The label is cropped from the unit design; changes here are replaced by the unit design when you return';
+    $('tab-sleeve').title = 'Text is edited on the Both page while Design as unit is on';
+    switchDoc('combined');
   });
 })();
 </script>

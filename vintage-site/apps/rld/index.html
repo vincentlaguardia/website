@@ -477,7 +477,7 @@
   .layer-dd > .btn95{ margin-left:6px; padding:3px 12px; }
   .layer-dd + .layer-dd > .btn95{ margin-left:0; }
   .doc-tabs > .layer-dd[data-kind="text"] > .btn95{ margin-left:0; }
-  .layer-dd-menu{ position:absolute; top:100%; left:0; z-index:60; min-width:300px; max-width:calc(100vw - 8px); max-height:60vh; overflow:auto;
+  .layer-dd-menu{ position:absolute; top:100%; left:0; z-index:1000; min-width:300px; max-width:calc(100vw - 8px); max-height:60vh; overflow:auto;
     background:var(--face); padding:3px; color:#000; font-size:11px;
     box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf; }
   .layer-dd[data-kind=text] .layer-dd-menu{ left:auto; right:0; }
@@ -2930,15 +2930,25 @@
 
   function renderLayerMenus() {
     document.querySelectorAll('.layer-dd').forEach(dd => {
-      const menu = dd.querySelector('.layer-dd-menu');
+      const menu = layerMenuOf(dd);
       if (!menu || menu.hidden) return;
       menu.innerHTML = '';
       appendTextLayerMenuItems(menu);
     });
   }
 
+  // Menus live on <body> so the scrolling tab row can't clip them or swallow taps.
+  function layerMenuOf(dd) {
+    if (!dd._menu) {
+      dd._menu = dd.querySelector('.layer-dd-menu');
+      dd._menu.dataset.kind = dd.dataset.kind;
+      document.body.appendChild(dd._menu);
+    }
+    return dd._menu;
+  }
+
   function setLayerMenuOpen(dd, open) {
-    const menu = dd.querySelector('.layer-dd-menu');
+    const menu = layerMenuOf(dd);
     menu.hidden = !open;
     dd.querySelector('button').setAttribute('aria-expanded', open ? 'true' : 'false');
     openLayerMenu = open ? dd : (openLayerMenu === dd ? null : openLayerMenu);
@@ -2959,7 +2969,7 @@
 
   function toggleLayerMenu(kind) {
     const dd = document.querySelector('.layer-dd[data-kind="' + kind + '"]');
-    const willOpen = dd.querySelector('.layer-dd-menu').hidden;
+    const willOpen = layerMenuOf(dd).hidden;
     document.querySelectorAll('.layer-dd').forEach(other => { if (other !== dd) setLayerMenuOpen(other, false); });
     setLayerMenuOpen(dd, willOpen);
   }
@@ -5390,10 +5400,10 @@
     $('fd-diary').addEventListener('click', ()=>{ closeFileMenu(); openDiary(); });
     $('fd-off').addEventListener('click', ()=>{ closeFileMenu(); turnAllOff(); });
     $('fd-reset').addEventListener('click', ()=>{ closeFileMenu(); withLocks(resetAll); });
-    $('tab-label').addEventListener('click', ()=>{ const was = docMode === 'label'; switchDoc('label'); if(was) toggleLayerMenu('label'); else closeLayerMenus(); });
-    $('tab-sleeve').addEventListener('click', ()=>{ const was = docMode === 'sleeve'; switchDoc('sleeve'); if(was) toggleLayerMenu('sleeve'); else closeLayerMenus(); });
+    $('tab-label').addEventListener('click', ()=>{ switchDoc('label'); toggleLayerMenu('label'); });
+    $('tab-sleeve').addEventListener('click', ()=>{ switchDoc('sleeve'); toggleLayerMenu('sleeve'); });
     $('tab-combined').addEventListener('click', ()=>{ switchDoc('combined'); closeLayerMenus(); });
-    document.addEventListener('pointerdown', e=>{ if(!e.target.closest('.layer-dd')) closeLayerMenus(); });
+    document.addEventListener('pointerdown', e=>{ if(!e.target.closest('.layer-dd, .layer-dd-menu')) closeLayerMenus(); });
     document.addEventListener('click', e=>{
       if(e.target.closest('#btn-randomize, #fd-reset, #fd-off')) setTimeout(renderLayerMenus, 0);
     });
@@ -5454,12 +5464,10 @@
     }
     ['text','fx'].forEach(mode=>{
       $('mode-' + mode + '-btn').addEventListener('click', ()=>{
-        const wasText = document.body.classList.contains('mobile-text-mode');
         document.body.classList.toggle('mobile-text-mode', mode === 'text');
         $('mode-text-btn').classList.toggle('active', mode === 'text');
         $('mode-fx-btn').classList.toggle('active', mode === 'fx');
-        // First click only switches mode; a second click on TEXT opens its layer menu.
-        if(mode === 'text' && wasText) toggleLayerMenu('text'); else closeLayerMenus();
+        if(mode === 'text') toggleLayerMenu('text'); else closeLayerMenus();
       });
     });
     $('file-input').addEventListener('change', e=>{

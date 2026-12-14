@@ -120,6 +120,18 @@
     background:var(--rnd-bg-active, linear-gradient(180deg, #f3d250 0%, #e0bb35 100%));
   }
 
+  /* Toolbar buttons share RLD's purple-tinted tab look; FX/TEXT use its dark purple palette. */
+  .toolbar > .btn95:not(#btn-randomize):not(.mode-btn){
+    font-size:11px; padding:3px 8px; color:#3b1c54; border:2px outset #fff; box-shadow:none; background:#c0c0c0; white-space:nowrap; min-width:0;
+  }
+  .toolbar > .btn95:not(#btn-randomize):not(.mode-btn):active{ border-style:inset; box-shadow:none; }
+  .toolbar > .btn95.recording{ color:#c00; }
+  .toolbar > .btn95:disabled{ color:#3b1c54; }
+  .toolbar .mode-btn{
+    font-size:11px; padding:3px 12px; min-width:44px; background:#3b1c54; color:var(--face); border:2px outset #fff; box-shadow:none;
+  }
+  .toolbar .mode-btn.active{ background:#5a2d80; color:#fff; border-style:inset; box-shadow:none; font-weight:bold; }
+
   .main-area{ display:flex; flex-direction:row; gap:8px; padding:8px; flex:1; min-height:0; overflow:auto; }
   .canvas-panel{
     flex:1 1 auto; min-width:0; min-height:80px; background:#000;

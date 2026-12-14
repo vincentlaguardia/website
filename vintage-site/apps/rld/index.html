@@ -5058,9 +5058,14 @@
     if(!lastScene) return;
     const S = lastSceneS, layoutW = S*1.65;
     const zoom = parseInt($('zoom-slider').value,10) / 90;
-    const k = Math.min(pw*0.9/layoutW, ph*0.62/S) * zoom;
-    const x0 = Math.round((pw - layoutW*k)/2);
-    const shelfTop = Math.round(Math.min(ph*0.85, ph/2 + S*k/2 + S*k*0.06));
+    // Fully slid out frames the pair; at slide 0 the view zooms onto the jacket, centered at the Jacket page's size.
+    const t = parseInt($('slide-slider').value,10) / 100;
+    const kOut = Math.min(pw*0.9/layoutW, ph*0.62/S) * zoom, kIn = Math.min(pw, ph)*0.9/S * zoom;
+    const k = kIn + (kOut - kIn) * t;
+    const x0Out = (pw - layoutW*kOut)/2, x0In = (pw - S*kIn)/2;
+    const shelfOut = Math.min(ph*0.85, ph/2 + S*kOut/2 + S*kOut*0.06), shelfIn = ph/2 + S*kIn/2;
+    const x0 = Math.round(x0In + (x0Out - x0In) * t);
+    const shelfTop = Math.round(shelfIn + (shelfOut - shelfIn) * t);
     combinedLayout = { x0, top: shelfTop - S*k, side: S*k };
     paintShelfScene(previewCanvas.getContext('2d'), pw, ph, lastScene, S, k, x0, shelfTop, 0);
   }

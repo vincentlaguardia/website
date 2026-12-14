@@ -3783,7 +3783,8 @@
       },
       infrared: rowActive('infrared'),
       exposure: rowVal('image-exposure'),
-      dye: dyeOn ? { color: dyeColor, amount: dyeAmount / 100 } : null
+      dye: dyeOn ? { color: dyeColor, amount: dyeAmount / 100 } : null,
+      text: textLayers
     };
   }
 
@@ -3824,23 +3825,70 @@
     }
   }
 
-  let renderNoText = false;
-  // The label is the part of the unit design that shows through the jacket window. The art is rendered
-  // in jacket space and cropped; text is redrawn in label space so it stays crisp at the label's size.
-  function renderLabelFrom(src, dest, outSize){
-    const prevMode = docMode, sl = document.createElement('canvas');
-    docMode = 'sleeve'; renderNoText = true;
-    try{ renderToCanvas(src, sl, getOpts()); } finally{ docMode = prevMode; renderNoText = false; }
-    const L = Math.round(sl.width * LABEL_SPAN), out = outSize || L;
-    dest.width = dest.height = out;
-    const c = dest.getContext('2d');
-    c.drawImage(sl, (sl.width - L)/2, (sl.height - L)/2, L, L, 0, 0, out, out);
-    textLayers.forEach(layer => {
-      const l = toLabelSpace(layer);
-      drawTextOverlay(c, out, out, l, getActiveTextDistort(l));
-      drawFollowLine(c, out, out, l);
+  // Label, Jacket and Both each keep their own edits (controls, text layers, dye). A page renders its own
+  // state first and the Both state on top of it, so Both edits adjust whatever the pages already look like.
+  const states = {};
+  let stateKey = 'both';
+  const pageKey = mode => mode === 'combined' ? 'both' : mode;
+  function optsOf(key){ return key === stateKey || !states[key] ? getOpts() : states[key].opts; }
+  function snapshotState(){
+    const values = {};
+    document.querySelectorAll('.main-area input[id], .main-area select[id]').forEach(el=>{
+      if(el.type !== 'file') values[el.id] = el.value;
     });
-    applyLabelMask(c, out, out);
+    const active = {};
+    document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
+      active[btn.dataset.target] = btn.classList.contains('active');
+    });
+    return { values, active, textLayers, selectedTextLayerId, selectedTextLayerIds: new Set(selectedTextLayerIds),
+      nextTextLayerNumber, dye: { on: dyeOn, color: dyeColor, amount: dyeAmount }, opts: getOpts() };
+  }
+  function restoreState(d){
+    Object.keys(d.values).forEach(id=>{ const el = $(id); if(el) el.value = d.values[id]; });
+    document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
+      if(btn.dataset.target in d.active) btn.classList.toggle('active', d.active[btn.dataset.target]);
+    });
+    syncRowClasses();
+    textLayers = d.textLayers;
+    selectedTextLayerId = d.selectedTextLayerId;
+    selectedTextLayerIds = new Set(d.selectedTextLayerIds);
+    nextTextLayerNumber = d.nextTextLayerNumber;
+    renderTextLayerList();
+    syncTextControlsFromSelectedLayer();
+    dyeOn = d.dye.on; dyeColor = d.dye.color; dyeAmount = d.dye.amount;
+    $('wheel-amount').value = dyeAmount;
+    refreshColorUi();
+    if(colorOpen) syncColorPopup();
+    updateAllSpans();
+  }
+  function renderJacketStack(src, dest){
+    const prev = docMode, mid = document.createElement('canvas');
+    docMode = 'sleeve';
+    try{
+      renderToCanvas(src, mid, optsOf('sleeve'));
+      renderToCanvas(mid, dest, optsOf('both'));
+    } finally{ docMode = prev; }
+  }
+  // The label is its own print: the center of the image with the Label edits, then the Both edits on top.
+  // Text is redrawn in label space so it keeps its size relative to the jacket.
+  function renderLabelStack(src, dest, outSize){
+    const prev = docMode, mid = document.createElement('canvas'), base = document.createElement('canvas');
+    const L = Math.round(src.width * LABEL_SPAN), out = outSize || L;
+    base.width = base.height = out;
+    base.getContext('2d').drawImage(src, (src.width - L)/2, (src.height - L)/2, L, L, 0, 0, out, out);
+    docMode = 'sleeve';
+    try{
+      renderToCanvas(base, mid, { ...optsOf('label'), labelText: true });
+      renderToCanvas(mid, dest, { ...optsOf('both'), labelText: true });
+    } finally{ docMode = prev; }
+    const c = dest.getContext('2d');
+    c.save();
+    c.globalCompositeOperation = 'destination-in';
+    c.beginPath();
+    c.arc(out/2, out/2, out/2, 0, Math.PI*2);
+    c.arc(out/2, out/2, out/2 * LABEL_HOLE_RATIO, 0, Math.PI*2, true);
+    c.fill('evenodd');
+    c.restore();
   }
 
   function renderToCanvas(srcCanvas, destCanvas, opts){
@@ -3881,9 +3929,10 @@
     } finally { Math.random = restoreRandom; }
     dctx.putImageData(imgData,0,0);
     // Text overlays render after the image stack so each layer can keep its own settings.
-    if(!renderNoText) textLayers.forEach(layer => {
-      drawTextOverlay(dctx, w, h, layer, getActiveTextDistort(layer));
-      drawFollowLine(dctx, w, h, layer);
+    (opts.text || []).forEach(layer => {
+      const l = opts.labelText ? toLabelSpace(layer) : layer;
+      drawTextOverlay(dctx, w, h, l, getActiveTextDistort(l));
+      drawFollowLine(dctx, w, h, l);
     });
     applyLabelMask(dctx, w, h);
   }
@@ -4100,8 +4149,8 @@
       };
     }
     try{
-      if(docMode === 'label') renderLabelFrom(workingCanvas, previewCanvas, 640);
-      else renderToCanvas(workingCanvas, previewCanvas, getOpts());
+      if(docMode === 'label') renderLabelStack(originalCanvas, previewCanvas, 640);
+      else renderJacketStack(workingCanvas, previewCanvas);
     }
     finally{ Math.random = realRandom; }
     if(docMode === 'sleeve'){
@@ -4758,28 +4807,13 @@
   let spinOffset = 0;
   // Rolling angle at a slide fraction: distance travelled (1.1 sleeve widths) over the vinyl radius.
   const rollAngle = slide => slide * 1.1 / (12 / 12.375 / 2);
-  // The label is whatever shows through the jacket's window.
-  function unitLabelFrom(sl){
-    const L = Math.round(sl.width * 4 / 12.375);
-    const lab = document.createElement('canvas');
-    lab.width = lab.height = L;
-    const lc = lab.getContext('2d');
-    lc.drawImage(sl, (sl.width - L)/2, (sl.height - L)/2, L, L, 0, 0, L, L);
-    lc.globalCompositeOperation = 'destination-in';
-    lc.beginPath();
-    lc.arc(L/2, L/2, L/2, 0, Math.PI*2);
-    lc.arc(L/2, L/2, L/2 * LABEL_HOLE_RATIO, 0, Math.PI*2, true);
-    lc.fill('evenodd');
-    return lab;
-  }
-  // The controls hold the unit design (jacket space), so the Both view re-renders from them at preview size.
+  // The Both view re-renders the jacket and label stacks at preview size.
   function renderUnitLive(){
     if(!workingCanvas.width) return;
-    const prev = docMode;
-    docMode = 'sleeve';
-    const sl = document.createElement('canvas');
-    try{ renderToCanvas(workingCanvas, sl, getOpts()); } finally{ docMode = prev; }
-    combinedParts = { label: unitLabelFrom(sl), sleeve: sl, shadow: combinedParts ? combinedParts.shadow : randomShadowStyle() };
+    const sl = document.createElement('canvas'), lab = document.createElement('canvas');
+    renderJacketStack(workingCanvas, sl);
+    renderLabelStack(workingCanvas, lab);
+    combinedParts = { label: lab, sleeve: sl, shadow: combinedParts ? combinedParts.shadow : randomShadowStyle() };
     buildCombined(true);
   }
   function buildCombined(reuse){
@@ -5032,9 +5066,14 @@
     combinedLayout = { x0, top: shelfTop - S*k, side: S*k };
     paintShelfScene(previewCanvas.getContext('2d'), pw, ph, lastScene, S, k, x0, shelfTop, 0);
   }
-  // Label, Jacket and Both are views of one unit design: they share every control, so an edit on any page shows on the others.
   function switchDoc(mode){
     if(mode === docMode) return;
+    const nk = pageKey(mode);
+    if(nk !== stateKey){
+      states[stateKey] = snapshotState();
+      restoreState(states[nk]);
+      stateKey = nk;
+    }
     docMode = mode;
     ['label','sleeve','combined'].forEach(m=>{
       const t = $('tab-' + m);
@@ -5061,8 +5100,8 @@
       return null;
     }
     const temp = document.createElement('canvas');
-    if(docMode === 'label') renderLabelFrom(originalCanvas, temp);
-    else renderToCanvas(originalCanvas, temp, getOpts());
+    if(docMode === 'label') renderLabelStack(originalCanvas, temp);
+    else renderJacketStack(originalCanvas, temp);
     return temp;
   }
 
@@ -5785,6 +5824,8 @@
 
     docMode = 'sleeve';
     loadDefaultImage();
+    ['sleeve','label','both'].forEach(k=>{ resetAll(); states[k] = snapshotState(); });
+    stateKey = 'both';
     // Everything is one unit design; Both is the main design page.
     switchDoc('combined');
   });

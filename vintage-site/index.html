@@ -9413,7 +9413,8 @@ document.getElementById('menu-mycomputer').addEventListener('click', () => {
 /* ---------- login ---------- */
 let loginInProgress = false;
 const BAN_KEY = 'site-banned';
-const BANNED_GUESS = 'Meryl Streep';
+// Only these wrong answers are safe; every other selection is a ban.
+const SAFE_WRONG_GUESSES = ['Parker Posey', 'Tom Cruise', 'Brendan Fraser'];
 // Static site: the ban is remembered in this browser (localStorage + cookie), not by IP address.
 function isBanned() {
   try { if (localStorage.getItem(BAN_KEY)) return true; } catch (e) {}
@@ -9442,7 +9443,7 @@ async function tryLogin() {
   if (isBanned()) { showBanPopup(true); return; }
   const input = document.getElementById('password-input');
   const err = document.getElementById('login-error');
-  if (input.value === BANNED_GUESS) { banUser(); return; }
+  if (input.value && input.value !== SITE_PASSWORD && !SAFE_WRONG_GUESSES.includes(input.value)) { banUser(); return; }
   if (input.value === SITE_PASSWORD) {
     loginInProgress = true;
     document.getElementById('login-screen').style.display = 'none';

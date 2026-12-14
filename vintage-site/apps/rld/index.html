@@ -151,8 +151,14 @@
     .doc-tabs > .btn95, .file-dd .btn95, .layer-dd > .btn95{ font-size:11px; padding:3px 6px; min-width:0; }
     .file-dd{ margin-left:1px; }
   }
-  .quick-tools{ display:flex; gap:6px; padding:6px; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; align-items:center; border-bottom:1px solid var(--shadow); flex:0 0 auto; }
-  .quick-tools > :not([hidden]){ flex-shrink:0; }
+  /* Every button lives in one horizontally scrolling row; File comes first. */
+  .doc-tabs{ flex-wrap:nowrap !important; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:none; flex:0 0 auto; }
+  .doc-tabs::-webkit-scrollbar{ display:none; }
+  .doc-tabs > :not([hidden]), .quick-tools > :not([hidden]){ flex-shrink:0; }
+  .doc-tabs .zoom-control{ flex:0 0 auto !important; margin-left:auto; }
+  .doc-tabs .zoom-control .zoom-step{ flex:0 0 auto !important; padding:3px 12px !important; }
+  .quick-tools{ display:contents; }
+  .quick-tools > *{ order:-5; margin-right:4px; }
   .quick-tools .shift-control{ display:flex; align-items:center; gap:6px; }
   /* Same look as the tab buttons. */
   .quick-tools .btn95{ font-size:11px; padding:3px 8px; color:#3b1c54; border:2px outset #fff; box-shadow:none; background:#c0c0c0; white-space:nowrap; min-width:0; }
@@ -577,14 +583,6 @@
     </div>
 
     <div class="doc-tabs" role="tablist">
-      <div class="layer-dd" data-kind="label"><button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true" aria-haspopup="true" aria-expanded="false">Label &#9662;</button><div class="layer-dd-menu" hidden></div></div>
-      <div class="layer-dd" data-kind="sleeve"><button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Jacket &#9662;</button><div class="layer-dd-menu" hidden></div></div>
-      <button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false">Both</button>
-      <button type="button" class="btn95" id="unit-btn" aria-pressed="false" title="Edit the jacket and label together as one design: artwork and text carry through the center hole" hidden>Design as unit</button>
-      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
-      <div class="layer-dd" data-kind="text"><button class="btn95 mode-btn" id="mode-text-btn" aria-haspopup="true" aria-expanded="false">TEXT &#9662;</button><div class="layer-dd-menu" hidden></div></div>
-    </div>
-
     <div class="quick-tools" id="quick-tools">
       <div class="file-dd" id="file-dd">
         <button type="button" class="btn95" id="btn-file" aria-haspopup="true" aria-expanded="false">File &#9662;</button>
@@ -607,6 +605,13 @@
         <input type="range" id="shift-amount" min="0" max="100" step="1" value="60" aria-label="Color shift amount" hidden>
         <span id="shift-amount-val" hidden>60</span>
       </div>
+    </div>
+      <div class="layer-dd" data-kind="label"><button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true" aria-haspopup="true" aria-expanded="false">Label &#9662;</button><div class="layer-dd-menu" hidden></div></div>
+      <div class="layer-dd" data-kind="sleeve"><button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Jacket &#9662;</button><div class="layer-dd-menu" hidden></div></div>
+      <button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false">Both</button>
+      <button type="button" class="btn95" id="unit-btn" aria-pressed="false" title="Edit the jacket and label together as one design: artwork and text carry through the center hole" hidden>Design as unit</button>
+      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
+      <div class="layer-dd" data-kind="text"><button class="btn95 mode-btn" id="mode-text-btn" aria-haspopup="true" aria-expanded="false">TEXT &#9662;</button><div class="layer-dd-menu" hidden></div></div>
     </div>
 
     <div class="main-area">
@@ -2854,8 +2859,8 @@
     openLayerMenu = open ? dd : (openLayerMenu === dd ? null : openLayerMenu);
     if (open) {
       renderLayerMenus();
-      if (dd.dataset.kind !== 'text') {
-        // Label and Sleeve share one centered position, independent of the tab's own offset.
+      {
+        // Menus are fixed and centered, so the scrolling tab row never clips them.
         const bar = dd.closest('.doc-tabs').getBoundingClientRect();
         const w = Math.min(360, bar.width - 8);
         menu.style.cssText = 'position:fixed;transform:none;right:auto;width:' + w + 'px;top:' + bar.bottom + 'px;left:' + (bar.left + (bar.width - w) / 2) + 'px;';

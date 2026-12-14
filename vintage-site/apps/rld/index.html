@@ -172,10 +172,11 @@
   .doc-tabs > .layer-dd[data-kind="text"]{ margin-right:10px; }
   .doc-tabs .mode-btn.active{ background:#5a2d80; color:#fff; }
   .doc-tab.active{ font-weight:bold; padding-top:5px; position:relative; z-index:1; }
-  /* Toolbar order: File, Photo, Reset, FX, TEXT, Both, Unit, Jacket, Label, Color, +, - */
+  /* Toolbar order: File, Photo, FX, TEXT, Both, Unit, Jacket, Label, Color, +, - */
   html body .doc-tabs > #file-dd, html body .doc-tabs .quick-tools > #file-dd{ order:1; }
+  /* File stays pinned while the tab row scrolls sideways. */
+  html body .doc-tabs #file-dd{ position:sticky; left:0; z-index:60; background:var(--face, #c0c0c0); padding-right:2px; }
   html body .doc-tabs #btn-load{ order:2; }
-  html body .doc-tabs #btn-reset{ order:3; }
   html body .doc-tabs #mode-fx-btn{ order:4; }
   html body .doc-tabs > .layer-dd[data-kind="text"]{ order:5; margin-right:4px; }
   html body .doc-tabs > #tab-combined{ order:6; }
@@ -610,7 +611,6 @@
         </div>
       </div>
       <button class="btn95" id="btn-load" title="Upload a photo or take one with the camera">Photo</button>
-      <button class="btn95" id="btn-reset">Reset</button>
       <input type="hidden" id="sleeve-color" value="#ffffff">
     </div>
       <div class="layer-dd" data-kind="label"><button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true" aria-haspopup="true" aria-expanded="false">Label &#9662;</button><div class="layer-dd-menu" hidden></div></div>
@@ -5350,7 +5350,6 @@
       scheduleRender();
     });
     $('btn-randomize').addEventListener('click', ()=>withLocks(randomize));
-    $('btn-reset').addEventListener('click', ()=>withLocks(resetAll));
     $('color-btn').addEventListener('click', ()=>{
       // Clicking Color dyes the layer and opens the wheel; clicking it again removes the dye.
       if(dyeOn){ dyeOn = false; refreshColorUi(); closeColorPicker(); }
@@ -5386,13 +5385,13 @@
     $('fd-load').addEventListener('click', ()=>{ closeFileMenu(); promptForImageFile(); });
     $('fd-diary').addEventListener('click', ()=>{ closeFileMenu(); openDiary(); });
     $('fd-off').addEventListener('click', ()=>{ closeFileMenu(); turnAllOff(); });
-    $('fd-reset').addEventListener('click', ()=>{ closeFileMenu(); resetAll(); });
+    $('fd-reset').addEventListener('click', ()=>{ closeFileMenu(); withLocks(resetAll); });
     $('tab-label').addEventListener('click', ()=>{ const was = docMode === 'label'; switchDoc('label'); if(was) toggleLayerMenu('label'); else closeLayerMenus(); });
     $('tab-sleeve').addEventListener('click', ()=>{ const was = docMode === 'sleeve'; switchDoc('sleeve'); if(was) toggleLayerMenu('sleeve'); else closeLayerMenus(); });
     $('tab-combined').addEventListener('click', ()=>{ switchDoc('combined'); closeLayerMenus(); });
     document.addEventListener('pointerdown', e=>{ if(!e.target.closest('.layer-dd')) closeLayerMenus(); });
     document.addEventListener('click', e=>{
-      if(e.target.closest('#btn-randomize, #btn-reset, #fd-reset, #fd-off')) setTimeout(renderLayerMenus, 0);
+      if(e.target.closest('#btn-randomize, #fd-reset, #fd-off')) setTimeout(renderLayerMenus, 0);
     });
     window.addEventListener('resize', ()=>{ if(docMode === 'combined') scheduleRender(); });
     $('spin-btn').addEventListener('click', ()=>{

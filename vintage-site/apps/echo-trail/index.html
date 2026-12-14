@@ -151,9 +151,12 @@
   select{ font-family:inherit; font-size:11px; background:#fff; box-shadow: inset -1px -1px 0 #fff, inset 1px 1px 0 #808080; border:none; padding:3px; flex:1; }
 
   /* Per-item toggle: the control's own name doubles as its on/off switch */
-  .loop-bar{ width:110px; height:10px; align-self:center; background:#000; border:1px solid #808080; box-sizing:border-box; flex:none; }
-  .loop-bar-fill{ height:100%; width:0; background:#c00; }
-  .loop-bar.playing .loop-bar-fill{ background:#0a0; }
+  .loop-hud{ position:absolute; left:8px; bottom:8px; z-index:4; display:flex; flex-direction:column; align-items:flex-start; gap:4px; pointer-events:none; }
+  .loop-count{ font:bold 44px/1 "Tahoma", sans-serif; color:#fff; text-shadow:2px 2px 0 #000080, -1px -1px 0 #000; }
+  .loop-bar{ width:140px; height:12px; background:#c0c0c0; border:2px inset #fff; box-sizing:border-box; flex:none; }
+  .loop-bar-fill{ height:100%; width:0; background:#000080; }
+  .loop-bar.recording .loop-bar-fill{ background:#c00; }
+  #loop-mode{ flex:none; width:auto; }
   .btn95.recording{ color:#c00; font-weight:bold; }
   .btn95:disabled{ opacity:.5; }
   .item-toggle{
@@ -359,11 +362,14 @@
     <div class="toolbar">
       <button class="btn95" id="btn-load">Load Image</button>
       <button class="btn95" id="btn-save">Save</button>
-      <button class="btn95" id="btn-rec" title="Record an 8s loop of your changes">&#9679; Rec GIF</button>
-      <button class="btn95" id="btn-rec-stop" title="Stop recording and save the GIF" disabled>&#9632; Stop</button>
+      <button class="btn95" id="btn-rec" title="Record an 8s loop of your changes (3s countdown)">&#9679; Rec GIF</button>
+      <select id="loop-mode" title="Loop mode">
+        <option value="overlay">Overlay</option>
+        <option value="erase">Erase</option>
+      </select>
+      <button class="btn95" id="btn-rec-stop" title="Stop recording or looping" disabled>&#9632; Stop</button>
       <button class="btn95" id="btn-loop" title="Play the stored loop" disabled>Play Loop</button>
       <button class="btn95" id="btn-loop-clear" title="Discard the stored loop so Save exports a still image again" disabled>Clear Loop</button>
-      <div class="loop-bar" id="loop-bar" hidden title="Loop position"><div class="loop-bar-fill" id="loop-bar-fill"></div></div>
       <button class="btn95" id="btn-loop-video" title="Save the stored loop as a video" disabled>Save Video</button>
       <button class="btn95" id="btn-randomize">Randomize</button>
       <button class="btn95" id="btn-reset">Reset</button>
@@ -402,6 +408,10 @@
     <div class="main-area">
       <div class="canvas-panel sunken" id="canvas-panel">
         <canvas id="preview-canvas"></canvas>
+        <div class="loop-hud" id="loop-hud" hidden>
+          <div class="loop-count" id="loop-count" hidden></div>
+          <div class="loop-bar" id="loop-bar" hidden title="Loop position"><div class="loop-bar-fill" id="loop-bar-fill"></div></div>
+        </div>
         <div class="drop-hint" id="drop-hint">Drop to import photo</div>
       </div>
 
@@ -3189,6 +3199,7 @@
   // Rec captures every control change for an 8s window as keyframes, then loops that
   // automation while still layering new changes on top, until Stop writes a GIF.
   const LOOP_SECONDS = 8;
+  const LOOP_COUNTDOWN = 3;
   const GIF_FPS = 12.5;
   const GIF_PREFIX = 'echo-trail';
   const LOOP = { mode:'idle', stored:null, tracks:null, baseline:null, last:null, sent:null, touched:null, start:0, raf:0, dragKey:null, restore:null, keyCache:null, statusText:'' };
@@ -3260,32 +3271,50 @@
   function loopBar(frac, cls){
     const bar = $('loop-bar');
     bar.hidden = (frac === null);
+    loopHudSync();
     if(frac === null) return;
-    bar.classList.toggle('playing', cls === 'playing');
+    bar.classList.toggle('recording', cls === 'rec');
     $('loop-bar-fill').style.width = (Math.max(0, Math.min(1, frac)) * 100) + '%';
+  }
+  function loopHudSync(){
+    $('loop-hud').hidden = $('loop-bar').hidden && $('loop-count').hidden;
+  }
+  function loopCount(n){
+    const c = $('loop-count');
+    c.hidden = (n === null);
+    if(n !== null) c.textContent = n;
+    loopHudSync();
   }
   function loopUi(){
     const m = LOOP.mode;
-    if(m === 'idle') loopBar(null);
-    $('btn-rec').disabled = (m === 'record' || m === 'encoding');
-    $('btn-rec').classList.toggle('recording', m === 'record');
-    $('btn-rec-stop').disabled = (m !== 'record');
+    const busy = (m === 'countdown' || m === 'record' || m === 'encoding');
+    if(m === 'idle'){ loopBar(null); loopCount(null); }
+    $('btn-rec').disabled = busy;
+    $('btn-rec').classList.toggle('recording', m === 'record' || m === 'countdown');
+    $('loop-mode').disabled = busy;
+    $('btn-rec-stop').disabled = !(m === 'countdown' || m === 'record' || m === 'play');
     const loopBtn = $('btn-loop');
     loopBtn.textContent = m === 'play' ? 'Stop Loop' : 'Play Loop';
     const saveBtn = $('btn-save');
-    if(saveBtn) saveBtn.textContent = (LOOP.stored && m === 'idle') ? 'Save GIF' : 'Save';
-    loopBtn.disabled = (m === 'record' || m === 'encoding' || (m !== 'play' && !LOOP.stored));
-    const noExport = (m !== 'idle' || !LOOP.stored);
+    if(saveBtn) saveBtn.textContent = (LOOP.stored && (m === 'idle' || m === 'play')) ? 'Save GIF' : 'Save';
+    loopBtn.disabled = (m === 'countdown' || m === 'record' || m === 'encoding' || (m !== 'play' && !LOOP.stored));
+    const noExport = ((m !== 'idle' && m !== 'play') || !LOOP.stored);
     $('btn-loop-clear').disabled = noExport;
     $('btn-loop-video').disabled = noExport || typeof MediaRecorder === 'undefined';
   }
 
   function loopTick(now){
     LOOP.raf = requestAnimationFrame(loopTick);
-    const rec = LOOP.mode === 'record';
     const elapsed = (now - LOOP.start) / 1000;
-    const looping = elapsed >= LOOP_SECONDS;
-    const t = looping ? elapsed % LOOP_SECONDS : elapsed;
+    if(LOOP.mode === 'countdown'){
+      if(elapsed >= LOOP_COUNTDOWN){ loopBeginRecord(); return; }
+      loopCount(Math.ceil(LOOP_COUNTDOWN - elapsed));
+      loopSetStatus('● Get ready… recording starts in '+Math.ceil(LOOP_COUNTDOWN - elapsed));
+      return;
+    }
+    const rec = LOOP.mode === 'record';
+    if(rec && elapsed >= LOOP_SECONDS){ loopFinishRecord(); return; }
+    const t = LOOP.mode === 'play' ? elapsed % LOOP_SECONDS : elapsed;
 
     // Anything that differs from what we last applied was changed by the user.
     const cur = loopSnap();
@@ -3298,7 +3327,7 @@
     }
 
     let changed = false;
-    if(looping || LOOP.mode === 'play'){
+    if(rec || LOOP.mode === 'play'){
       const src = rec ? LOOP.tracks : LOOP.stored.tracks;
       for(const k in src){
         const tc = LOOP.touched[k];
@@ -3314,13 +3343,8 @@
     if(changed) doRender();
     loopBar(t / LOOP_SECONDS, rec ? 'rec' : 'playing');
 
-    if(rec){
-      loopSetStatus(looping
-        ? '● REC — looping: new changes layer onto the loop. Press Stop to save the GIF'
-        : '● REC '+elapsed.toFixed(1)+' / '+LOOP_SECONDS+'.0 s');
-    } else {
-      loopSetStatus('▶ Playing loop '+t.toFixed(1)+' / '+LOOP_SECONDS+'.0 s');
-    }
+    if(rec) loopSetStatus('● REC '+elapsed.toFixed(1)+' / '+LOOP_SECONDS+'.0 s');
+    else loopSetStatus('▶ Looping '+t.toFixed(1)+' / '+LOOP_SECONDS+'.0 s — press Stop to end, Save to export');
   }
 
   function loopBegin(mode){
@@ -3345,14 +3369,21 @@
   }
 
   function loopStartRecord(){
-    if(LOOP.mode === 'record' || LOOP.mode === 'encoding') return;
+    if(LOOP.mode === 'countdown' || LOOP.mode === 'record' || LOOP.mode === 'encoding') return;
     if(LOOP.mode === 'play') loopHalt();
     LOOP.baseline = loopSnap();
-    LOOP.tracks = {};
+    LOOP.restore = null;
+    loopBegin('countdown');
+  }
+  function loopBeginRecord(){
+    const overlay = $('loop-mode').value === 'overlay' && LOOP.stored;
+    LOOP.tracks = overlay ? JSON.parse(JSON.stringify(LOOP.stored.tracks)) : {};
+    LOOP.baseline = loopSnap();
+    loopCount(null);
     loopBegin('record');
   }
-  async function loopStopRecord(){
-    if(LOOP.mode !== 'record') return;
+  // One pass is recorded, then it loops in playback until Stop.
+  function loopFinishRecord(){
     cancelAnimationFrame(LOOP.raf);
     const tracks = LOOP.tracks;
     if(!Object.keys(tracks).length){
@@ -3362,14 +3393,27 @@
       return;
     }
     LOOP.stored = { tracks, baseline:LOOP.baseline };
-    LOOP.mode = 'encoding';
-    loopUi();
-    await loopExport('gif');
+    LOOP.restore = LOOP.baseline;
+    loopBegin('play');
+  }
+  function loopStop(){
+    if(LOOP.mode === 'countdown'){
+      loopHalt();
+      loopSetStatus('Ready');
+    } else if(LOOP.mode === 'record'){
+      loopFinishRecord();
+    } else if(LOOP.mode === 'play'){
+      loopHalt();
+      loopSetStatus('Ready — loop stored. Save exports it');
+    }
   }
   async function loopExport(kind){
-    if(!LOOP.stored || (LOOP.mode !== 'idle' && LOOP.mode !== 'encoding')) return;
+    if(!LOOP.stored || (LOOP.mode !== 'idle' && LOOP.mode !== 'encoding' && LOOP.mode !== 'play')) return;
+    if(LOOP.mode === 'play') loopHalt();
     LOOP.mode = 'encoding';
     loopUi();
+    loopSetStatus('Exporting…');
+    mbProgress('Exporting…', 0);
     try{
       if(kind === 'video') await loopExportVideo(); else await loopExportGif();
       loopSetStatus('Ready — loop saved. Press Play Loop to preview it again');
@@ -3378,6 +3422,7 @@
       alert((kind === 'video' ? 'Video' : 'GIF') + ' export failed.');
       loopSetStatus('Ready');
     }
+    mbProgressHide();
     LOOP.mode = 'idle';
     loopUi();
   }
@@ -3412,8 +3457,7 @@
         if(t >= LOOP_SECONDS){ resolve(); return; }
         for(const k in tracks) loopApply(k, loopValueAt(k, tracks[k], t));
         doRender();
-        loopBar(t / LOOP_SECONDS, 'playing');
-        loopSetStatus('Recording video '+t.toFixed(1)+' / '+LOOP_SECONDS+'.0 s…');
+        mbProgress('Exporting…', t / LOOP_SECONDS * 100);
         requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
@@ -3447,8 +3491,7 @@
       for(const k in tracks) loopApply(k, loopValueAt(k, tracks[k], t));
       doRender();
       gifAddFrame(parts, ctx.getImageData(0, 0, w, h).data, w, h, delay);
-      loopBar((i + 1) / frames, 'playing');
-      loopSetStatus('Encoding GIF '+(i+1)+' / '+frames+'…');
+      mbProgress('Exporting…', (i + 1) / frames * 100);
       await new Promise(r=>setTimeout(r, 0));
     }
     parts.push(Uint8Array.of(0x3B));
@@ -3564,9 +3607,9 @@
 
   document.addEventListener('DOMContentLoaded', ()=>{
     $('btn-rec').addEventListener('click', loopStartRecord);
-    $('btn-rec-stop').addEventListener('click', loopStopRecord);
+    $('btn-rec-stop').addEventListener('click', loopStop);
     $('btn-loop').addEventListener('click', loopTogglePlay);
-    $('btn-loop-clear').addEventListener('click', ()=>{ LOOP.stored = null; loopUi(); loopSetStatus('Loop cleared — Save exports a still image'); });
+    $('btn-loop-clear').addEventListener('click', ()=>{ if(LOOP.mode === 'play') loopHalt(); LOOP.stored = null; loopUi(); loopSetStatus('Loop cleared — Save exports a still image'); });
     $('btn-loop-video').addEventListener('click', ()=>loopExport('video'));
     document.addEventListener('pointerdown', e=>{
       if(e.target && e.target.matches && e.target.matches('input[type="range"]')) LOOP.dragKey = e.target.id;
@@ -3836,7 +3879,7 @@
 
   async function savePNGToDisk(){
     // With a recorded loop, Save exports the animation; Clear Loop returns Save to still images.
-    if(LOOP.stored && LOOP.mode === 'idle'){ loopExport('gif'); return; }
+    if(LOOP.stored && (LOOP.mode === 'idle' || LOOP.mode === 'play')){ loopExport('gif'); return; }
     const temp = renderOutputCanvas();
     if(!temp) return;
     const blob = await canvasToBlob(temp, 'image/png');

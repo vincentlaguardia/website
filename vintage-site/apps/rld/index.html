@@ -172,14 +172,14 @@
     background-size:16px 16px; background-position:0 0,8px 8px;
   }
   body.combined-mode .canvas-panel.checker{ background:#1f1f1e; background-image:none; }
-  body.combined-mode #mode-fx-btn,
-  body.combined-mode #btn-randomize,
-  body.combined-mode #btn-reset,
   body.combined-mode .text-layer-follow-btn,
   body.combined-mode .follow-panel{ display:none; }
-  /* Both page edits only text; the FX columns stay hidden. */
-  html body.combined-mode .controls-col:not(.text-settings-col){ display:none; }
-  html body.combined-mode .text-settings-col{ display:block; }
+  /* Without "Design as unit" the Both page only places shared text; with it, Both is the full design page. */
+  body.combined-mode:not(.unit-mode) #mode-fx-btn,
+  body.combined-mode:not(.unit-mode) #btn-randomize,
+  body.combined-mode:not(.unit-mode) #btn-reset{ display:none; }
+  html body.combined-mode:not(.unit-mode) .controls-col:not(.text-settings-col){ display:none; }
+  html body.combined-mode:not(.unit-mode) .text-settings-col{ display:block; }
   body.text-locked .layer-dd[data-kind=text]{ display:none; }
   body.combined-mode #preview-canvas{ width:100%; height:100%; max-width:none; max-height:none; transform:none !important; }
 
@@ -3760,6 +3760,9 @@
     applyLabelMask(dctx, w, h);
   }
 
+  // The jacket document is live-edited on the Both page while "Design as unit" is on.
+  function sleeveActive(){ return docMode === 'sleeve' || (docMode === 'combined' && unitMode); }
+
   // Text placed on the Both page lives in jacket space and is shown (cropped) on the Jacket and Label pages.
   let sharedText = null;
   let renderBaseOnly = false;
@@ -3796,9 +3799,7 @@
       follow:{ ...f, lineWeight:(f.lineWeight || 2) / LABEL_SPAN, points:f.points.map(pt => ({ x:m(pt.x), y:m(pt.y) })) } };
   }
   function drawSharedText(ctx, w, h){
-    if(!sharedText || (docMode !== 'sleeve' && docMode !== 'label')) return;
-    // In unit mode the label is baked from the jacket render, which already carries this text.
-    if(docMode === 'label' && unitMode) return;
+    if(unitMode || !sharedText || (docMode !== 'sleeve' && docMode !== 'label')) return;
     sharedText.layers.forEach(layer => {
       const l = docMode === 'label' ? toLabelSpace(layer) : layer;
       drawTextOverlay(ctx, w, h, l, getActiveTextDistort(l));
@@ -4001,7 +4002,7 @@
   function doRender(){
     ensurePointCloudDepth();
     if(docMode === 'combined'){
-      syncSharedText();
+      if(unitMode) renderUnitLive(); else syncSharedText();
       paintCombinedPreview();
       return;
     }
@@ -4060,7 +4061,7 @@
     originalCanvas.getContext('2d').drawImage(source,sx,sy,side0,side0,0,0,w,h);
     imgSelected = false;
     if(opts.layerState) imgLayer = opts.layerState;
-    else if(opts.layer) imgLayer = { src: source, fill: docMode === 'sleeve' ? $('sleeve-color').value : '#ffffff', x: 0.5, y: 0.5, s: w0/side0 };
+    else if(opts.layer) imgLayer = { src: source, fill: sleeveActive() ? $('sleeve-color').value : '#ffffff', x: 0.5, y: 0.5, s: w0/side0 };
     else imgLayer = null;
 
     const PREVIEW_MAX = 700;
@@ -4158,7 +4159,7 @@
     const c = document.createElement('canvas');
     c.width = c.height = EXPORT_SIZE;
     const x = c.getContext('2d');
-    x.fillStyle = docMode === 'sleeve' ? $('sleeve-color').value : '#fff';
+    x.fillStyle = sleeveActive() ? $('sleeve-color').value : '#fff';
     x.fillRect(0,0,c.width,c.height);
     setImage(c, DEFAULT_IMAGE_NAME, { isDefault: true });
   }
@@ -4749,26 +4750,36 @@
     finally{ docMode = prev; }
     return c;
   }
+  // The label is whatever shows through the jacket's window.
+  function unitLabelFrom(sl){
+    const L = Math.round(sl.width * 4 / 12.375);
+    const lab = document.createElement('canvas');
+    lab.width = lab.height = L;
+    const lc = lab.getContext('2d');
+    lc.drawImage(sl, (sl.width - L)/2, (sl.height - L)/2, L, L, 0, 0, L, L);
+    lc.globalCompositeOperation = 'destination-in';
+    lc.beginPath();
+    lc.arc(L/2, L/2, L/2, 0, Math.PI*2);
+    lc.arc(L/2, L/2, L/2 * LABEL_HOLE_RATIO, 0, Math.PI*2, true);
+    lc.fill('evenodd');
+    return lab;
+  }
   function composeCombinedParts(keepShadow){
     const shadow = keepShadow && combinedParts ? combinedParts.shadow : randomShadowStyle();
     const sl = composeCombinedPart('sleeve');
-    let lab;
-    if(unitMode){
-      const L = Math.round(sl.width * 4 / 12.375);
-      lab = document.createElement('canvas');
-      lab.width = lab.height = L;
-      const lc = lab.getContext('2d');
-      lc.drawImage(sl, (sl.width - L)/2, (sl.height - L)/2, L, L, 0, 0, L, L);
-      lc.globalCompositeOperation = 'destination-in';
-      lc.beginPath();
-      lc.arc(L/2, L/2, L/2, 0, Math.PI*2);
-      lc.arc(L/2, L/2, L/2 * LABEL_HOLE_RATIO, 0, Math.PI*2, true);
-      lc.fill('evenodd');
-    } else {
-      lab = composeCombinedPart('label');
-    }
+    const lab = unitMode ? unitLabelFrom(sl) : composeCombinedPart('label');
     combinedParts = { label: lab, sleeve: sl, shadow };
     combinedTextSig = sharedSig();
+  }
+  // Unit mode: the controls hold the jacket design, so the Both view re-renders from them at preview size.
+  function renderUnitLive(){
+    if(!workingCanvas.width) return;
+    const prev = docMode;
+    docMode = 'sleeve';
+    const sl = document.createElement('canvas');
+    try{ renderToCanvas(workingCanvas, sl, getOpts()); } finally{ docMode = prev; }
+    combinedParts = { label: unitLabelFrom(sl), sleeve: sl, shadow: combinedParts ? combinedParts.shadow : randomShadowStyle() };
+    buildCombined(true);
   }
   // Re-composite when the Both page's text changed; the rendered jacket/label artwork is reused.
   function syncSharedText(){
@@ -4780,6 +4791,7 @@
   }
   function buildCombined(reuse){
     if(!reuse || !combinedParts){
+      if(unitMode && docMode === 'combined') parkedDocs.sleeve = snapshotDoc();
       ensureSharedText();
       renderBaseOnly = true;
       try{
@@ -5039,7 +5051,7 @@
     combinedLayout = { x0, top: shelfTop - S*k, side: S*k };
     paintShelfScene(previewCanvas.getContext('2d'), pw, ph, lastScene, S, k, x0, shelfTop, 0);
   }
-  // TEXT is the only editing mode on the Both page; the previous mode returns when leaving it.
+  // Without "Design as unit" TEXT is the only editing mode on the Both page; the previous mode returns when leaving it.
   let textModeBeforeBoth = null;
   function setTextMode(on){
     document.body.classList.toggle('mobile-text-mode', on);
@@ -5055,7 +5067,10 @@
   function switchDoc(mode){
     if(mode === docMode) return;
     const leavingBoth = docMode === 'combined';
-    if(leavingBoth) captureSharedText();
+    if(leavingBoth){
+      if(unitMode) parkedDocs.sleeve = snapshotDoc();
+      else captureSharedText();
+    }
     if(docMode !== 'combined') parkedDocs[docMode] = snapshotDoc();
     // In unit mode the label page always reflects the current unit design.
     if(mode === 'label' && unitMode) bakeUnitIntoLabel();
@@ -5070,11 +5085,12 @@
       loadDefaultImage();
     }
     docMode = mode;
-    if(mode === 'combined'){
+    document.body.classList.toggle('unit-mode', unitMode);
+    if(mode === 'combined' && !unitMode){
       installSharedText();
       textModeBeforeBoth = document.body.classList.contains('mobile-text-mode');
       setTextMode(true);
-    } else if(leavingBoth){
+    } else if(leavingBoth && !unitMode && textModeBeforeBoth !== null){
       setTextMode(!!textModeBeforeBoth);
     }
     ['label','sleeve','combined'].forEach(m=>{
@@ -5084,10 +5100,10 @@
     });
     document.body.classList.toggle('combined-mode', mode === 'combined');
     $('slide-control').hidden = mode !== 'combined';
-    $('sleeve-color').hidden = mode !== 'sleeve';
+    $('sleeve-color').hidden = !(mode === 'sleeve' || (mode === 'combined' && unitMode));
     $('sleeve-hole').hidden = mode !== 'sleeve' || unitMode;
     $('unit-btn').hidden = !(mode === 'combined' || (mode === 'sleeve' && unitMode));
-    $('sleeve-pick').hidden = mode !== 'sleeve';
+    $('sleeve-pick').hidden = !(mode === 'sleeve' || (mode === 'combined' && unitMode));
     $('label-pick').hidden = mode !== 'label';
     $('canvas-panel').classList.add('checker');
     document.body.classList.toggle('label-doc', mode === 'label');
@@ -5399,14 +5415,40 @@
     });
     $('blank-color').addEventListener('change', ()=>{
       const hex = $('blank-color').value;
-      if(docMode === 'sleeve'){
+      if(sleeveActive()){
         const btn = $('sleeve-color');
         btn.value = hex; btn.textContent = 'Jacket: Custom';
       }
       fillBlank(hex);
     });
+    // Move text placed on the Both page into the jacket document when it becomes the unit design.
+    function migrateSharedTextToSleeve(){
+      const d = parkedDocs.sleeve;
+      if(!d || !sharedText) return;
+      const keep = sharedText.layers.filter(l=>String(l.content || '').trim());
+      sharedText = null;
+      if(!keep.length) return;
+      const saved = nextTextLayerNumber;
+      nextTextLayerNumber = d.nextTextLayerNumber;
+      const added = keep.map(l=>createTextLayer({ cloneFrom:l, enabled:l.enabled, x:l.x, y:l.y }));
+      d.nextTextLayerNumber = nextTextLayerNumber;
+      nextTextLayerNumber = saved;
+      const own = d.textLayers.filter(l=>String(l.content || '').trim());
+      d.textLayers = own.concat(added);
+      d.selectedTextLayerId = added[0].id;
+      d.selectedTextLayerIds = new Set([added[0].id]);
+    }
     $('unit-btn').addEventListener('click', ()=>{
-      if(unitMode) bakeUnitIntoLabel();
+      const onBoth = docMode === 'combined';
+      if(onBoth && !unitMode){
+        captureSharedText();
+        migrateSharedTextToSleeve();
+        switchDoc('sleeve');
+      }
+      if(unitMode){
+        if(onBoth) parkedDocs.sleeve = snapshotDoc();
+        bakeUnitIntoLabel();
+      }
       unitMode = !unitMode;
       const btn = $('unit-btn');
       btn.textContent = unitMode ? 'Unit: On' : 'Design as unit';
@@ -5415,9 +5457,13 @@
       $('tab-label').title = unitMode ? 'The label is cropped from the unit design; changes here are replaced by the unit design when you return' : '';
       $('tab-sleeve').title = unitMode ? 'Text is edited on the Both page while Design as unit is on' : '';
       combinedParts = null;
-      if(unitMode && docMode === 'combined') switchDoc('sleeve');
-      else{
+      if(onBoth){
+        // The controls now hold the jacket document either way; re-enter Both in the new mode.
+        docMode = 'sleeve';
+        switchDoc('combined');
+      } else {
         applyTextLock();
+        document.body.classList.toggle('unit-mode', unitMode);
         $('sleeve-hole').hidden = docMode !== 'sleeve' || unitMode;
         $('unit-btn').hidden = !(docMode === 'combined' || (docMode === 'sleeve' && unitMode));
         scheduleRender();

@@ -615,9 +615,9 @@
       <div class="layer-dd" data-kind="label"><button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true" aria-haspopup="true" aria-expanded="false">Label &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <div class="layer-dd" data-kind="sleeve"><button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Jacket &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <div class="layer-dd" data-kind="combined"><button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Both &#9662;</button><div class="layer-dd-menu" hidden></div></div>
-      <button class="btn95 mode-btn active" id="mode-fx-btn" title="Add an FX layer to the active page">FX+</button>
+      <button class="btn95 mode-btn active" id="mode-fx-btn" title="Edit FX on the active page">FX</button>
       <button type="button" class="btn95" id="color-btn" aria-pressed="false" title="Dye the active layer a solid color (click again to turn off)">Color</button>
-      <button class="btn95 mode-btn" id="mode-text-btn" title="Add a text layer to the active page">TEXT+</button>
+      <button class="btn95 mode-btn" id="mode-text-btn" title="Edit text on the active page">TEXT</button>
     </div>
 
     <div class="main-area">
@@ -2952,8 +2952,13 @@
     const add = document.createElement('div');
     add.className = 'dropdown-item layer-dd-add';
     add.textContent = '+ Add text layer';
-    add.addEventListener('click', addTextLayer);
+    add.addEventListener('click', () => { addTextLayer(); setEditMode('text'); renderLayerMenus(); });
     menu.appendChild(add);
+    const addFx = document.createElement('div');
+    addFx.className = 'dropdown-item layer-dd-add';
+    addFx.textContent = '+ Add FX layer';
+    addFx.addEventListener('click', () => { addFxLayer(); setEditMode('fx'); renderLayerMenus(); });
+    menu.appendChild(addFx);
   }
 
   function renderLayerMenus() {
@@ -5582,9 +5587,13 @@
     if(document.fonts && document.fonts.addEventListener){
       document.fonts.addEventListener('loadingdone', ()=>{ fontEpoch++; if(docMode === 'combined') scheduleRender(); });
     }
-    // FX+ / TEXT+ add a layer to the active page (Label, Jacket or Both) and start editing it.
-    $('mode-fx-btn').addEventListener('click', ()=>{ addFxLayer(); setEditMode('fx'); renderLayerMenus(); });
-    $('mode-text-btn').addEventListener('click', ()=>{ addTextLayer(); setEditMode('text'); renderLayerMenus(); });
+    // FX / TEXT switch between FX and text editing on the active page, landing on its last layer.
+    // Layers are added from the page dropdowns.
+    $('mode-fx-btn').addEventListener('click', ()=>{ selectFxLayer(fxLayers[fxLayers.length - 1].id); setEditMode('fx'); renderLayerMenus(); });
+    $('mode-text-btn').addEventListener('click', ()=>{
+      if(selectAndSyncTextLayer(textLayers[textLayers.length - 1].id)) scheduleRender();
+      setEditMode('text'); renderLayerMenus();
+    });
     $('file-input').addEventListener('change', e=>{
       if(e.target.files[0]) loadImageFile(e.target.files[0]);
       e.target.value='';

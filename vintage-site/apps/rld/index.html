@@ -4123,10 +4123,20 @@
   // Render options for each stage of a page: its enabled FX layers, with the page's text on the last one.
   // Stacking order per page (bottom first): ids of FX, photo and text layers. New layers land on top.
   let layerOrder = [];
+  // groups = [fx, photos, text]. New photos go to the bottom, new FX just under the text, new text on top.
   function syncOrder(order, groups){
-    const ids = groups.flat().map(l => l.id), set = new Set(ids);
+    const all = groups.flat(), set = new Set(all.map(l => l.id));
     const out = order.filter(i => set.has(i));
-    ids.forEach(i => { if(!out.includes(i)) out.push(i); });
+    const isText = id => groups[2].some(l => l.id === id);
+    const add = (l, kind) => {
+      if(out.includes(l.id)) return;
+      if(kind === 1) out.unshift(l.id);
+      else if(kind === 0){ const t = out.findIndex(isText); if(t < 0) out.push(l.id); else out.splice(t, 0, l.id); }
+      else out.push(l.id);
+    };
+    groups[1].forEach(l => add(l, 1));
+    groups[0].forEach(l => add(l, 0));
+    groups[2].forEach(l => add(l, 2));
     return out;
   }
   // Every enabled layer becomes one stage, bottom to top, so a layer covers or effects everything below it.

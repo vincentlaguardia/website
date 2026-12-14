@@ -9420,22 +9420,24 @@ function isBanned() {
   try { if (localStorage.getItem(BAN_KEY)) return true; } catch (e) {}
   return document.cookie.split('; ').some(c => c.indexOf(BAN_KEY + '=') === 0);
 }
-function showBanPopup(returning) {
+function showBanPopup(returning, actor) {
   if (document.getElementById('ban-overlay')) return;
   const o = document.createElement('div');
   o.id = 'ban-overlay';
   const msg = returning
     ? '<p>Your IP address has been permanently banned from accessing this website.</p>'
-    : '<p>I completely disagree.</p><p>Your IP address has been logged and you have been permanently banned from accessing this website.</p>';
+    : '<p>u really think that <span id="ban-actor"></span> is a better actor than Carrie Ann Moss?</p><p>Your IP address has been logged and you have been permanently banned from accessing this website.</p>';
   o.innerHTML = '<div id="ban-box" class="bevel-out"><div class="titlebar"><span>Access Denied</span><span class="x">&times;</span></div>'
     + '<div id="login-body"><svg width="32" height="32" viewBox="0 0 32 32" style="flex:none;margin-top:4px"><circle cx="16" cy="16" r="14" fill="#c00" stroke="#000"/><path d="M9 9l14 14M23 9L9 23" stroke="#fff" stroke-width="4"/></svg>'
     + '<div id="login-fields">' + msg + '</div></div></div>';
   document.body.appendChild(o);
+  const slot = o.querySelector('#ban-actor');
+  if (slot) slot.textContent = actor || '';
 }
-function banUser() {
+function banUser(actor) {
   try { localStorage.setItem(BAN_KEY, '1'); } catch (e) {}
   document.cookie = BAN_KEY + '=1; max-age=315360000; path=/; SameSite=Lax';
-  showBanPopup(false);
+  showBanPopup(false, actor);
 }
 if (isBanned()) showBanPopup(true);
 async function tryLogin() {
@@ -9443,7 +9445,7 @@ async function tryLogin() {
   if (isBanned()) { showBanPopup(true); return; }
   const input = document.getElementById('password-input');
   const err = document.getElementById('login-error');
-  if (input.value && input.value !== SITE_PASSWORD && !SAFE_WRONG_GUESSES.includes(input.value)) { banUser(); return; }
+  if (input.value && input.value !== SITE_PASSWORD && !SAFE_WRONG_GUESSES.includes(input.value)) { banUser(input.value); return; }
   if (input.value === SITE_PASSWORD) {
     loginInProgress = true;
     document.getElementById('login-screen').style.display = 'none';

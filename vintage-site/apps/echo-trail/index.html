@@ -275,6 +275,21 @@
   .text-layer-select.active{
     box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf;
   }
+  .text-layer-row{ flex-wrap:wrap; align-items:center; }
+  .text-layer-row .text-layer-select, .text-layer-row .text-layer-icon-btn{
+    box-sizing:border-box; width:22px; min-width:22px; max-width:22px; height:22px; min-height:22px;
+    flex:0 0 22px; padding:0; border-radius:0;
+  }
+  .text-layer-color-btn::after{ content:""; width:14px; height:14px; background:var(--swatch, #39ff14); border:1px solid #000; box-sizing:border-box; }
+  /* Rectangular raised dropdowns with a small arrow, like RLD */
+  .text-layer-row select{
+    -webkit-appearance:none; appearance:none; border-radius:0; box-sizing:border-box;
+    height:22px; padding:0 18px 0 5px; background-color:var(--face); color:#000; cursor:pointer; border:none;
+    background-image:linear-gradient(45deg, transparent 50%, #000 50%), linear-gradient(135deg, #000 50%, transparent 50%);
+    background-position:calc(100% - 9px) 9px, calc(100% - 5px) 9px;
+    background-size:4px 4px, 4px 4px; background-repeat:no-repeat;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+  }
   .text-layer-font-select{
     flex:0 0 108px;
     min-width:84px;
@@ -286,8 +301,8 @@
     font-size:10px;
   }
   .text-layer-text{
-    flex:1;
-    min-width:0;
+    flex:1 1 90px;
+    min-width:60px;
   }
   .text-layer-icon-btn{
     width:22px;
@@ -627,11 +642,7 @@
 
         <div class="controls-col text-settings-col">
           <div class="ctrl-section-label">— Text Settings —</div>
-          <div class="control-row">
-            <label style="width:80px;flex-shrink:0;font-size:11px;">Color</label>
-            <input type="color" id="text-color" value="#39ff14">
-            <button type="button" class="btn95" id="text-color-diary-btn" style="padding:3px 6px;font-size:10px;flex-shrink:0;white-space:nowrap;" title="Pick from Color Diary">Diary</button>
-          </div>
+          <input type="color" id="text-color" value="#39ff14" hidden>
           <div class="control-row text-layer-add-row">
             <button type="button" class="btn95 text-layer-add-btn" id="text-layer-add-btn" title="Add text layer">+</button>
           </div>
@@ -2302,6 +2313,22 @@
         ensureSingleTextLayerSelectedAndSynced(layer.id);
       });
 
+      const colorBtn = document.createElement('button');
+      colorBtn.type = 'button';
+      colorBtn.className = 'btn95 text-layer-icon-btn text-layer-color-btn';
+      colorBtn.style.setProperty('--swatch', layer.color);
+      colorBtn.title = 'Color for ' + layer.label + ' (opens Color Diary)';
+      colorBtn.setAttribute('aria-label', colorBtn.title);
+      colorBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        openDiary(hex => {
+          layer.color = hex;
+          if (layer.id === selectedTextLayerId && $('text-color')) $('text-color').value = hex;
+          renderTextLayerList();
+          scheduleRender();
+        });
+      });
+
       const hideBtn = document.createElement('button');
       hideBtn.type = 'button';
       hideBtn.className = 'btn95 text-layer-icon-btn';
@@ -2346,6 +2373,7 @@
       row.appendChild(fontSelect);
       row.appendChild(textInput);
       row.appendChild(blendSelect);
+      row.appendChild(colorBtn);
       row.appendChild(deleteBtn);
       container.appendChild(row);
     });
@@ -4060,14 +4088,6 @@
     $('text-layer-add-btn').addEventListener('click', addTextLayer);
     $('text-color').addEventListener('input',    ()=>{ syncSelectedTextLayerFromControls(); scheduleRender(); });
 
-    // The Diary button next to the text color opens the shared Color Diary as its picker.
-    $('text-color-diary-btn').addEventListener('click', e => {
-      e.stopPropagation();
-      openDiary(hex => {
-        $('text-color').value = hex;
-        $('text-color').dispatchEvent(new Event('input'));
-      });
-    });
     ['text-size','text-scale-x','text-scale-y','text-rotation','text-opacity',...TEXT_DISTORT_IDS].forEach(id=>{
       $(id).addEventListener('input', ()=>{ syncSelectedTextLayerFromControls(); });
     });

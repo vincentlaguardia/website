@@ -498,6 +498,8 @@
   .layer-dd-name{ flex:1 1 auto; text-align:left; padding:2px 8px; min-height:22px; }
   .layer-dd-name.active{ font-weight:bold; box-shadow:inset 1px 1px 0 #404040; }
   .layer-dd-mini{ width:22px; min-width:22px; height:22px; min-height:22px; padding:0; line-height:1; font-size:13px; }
+  .layer-dd-add-row{ display:flex; }
+  .layer-dd-add-row > .dropdown-item{ flex:1 1 0; }
   .layer-dd-add{ margin-top:2px; border-top:1px solid var(--shadow); cursor:pointer; }
   .layer-dd .text-layer-blend-select{ flex:0 0 84px; min-width:70px; }
   input[type=color] {
@@ -2788,6 +2790,7 @@
 
   // ---------- Layer dropdowns (Label / Jacket / TEXT / FX) ----------
   const PAPER_ICON = n => '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z" fill="#fff" stroke="#000"/><path d="M9.5 1.5v3h3" fill="#dfdfdf" stroke="#000"/><text x="8" y="12.6" text-anchor="middle" font-size="' + (n >= 10 ? 6 : 7.5) + '" font-family="Arial,sans-serif" font-weight="bold" fill="#000">' + n + '</text></svg>';
+  const FX_ICON = n => '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8l1.6 3.4 3.2-2-.7 3.8 3.7.4-2.6 2.7 2.4 2.9-3.6-.1.4 3.5-3-2-2.2 2.9-1.4-3.4-3.5.9 1.3-3.3L.8 7.4l3.6-.8-.9-3.5 3 1.7z" fill="#ffd84a" stroke="#000" stroke-linejoin="round"/><text x="8" y="10.6" text-anchor="middle" font-size="' + (n >= 10 ? 5.5 : 7) + '" font-family="Arial,sans-serif" font-weight="bold" fill="#000">' + n + '</text></svg>';
   let openLayerMenu = null;
 
   // Swipe a layer row left to delete it (all layer dropdowns share these rows).
@@ -2840,11 +2843,11 @@
     return b;
   }
 
-  function makeLayerIcon(n, label, active, onClick) {
+  function makeLayerIcon(n, label, active, onClick, iconFn = PAPER_ICON) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'text-layer-select layer-dd-icon' + (active ? ' active' : '');
-    b.innerHTML = PAPER_ICON(n);
+    b.innerHTML = iconFn(n);
     b.title = label;
     b.setAttribute('aria-label', label);
     b.addEventListener('click', onClick);
@@ -2876,12 +2879,23 @@
     fxLayers.slice().reverse().forEach(layer => {
       const row = document.createElement('div');
       row.className = 'layer-dd-row' + (layer.enabled ? ' on' : '');
-      const sel = document.createElement('button');
-      sel.type = 'button';
-      sel.className = 'btn95 layer-dd-name' + (layer.id === selectedFxId ? ' active' : '');
-      sel.textContent = layer.name;
-      sel.addEventListener('click', () => { selectFxLayer(layer.id); setEditMode('fx'); renderLayerMenus(); });
+      const idx = fxLayers.indexOf(layer);
+      const icon = makeLayerIcon(idx + 1, 'Edit ' + layer.name, layer.id === selectedFxId && !document.body.classList.contains('mobile-text-mode'), () => {
+        selectFxLayer(layer.id); setEditMode('fx'); renderLayerMenus();
+      }, FX_ICON);
       const toggle = makeLayerToggle(layer.enabled, layer.name, () => { layer.enabled = !layer.enabled; renderLayerMenus(); scheduleRender(); });
+      const opacity = makeLayerSlider(layer.opacity, 'Opacity for ' + layer.name, v => { layer.opacity = v; scheduleRender(); });
+      const blend = document.createElement('select');
+      blend.className = 'text-layer-blend-select';
+      blend.title = 'Type for ' + layer.name;
+      syncSelectOptionsFromTemplate(blend, 'text-blend', layer.blendMode);
+      blend.addEventListener('change', () => { layer.blendMode = blend.value; scheduleRender(); });
+      const dup = document.createElement('button');
+      dup.type = 'button';
+      dup.className = 'btn95 layer-dd-mini';
+      dup.textContent = '\u29C9';
+      dup.title = 'Duplicate ' + layer.name;
+      dup.addEventListener('click', () => { duplicateFxLayer(layer.id); renderLayerMenus(); });
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'btn95 layer-dd-mini';
@@ -2889,7 +2903,8 @@
       del.title = 'Delete ' + layer.name;
       del.disabled = fxLayers.length === 1;
       del.addEventListener('click', () => { deleteFxLayer(layer.id); renderLayerMenus(); });
-      row.append(sel, toggle, del);
+      row.append(icon, toggle, opacity, blend, dup, del);
+      attachSwipeToDelete(row, () => fxLayers.length > 1, () => { deleteFxLayer(layer.id); renderLayerMenus(); });
       menu.appendChild(row);
     });
   }
@@ -2949,16 +2964,18 @@
       attachSwipeToDelete(row, () => textLayers.length > 1, () => deleteTextLayer(layer.id));
       menu.appendChild(row);
     });
+    const addRow = document.createElement('div');
+    addRow.className = 'layer-dd-add layer-dd-add-row';
     const add = document.createElement('div');
-    add.className = 'dropdown-item layer-dd-add';
+    add.className = 'dropdown-item';
     add.textContent = '+ Add text layer';
     add.addEventListener('click', () => { addTextLayer(); setEditMode('text'); renderLayerMenus(); });
-    menu.appendChild(add);
     const addFx = document.createElement('div');
-    addFx.className = 'dropdown-item layer-dd-add';
+    addFx.className = 'dropdown-item';
     addFx.textContent = '+ Add FX layer';
     addFx.addEventListener('click', () => { addFxLayer(); setEditMode('fx'); renderLayerMenus(); });
-    menu.appendChild(addFx);
+    addRow.append(add, addFx);
+    menu.appendChild(addRow);
   }
 
   function renderLayerMenus() {
@@ -3882,7 +3899,7 @@
   // saved copy of their controls (snap) and render options (opts). Each page stacks its enabled layers in order.
   let fxLayers = [], selectedFxId = null, nextFxNumber = 1, fxUid = 0;
   let defaultSnap = null, neutralOpts = null;
-  function newFxLayer(){ return { id: 'fx' + (++fxUid), name: 'FX ' + (nextFxNumber++), enabled: true, snap: null, opts: null }; }
+  function newFxLayer(){ return { id: 'fx' + (++fxUid), name: 'FX ' + (nextFxNumber++), enabled: true, opacity: 100, blendMode: 'normal', snap: null, opts: null }; }
   function resetFxLayers(){
     nextFxNumber = 1;
     fxLayers = [newFxLayer()];
@@ -3911,6 +3928,14 @@
     commitFx();
     scheduleRender();
   }
+  function duplicateFxLayer(id){
+    commitFx();
+    const i = fxLayers.findIndex(x => x.id === id);
+    if(i < 0) return;
+    const src = fxLayers[i], copy = { ...newFxLayer(), enabled: true, opacity: src.opacity, blendMode: src.blendMode, snap: src.snap, opts: src.opts };
+    fxLayers.splice(i + 1, 0, copy);
+    selectFxLayer(copy.id);
+  }
   function deleteFxLayer(id){
     if(fxLayers.length < 2) return;
     const i = fxLayers.findIndex(x => x.id === id);
@@ -3926,17 +3951,30 @@
   // Render options for each stage of a page: its enabled FX layers, with the page's text on the last one.
   function stagesOf(key){
     const live = key === stateKey || !states[key];
-    const layers = live ? fxLayers.map(l => l.id === selectedFxId ? { enabled: l.enabled, opts: fxOpts() } : l) : states[key].fxLayers;
+    const layers = live ? fxLayers.map(l => l.id === selectedFxId ? { ...l, opts: fxOpts() } : l) : states[key].fxLayers;
     const text = live ? textLayers : states[key].textLayers;
-    let list = layers.filter(l => l.enabled && l.opts).map(l => l.opts);
-    if(!list.length) list = [neutralOpts];
-    return list.map((o, i) => ({ ...o, text: i === list.length - 1 ? text : null }));
+    let list = layers.filter(l => l.enabled && l.opts);
+    if(!list.length) list = [{ opts: neutralOpts, opacity: 100, blendMode: 'normal' }];
+    return list.map((l, i) => ({ ...l.opts, text: i === list.length - 1 ? text : null, fxOpacity: l.opacity, fxBlend: l.blendMode }));
   }
+  const FX_BLEND_OPS = { additive: 'lighter', subtractive: 'difference', exclusion: 'exclusion', division: 'color-dodge' };
   function runChain(src, dest, list, extra){
     let cur = src;
     list.forEach((o, i) => {
       const out = i === list.length - 1 ? dest : document.createElement('canvas');
       renderToCanvas(cur, out, { ...o, ...extra });
+      const op = FX_BLEND_OPS[o.fxBlend];
+      if(o.fxOpacity < 100 || op){
+        const mix = document.createElement('canvas');
+        mix.width = cur.width; mix.height = cur.height;
+        const mc = mix.getContext('2d');
+        mc.drawImage(cur, 0, 0);
+        mc.globalAlpha = o.fxOpacity / 100;
+        if(op) mc.globalCompositeOperation = op;
+        mc.drawImage(out, 0, 0);
+        out.width = mix.width; out.height = mix.height;
+        out.getContext('2d').drawImage(mix, 0, 0);
+      }
       cur = out;
     });
   }

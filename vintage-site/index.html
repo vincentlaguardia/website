@@ -53,17 +53,23 @@
     display: flex; align-items: center; justify-content: center;
     z-index: 9999;
   }
-  #login-box {
+  #login-box, #ban-box {
     width: 300px;
     padding-bottom: 10px;
   }
-  #login-box .titlebar {
+  #ban-overlay {
+    position: fixed; inset: 0; z-index: 2147483647;
+    background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center;
+  }
+  #ban-box { background: #c0c0c0; width: min(320px, 92vw); }
+  #ban-box p { margin: 0 0 8px 0; line-height: 1.4; }
+  #login-box .titlebar, #ban-box .titlebar {
     height: 20px;
     background: linear-gradient(90deg, var(--acc-dark), var(--acc-light) 90%);
     color: #fff; font-weight: bold; font-size: 12px;
     display: flex; align-items: center; padding: 0 4px;
   }
-  #login-box .titlebar .x {
+  #login-box .titlebar .x, #ban-box .titlebar .x {
     margin-left: auto; width: 16px; height: 14px; text-align: center;
     line-height: 14px; font-family: monospace; font-weight: bold; cursor: default;
   }
@@ -1015,7 +1021,7 @@
       </svg>
       <div id="login-fields">
         <p>This site is private. Enter the password to continue.</p>
-        <select id="password-input" autofocus><option value="">Select a password...</option><option value="Daniel Day-Lewis">Daniel Day-Lewis</option><option value="Brendan Fraser">Brendan Fraser</option><option value="Cillian Murphy">Cillian Murphy</option><option value="Tilda Swinton">Tilda Swinton</option><option value="Carrie-Anne Moss">Carrie-Anne Moss</option><option value="Samuel L. Jackson">Samuel L. Jackson</option><option value="Charlize Theron">Charlize Theron</option><option value="Tom Hanks">Tom Hanks</option><option value="Parker Posey">Parker Posey</option><option value="Vincent Price">Vincent Price</option></select>
+        <select id="password-input" autofocus><option value="">Select a password...</option><option value="Daniel Day-Lewis">Daniel Day-Lewis</option><option value="Brendan Fraser">Brendan Fraser</option><option value="Cillian Murphy">Cillian Murphy</option><option value="Tilda Swinton">Tilda Swinton</option><option value="Carrie-Anne Moss">Carrie-Anne Moss</option><option value="Samuel L. Jackson">Samuel L. Jackson</option><option value="Meryl Streep">Meryl Streep</option><option value="Tom Cruise">Tom Cruise</option><option value="Parker Posey">Parker Posey</option><option value="Vincent Price">Vincent Price</option></select>
         <div id="login-error"></div>
         <div id="login-hint-text"></div>
       </div>
@@ -9407,33 +9413,33 @@ document.getElementById('menu-mycomputer').addEventListener('click', () => {
 /* ---------- login ---------- */
 let loginInProgress = false;
 const BAN_KEY = 'site-banned';
-const BANNED_GUESS = 'Daniel Day-Lewis';
+const BANNED_GUESS = 'Meryl Streep';
 // Static site: the ban is remembered in this browser (localStorage + cookie), not by IP address.
 function isBanned() {
   try { if (localStorage.getItem(BAN_KEY)) return true; } catch (e) {}
   return document.cookie.split('; ').some(c => c.indexOf(BAN_KEY + '=') === 0);
 }
-function showBanPopup() {
+function showBanPopup(returning) {
   if (document.getElementById('ban-overlay')) return;
   const o = document.createElement('div');
   o.id = 'ban-overlay';
-  o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;';
-  o.innerHTML = '<div class="bevel-out" style="background:#c0c0c0;width:min(320px,90vw);color:#000;font-family:inherit;">'
-    + '<div style="background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-weight:bold;padding:3px 6px;">Access Denied</div>'
-    + '<div style="display:flex;gap:12px;align-items:center;padding:16px;">'
-    + '<svg width="32" height="32" viewBox="0 0 32 32" style="flex:none"><circle cx="16" cy="16" r="14" fill="#c00" stroke="#000"/><path d="M9 9l14 14M23 9L9 23" stroke="#fff" stroke-width="4"/></svg>'
-    + '<div style="font-size:13px;">I completely disagree. You have been banned.</div></div></div>';
+  const msg = returning
+    ? '<p>Your IP address has been permanently banned from accessing this website.</p>'
+    : '<p>I completely disagree.</p><p>Your IP address has been logged and you have been permanently banned from accessing this website.</p>';
+  o.innerHTML = '<div id="ban-box" class="bevel-out"><div class="titlebar"><span>Access Denied</span><span class="x">&times;</span></div>'
+    + '<div id="login-body"><svg width="32" height="32" viewBox="0 0 32 32" style="flex:none;margin-top:4px"><circle cx="16" cy="16" r="14" fill="#c00" stroke="#000"/><path d="M9 9l14 14M23 9L9 23" stroke="#fff" stroke-width="4"/></svg>'
+    + '<div id="login-fields">' + msg + '</div></div></div>';
   document.body.appendChild(o);
 }
 function banUser() {
   try { localStorage.setItem(BAN_KEY, '1'); } catch (e) {}
   document.cookie = BAN_KEY + '=1; max-age=315360000; path=/; SameSite=Lax';
-  showBanPopup();
+  showBanPopup(false);
 }
-if (isBanned()) showBanPopup();
+if (isBanned()) showBanPopup(true);
 async function tryLogin() {
   if (loginInProgress) return;
-  if (isBanned()) { showBanPopup(); return; }
+  if (isBanned()) { showBanPopup(true); return; }
   const input = document.getElementById('password-input');
   const err = document.getElementById('login-error');
   if (input.value === BANNED_GUESS) { banUser(); return; }

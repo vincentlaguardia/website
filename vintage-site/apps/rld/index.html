@@ -172,11 +172,16 @@
     background-size:16px 16px; background-position:0 0,8px 8px;
   }
   body.combined-mode .canvas-panel.checker{ background:#1f1f1e; background-image:none; }
-  body.combined-mode .controls-panel,
-  body.combined-mode .mode-btn,
+  body.combined-mode #mode-fx-btn,
   body.combined-mode #btn-randomize,
-  body.combined-mode #btn-reset{ display:none; }
-  body.combined-mode #preview-canvas{ pointer-events:none; width:100%; height:100%; max-width:none; max-height:none; transform:none !important; }
+  body.combined-mode #btn-reset,
+  body.combined-mode .text-layer-follow-btn,
+  body.combined-mode .follow-panel{ display:none; }
+  /* Both page edits only text; the FX columns stay hidden. */
+  html body.combined-mode .controls-col:not(.text-settings-col){ display:none; }
+  html body.combined-mode .text-settings-col{ display:block; }
+  body.text-locked .layer-dd[data-kind=text]{ display:none; }
+  body.combined-mode #preview-canvas{ width:100%; height:100%; max-width:none; max-height:none; transform:none !important; }
 
   .main-area{ display:flex; flex-direction:row; gap:8px; padding:8px; flex:1; min-height:0; overflow:auto; }
   .canvas-panel{
@@ -459,7 +464,6 @@
   .layer-dd-mini{ width:22px; min-width:22px; height:22px; min-height:22px; padding:0; line-height:1; font-size:13px; }
   .layer-dd-add{ margin-top:2px; border-top:1px solid var(--shadow); cursor:pointer; }
   .layer-dd .text-layer-blend-select{ flex:0 0 84px; min-width:70px; }
-  body.combined-mode .layer-dd[data-kind=text]{ display:none; }
   input[type=color] {
     flex:1; height:28px; min-height:28px; padding:1px 2px; border:none; cursor:pointer;
     background:#fff;
@@ -2943,6 +2947,7 @@
 
   // Toggle text follow for one layer; enabling it opens the settings and starts point placement.
   function toggleLayerFollow(layerId) {
+    if (docMode === 'combined') return;
     const layer = getTextLayerById(layerId);
     if (!layer) return;
     selectAndSyncTextLayer(layerId);
@@ -3245,6 +3250,7 @@
   }
 
   function getTextLayoutHit(x, y) {
+    if (textEditLocked()) return null;
     const layouts = getCachedPreviewTextLayouts();
     for (let i = layouts.length - 1; i >= 0; i--) {
       if (isPointInTextLayout(layouts[i].layout, x, y)) return layouts[i];
@@ -3264,6 +3270,9 @@
       txtgrain: layer.effectActive.txtgrain ? layer.distort.txtgrain : 0
     };
   }
+
+  // With "Design as unit" on, text is edited only on the Both page.
+  function textEditLocked() { return unitMode && docMode !== 'combined'; }
 
   function updateTextDragCursor(clientX, clientY) {
     if (textDragState.active) return;
@@ -3747,7 +3756,54 @@
       drawTextOverlay(dctx, w, h, layer, getActiveTextDistort(layer));
       drawFollowLine(dctx, w, h, layer);
     });
+    if(!renderBaseOnly) drawSharedText(dctx, w, h);
     applyLabelMask(dctx, w, h);
+  }
+
+  // Text placed on the Both page lives in jacket space and is shown (cropped) on the Jacket and Label pages.
+  let sharedText = null;
+  let renderBaseOnly = false;
+  function ensureSharedText(){
+    if(sharedText) return;
+    const saved = nextTextLayerNumber;
+    nextTextLayerNumber = 1;
+    const layer = createTextLayer();
+    sharedText = { layers:[layer], selectedId:layer.id, selectedIds:new Set([layer.id]), next:nextTextLayerNumber };
+    nextTextLayerNumber = saved;
+  }
+  function captureSharedText(){
+    ensureSharedText();
+    sharedText.layers = textLayers;
+    sharedText.selectedId = selectedTextLayerId;
+    sharedText.selectedIds = new Set(selectedTextLayerIds);
+    sharedText.next = nextTextLayerNumber;
+  }
+  function installSharedText(){
+    ensureSharedText();
+    textLayers = sharedText.layers;
+    selectedTextLayerId = sharedText.selectedId;
+    selectedTextLayerIds = new Set(sharedText.selectedIds);
+    nextTextLayerNumber = sharedText.next;
+    renderTextLayerList();
+    syncTextControlsFromSelectedLayer();
+  }
+  // The label shows the central 4" of the 12.375" jacket space.
+  const LABEL_SPAN = 4 / 12.375;
+  function toLabelSpace(layer){
+    const m = v => 50 + (v - 50) / LABEL_SPAN;
+    const f = layer.follow;
+    return { ...layer, x:m(layer.x), y:m(layer.y), fontSize:layer.fontSize / LABEL_SPAN,
+      follow:{ ...f, lineWeight:(f.lineWeight || 2) / LABEL_SPAN, points:f.points.map(pt => ({ x:m(pt.x), y:m(pt.y) })) } };
+  }
+  function drawSharedText(ctx, w, h){
+    if(!sharedText || (docMode !== 'sleeve' && docMode !== 'label')) return;
+    // In unit mode the label is baked from the jacket render, which already carries this text.
+    if(docMode === 'label' && unitMode) return;
+    sharedText.layers.forEach(layer => {
+      const l = docMode === 'label' ? toLabelSpace(layer) : layer;
+      drawTextOverlay(ctx, w, h, l, getActiveTextDistort(l));
+      drawFollowLine(ctx, w, h, l);
+    });
   }
 
   // 12" record label: 4" (101.6 mm) disc with a 7.24 mm spindle hole.
@@ -3759,6 +3815,7 @@
   let unitMode = false;
   let docMode = 'label';
   function applyLabelMask(ctx, w, h){
+    if(renderBaseOnly) return;
     const r = Math.min(w,h)/2;
     ctx.save();
     if(docMode === 'sleeve'){
@@ -3944,6 +4001,7 @@
   function doRender(){
     ensurePointCloudDepth();
     if(docMode === 'combined'){
+      syncSharedText();
       paintCombinedPreview();
       return;
     }
@@ -4674,29 +4732,62 @@
     c.fillStyle = g; c.fillRect(cx-lr, cy-lr, lr*2, lr*2);
     c.restore();
   }
-  let combinedParts = null;
+  let combinedParts = null, combinedBase = null, combinedLayout = null, combinedTextSig = '', fontEpoch = 0;
   let spinOffset = 0;
   // Rolling angle at a slide fraction: distance travelled (1.1 sleeve widths) over the vinyl radius.
   const rollAngle = slide => slide * 1.1 / (12 / 12.375 / 2);
+  function sharedSig(){ return fontEpoch + JSON.stringify(sharedText.layers); }
+  function composeCombinedPart(mode){
+    const base = combinedBase[mode];
+    const c = document.createElement('canvas');
+    c.width = base.width; c.height = base.height;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(base, 0, 0);
+    const prev = docMode;
+    docMode = mode;
+    try{ drawSharedText(ctx, c.width, c.height); applyLabelMask(ctx, c.width, c.height); }
+    finally{ docMode = prev; }
+    return c;
+  }
+  function composeCombinedParts(keepShadow){
+    const shadow = keepShadow && combinedParts ? combinedParts.shadow : randomShadowStyle();
+    const sl = composeCombinedPart('sleeve');
+    let lab;
+    if(unitMode){
+      const L = Math.round(sl.width * 4 / 12.375);
+      lab = document.createElement('canvas');
+      lab.width = lab.height = L;
+      const lc = lab.getContext('2d');
+      lc.drawImage(sl, (sl.width - L)/2, (sl.height - L)/2, L, L, 0, 0, L, L);
+      lc.globalCompositeOperation = 'destination-in';
+      lc.beginPath();
+      lc.arc(L/2, L/2, L/2, 0, Math.PI*2);
+      lc.arc(L/2, L/2, L/2 * LABEL_HOLE_RATIO, 0, Math.PI*2, true);
+      lc.fill('evenodd');
+    } else {
+      lab = composeCombinedPart('label');
+    }
+    combinedParts = { label: lab, sleeve: sl, shadow };
+    combinedTextSig = sharedSig();
+  }
+  // Re-composite when the Both page's text changed; the rendered jacket/label artwork is reused.
+  function syncSharedText(){
+    if(!combinedBase || !combinedParts) return;
+    captureSharedText();
+    if(sharedSig() === combinedTextSig) return;
+    composeCombinedParts(true);
+    buildCombined(true);
+  }
   function buildCombined(reuse){
     if(!reuse || !combinedParts){
-      if(unitMode){
-        const sl = renderDocOutput('sleeve');
-        const L = Math.round(sl.width * 4 / 12.375);
-        const lab = document.createElement('canvas');
-        lab.width = lab.height = L;
-        const lc = lab.getContext('2d');
-        lc.drawImage(sl, (sl.width - L)/2, (sl.height - L)/2, L, L, 0, 0, L, L);
-        lc.globalCompositeOperation = 'destination-in';
-        lc.beginPath();
-        lc.arc(L/2, L/2, L/2, 0, Math.PI*2);
-        lc.arc(L/2, L/2, L/2 * LABEL_HOLE_RATIO, 0, Math.PI*2, true);
-        lc.fill('evenodd');
-        combinedParts = { label: lab, sleeve: sl, shadow: randomShadowStyle() };
-      } else {
-        combinedParts = { label: renderDocOutput('label'), sleeve: renderDocOutput('sleeve'), shadow: randomShadowStyle() };
-      }
+      ensureSharedText();
+      renderBaseOnly = true;
+      try{
+        combinedBase = { sleeve: renderDocOutput('sleeve') };
+        if(!unitMode) combinedBase.label = renderDocOutput('label');
+      } finally { renderBaseOnly = false; }
       docMode = 'combined';
+      composeCombinedParts(false);
     }
     const label = combinedParts.label, sleeve = combinedParts.sleeve;
     const S = Math.min(1600, Math.max(sleeve.width, 600));
@@ -4945,10 +5036,26 @@
     const k = Math.min(pw*0.9/layoutW, ph*0.62/S) * zoom;
     const x0 = Math.round((pw - layoutW*k)/2);
     const shelfTop = Math.round(Math.min(ph*0.85, ph/2 + S*k/2 + S*k*0.06));
+    combinedLayout = { x0, top: shelfTop - S*k, side: S*k };
     paintShelfScene(previewCanvas.getContext('2d'), pw, ph, lastScene, S, k, x0, shelfTop, 0);
+  }
+  // TEXT is the only editing mode on the Both page; the previous mode returns when leaving it.
+  let textModeBeforeBoth = null;
+  function setTextMode(on){
+    document.body.classList.toggle('mobile-text-mode', on);
+    $('mode-text-btn').classList.toggle('active', on);
+    $('mode-fx-btn').classList.toggle('active', !on);
+  }
+  function applyTextLock(){
+    const locked = textEditLocked();
+    document.body.classList.toggle('text-locked', locked);
+    if(locked) setTextMode(false);
+    closeLayerMenus();
   }
   function switchDoc(mode){
     if(mode === docMode) return;
+    const leavingBoth = docMode === 'combined';
+    if(leavingBoth) captureSharedText();
     if(docMode !== 'combined') parkedDocs[docMode] = snapshotDoc();
     // In unit mode the label page always reflects the current unit design.
     if(mode === 'label' && unitMode) bakeUnitIntoLabel();
@@ -4963,6 +5070,13 @@
       loadDefaultImage();
     }
     docMode = mode;
+    if(mode === 'combined'){
+      installSharedText();
+      textModeBeforeBoth = document.body.classList.contains('mobile-text-mode');
+      setTextMode(true);
+    } else if(leavingBoth){
+      setTextMode(!!textModeBeforeBoth);
+    }
     ['label','sleeve','combined'].forEach(m=>{
       const t = $('tab-' + m);
       t.classList.toggle('active', m === mode);
@@ -4978,6 +5092,7 @@
     $('canvas-panel').classList.add('checker');
     document.body.classList.toggle('label-doc', mode === 'label');
     if(mode === 'combined') $('status-dims').textContent = combinedCanvas.width+' × '+combinedCanvas.height+' px';
+    applyTextLock();
     scheduleRender();
   }
 
@@ -5298,9 +5413,11 @@
       btn.classList.toggle('active', unitMode);
       btn.setAttribute('aria-pressed', String(unitMode));
       $('tab-label').title = unitMode ? 'The label is cropped from the unit design; changes here are replaced by the unit design when you return' : '';
+      $('tab-sleeve').title = unitMode ? 'Text is edited on the Both page while Design as unit is on' : '';
       combinedParts = null;
       if(unitMode && docMode === 'combined') switchDoc('sleeve');
       else{
+        applyTextLock();
         $('sleeve-hole').hidden = docMode !== 'sleeve' || unitMode;
         $('unit-btn').hidden = !(docMode === 'combined' || (docMode === 'sleeve' && unitMode));
         scheduleRender();
@@ -5331,6 +5448,51 @@
       if(docMode === 'combined'){ buildCombined(true); scheduleRender(); }
     });
     $('slide-slider').addEventListener('input', ()=>{ if(docMode === 'combined'){ buildCombined(true); scheduleRender(); } });
+    // Both page: drag text in jacket space; the single-page handlers don't apply there.
+    const bothDrag = { id:null, layer:null, ox:0, oy:0 };
+    const bothPoint = e=>{
+      const p = clientToPreviewCoords(e.clientX, e.clientY);
+      return p && combinedLayout ? { x:p.x - combinedLayout.x0, y:p.y - combinedLayout.top } : null;
+    };
+    const bothHit = pt=>{
+      const side = combinedLayout.side;
+      for(let i = textLayers.length - 1; i >= 0; i--){
+        const box = getTextLayerLayoutBox(textLayers[i], side, side);
+        if(box && isPointInTextLayout(box, pt.x, pt.y)) return { layer:textLayers[i], box };
+      }
+      return null;
+    };
+    ['pointerdown','pointermove','pointerup','pointercancel','click','contextmenu'].forEach(type=>{
+      previewCanvas.addEventListener(type, e=>{
+        if(docMode !== 'combined') return;
+        e.stopImmediatePropagation();
+        const pt = bothPoint(e);
+        if(type === 'pointerdown'){
+          if(e.button !== 0 || !pt) return;
+          const hit = bothHit(pt);
+          if(!hit) return;
+          selectAndSyncTextLayer(hit.layer.id);
+          Object.assign(bothDrag, { id:e.pointerId, layer:hit.layer, ox:hit.box.px - pt.x, oy:hit.box.py - pt.y });
+          try{ previewCanvas.setPointerCapture(e.pointerId); } catch(_){}
+          e.preventDefault();
+        } else if(type === 'pointermove'){
+          if(bothDrag.id === e.pointerId && pt){
+            const side = combinedLayout.side;
+            bothDrag.layer.x = clamp(Math.round((pt.x + bothDrag.ox) / side * 100), 0, 100);
+            bothDrag.layer.y = clamp(Math.round((pt.y + bothDrag.oy) / side * 100), 0, 100);
+            syncTextControlsFromSelectedLayer();
+            scheduleRender();
+          } else if(bothDrag.id === null){
+            previewCanvas.style.cursor = pt && bothHit(pt) ? 'move' : '';
+          }
+        } else if(type === 'pointerup' || type === 'pointercancel'){
+          if(bothDrag.id === e.pointerId) bothDrag.id = null;
+        }
+      }, true);
+    });
+    if(document.fonts && document.fonts.addEventListener){
+      document.fonts.addEventListener('loadingdone', ()=>{ fontEpoch++; if(docMode === 'combined') scheduleRender(); });
+    }
     ['text','fx'].forEach(mode=>{
       $('mode-' + mode + '-btn').addEventListener('click', ()=>{
         const wasText = document.body.classList.contains('mobile-text-mode');

@@ -162,7 +162,8 @@
   .quick-tools .shift-control{ display:flex; align-items:center; gap:6px; }
   /* Same look as the tab buttons. */
   .quick-tools .btn95{ font-size:11px; padding:3px 8px; color:#3b1c54; border:2px outset #fff; box-shadow:none; background:#c0c0c0; white-space:nowrap; min-width:0; }
-  .quick-tools .btn95.active{ font-weight:bold; border-style:inset; }
+  .quick-tools .btn95.active, #color-btn.active{ font-weight:bold; border-style:inset; }
+  .doc-tabs #color-btn{ font-size:11px; padding:3px 12px; color:#3b1c54; border:2px outset #fff; box-shadow:none; background:#c0c0c0; white-space:nowrap; min-width:0; margin-left:6px; flex-shrink:0; }
   .quick-tools .file-dd{ margin-left:0; }
   .quick-tools .file-dd-menu{ position:fixed; top:auto; right:auto; }
   .doc-tabs > #unit-btn{ margin-left:4px; white-space:nowrap; }
@@ -178,6 +179,18 @@
   .doc-tabs > .layer-dd[data-kind="text"]{ margin-right:10px; }
   .doc-tabs .mode-btn.active{ background:#5a2d80; color:#fff; }
   .doc-tab.active{ font-weight:bold; padding-top:5px; position:relative; z-index:1; }
+  /* Toolbar order: File, Photo, Reset, FX, TEXT, Both, Unit, Jacket, Label, Color, +, - */
+  html body .doc-tabs > #file-dd, html body .doc-tabs .quick-tools > #file-dd{ order:1; }
+  html body .doc-tabs #btn-load{ order:2; }
+  html body .doc-tabs #btn-reset{ order:3; }
+  html body .doc-tabs #mode-fx-btn{ order:4; }
+  html body .doc-tabs > .layer-dd[data-kind="text"]{ order:5; margin-right:4px; }
+  html body .doc-tabs > #tab-combined{ order:6; }
+  html body .doc-tabs > #unit-btn{ order:7; }
+  html body .doc-tabs > .layer-dd[data-kind="sleeve"]{ order:8; }
+  html body .doc-tabs > .layer-dd[data-kind="label"]{ order:9; }
+  html body .doc-tabs #color-btn{ order:10; }
+  html body .doc-tabs > .zoom-control{ order:11; }
 
   .zoom-control[hidden]{ display:none; }
   .bg-select{ font:inherit; font-size:12px; height:26px; min-width:0; max-width:90px; }
@@ -341,6 +354,18 @@
     .controls-col{ flex:0 0 auto; }
   }
 
+  .color-modal{ width:260px; }
+  .color-body{ padding:10px; display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .color-body .slider-row{ display:flex; align-items:center; gap:8px; width:200px; font-size:11px; }
+  .color-body .slider-row span{ width:62px; flex:0 0 auto; }
+  .color-body .slider-row input{ flex:1; min-width:0; }
+  #wheel-wrap{ position:relative; width:200px; height:200px; touch-action:none; }
+  #wheel{ width:200px; height:200px; display:block; border-radius:50%; }
+  #wheel-dot{ position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #000; pointer-events:none; }
+  .color-body .picker-row{ display:flex; align-items:center; gap:8px; width:200px; }
+  #wheel-preview{ width:36px; height:28px; border:1px solid #000; flex:0 0 auto; }
+  #wheel-hex{ font-weight:bold; flex:1; }
+  .color-actions{ flex-wrap:wrap; padding:0 10px 12px; }
   .modal-overlay{ display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); align-items:center; justify-content:center; z-index:100; }
   .modal-overlay.show{ display:flex; }
   .window.modal{ width:360px; }
@@ -542,8 +567,6 @@
 
     <div class="toolbar">
       <button class="btn95" id="btn-randomize">Randomize</button>
-      <button type="button" class="btn95" id="label-pick" title="Pick a blank label color from your Color Diary">Label color</button>
-      <input type="color" id="blank-color" value="#ffffff" hidden>
       <button type="button" class="btn95" id="sleeve-hole" aria-pressed="true" title="Toggle the die-cut center hole" hidden>Hole: Yes</button>
       <div class="zoom-control" id="slide-control" hidden>
         <span>Slide</span>
@@ -554,9 +577,9 @@
       <div class="zoom-control" id="zoom-control">
         <span>Zoom</span>
         <input type="range" id="zoom-slider" aria-label="Zoom" min="25" max="300" step="5" value="90" hidden>
+        <button type="button" class="btn95 zoom-step" id="zoom-in" aria-label="Zoom in">+</button>
         <button type="button" class="btn95 zoom-step" id="zoom-out" aria-label="Zoom out">&minus;</button>
         <span id="zoom-val">90%</span>
-        <button type="button" class="btn95 zoom-step" id="zoom-in" aria-label="Zoom in">+</button>
       </div>
       <input type="file" id="file-input" accept="image/*" hidden>
       <input type="file" id="font-upload-input" accept=".ttf,.otf,.woff,.woff2" hidden>
@@ -597,20 +620,17 @@
       </div>
       <button class="btn95" id="btn-load" title="Upload a photo or take one with the camera">Photo</button>
       <button class="btn95" id="btn-reset">Reset</button>
-      <button type="button" class="btn95" id="sleeve-color" value="#ffffff" title="Blank jacket color: click to switch between white and black" hidden>Jacket: White</button>
-      <button type="button" class="btn95" id="sleeve-pick" title="Pick a blank jacket color from your Color Diary" hidden>Jacket color</button>
-      <div class="shift-control" id="shift-control">
-        <button type="button" class="btn95" id="shift-btn" aria-pressed="false">Color shift</button>
-        <input type="color" id="shift-color" value="#ff4fa3" aria-label="Color shift target" hidden>
-        <input type="range" id="shift-amount" min="0" max="100" step="1" value="60" aria-label="Color shift amount" hidden>
-        <span id="shift-amount-val" hidden>60</span>
-      </div>
+      <input type="hidden" id="sleeve-color" value="#ffffff">
+      <input type="color" id="shift-color" value="#ff4fa3" aria-label="Color shift target" hidden>
+      <input type="range" id="shift-amount" min="0" max="100" step="1" value="60" aria-label="Color shift amount" hidden>
+      <span id="shift-amount-val" hidden>60</span>
     </div>
       <div class="layer-dd" data-kind="label"><button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true" aria-haspopup="true" aria-expanded="false">Label &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <div class="layer-dd" data-kind="sleeve"><button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Jacket &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false">Both</button>
       <button type="button" class="btn95" id="unit-btn" aria-pressed="false" title="Edit the jacket and label together as one design: artwork and text carry through the center hole" hidden>Design as unit</button>
       <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
+      <button type="button" class="btn95" id="color-btn" aria-pressed="false" title="Color the active layer: dye it a solid color or shift it toward a hue">Color</button>
       <div class="layer-dd" data-kind="text"><button class="btn95 mode-btn" id="mode-text-btn" aria-haspopup="true" aria-expanded="false">TEXT &#9662;</button><div class="layer-dd-menu" hidden></div></div>
     </div>
 
@@ -914,6 +934,25 @@
     <span id="status-dims">&mdash; &times; &mdash; px</span>
   </div>
 
+  <div class="modal-overlay" id="color-overlay">
+    <div class="window modal color-modal">
+      <div class="title-bar"><div class="title-bar-text" id="color-title">Color</div></div>
+      <div class="color-body">
+        <div id="wheel-wrap"><canvas id="wheel" width="400" height="400"></canvas><div id="wheel-dot"></div></div>
+        <label class="slider-row"><span>Chroma</span><input type="range" id="wheel-sat" min="0" max="100" value="0" aria-label="Chroma"></label>
+        <label class="slider-row"><span>Brightness</span><input type="range" id="wheel-val" min="0" max="100" value="100" aria-label="Brightness"></label>
+        <label class="slider-row"><span>Shift amt</span><input type="range" id="wheel-amount" min="0" max="100" value="60" aria-label="Shift amount"></label>
+        <div class="picker-row"><div id="wheel-preview"></div><span id="wheel-hex">#ffffff</span></div>
+      </div>
+      <div class="modal-actions color-actions">
+        <button class="btn95" id="color-cancel">Cancel</button>
+        <button class="btn95" id="color-unshift" hidden>Clear shift</button>
+        <button class="btn95" id="color-dye" title="Fill the active layer with this color, fully opaque">Dye</button>
+        <button class="btn95" id="color-shift" title="Pull the layer's hues toward this color">Shift</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="about-overlay">
     <div class="window modal">
       <div class="modal-body">
@@ -980,27 +1019,107 @@
   let shiftOn = false;
   function setShiftOn(on){
     shiftOn = on;
-    const btn = $('shift-btn');
+    const btn = $('color-btn');
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', String(on));
-    ['shift-color','shift-amount','shift-amount-val'].forEach(id=>{ $(id).hidden = !on; });
     updateShiftBtn();
   }
-  // Like the Technochrome button, the button itself becomes the color it's shifting toward.
+  // While a shift is active the Color button shows the color it is shifting toward.
   function updateShiftBtn(){
-    const btn = $('shift-btn'), hex = $('shift-color').value;
+    const btn = $('color-btn'), hex = $('shift-color').value;
     if(!shiftOn){ btn.style.background = ''; btn.style.color = ''; return; }
     const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
     btn.style.background = hex;
     btn.style.color = (r*299 + g*587 + b*114) / 1000 > 140 ? '#000' : '#fff';
   }
-  function pickShiftColor(hex){
+
+  // ---- Color wheel (same picker as the Color Diary app) ----
+  const wheel = $('wheel'), wctx = wheel.getContext('2d');
+  const wpick = { h:0, s:0, v:1 };
+  function hsvToRgb(h, s, v){
+    const f = n => { const k = (n + h/60) % 6; return v - v*s*Math.max(0, Math.min(k, 4-k, 1)); };
+    return [Math.round(f(5)*255), Math.round(f(3)*255), Math.round(f(1)*255)];
+  }
+  function rgbToHsv(r, g, b){
+    r/=255; g/=255; b/=255;
+    const mx = Math.max(r,g,b), mn = Math.min(r,g,b), d = mx - mn;
+    let h = 0;
+    if(d){ h = mx === r ? ((g-b)/d + (g<b?6:0)) : mx === g ? (b-r)/d + 2 : (r-g)/d + 4; h *= 60; }
+    return { h, s: mx ? d/mx : 0, v: mx };
+  }
+  function drawWheel(){
+    const size = wheel.width, rad = size/2;
+    const img = wctx.createImageData(size, size);
+    for(let y = 0; y < size; y++){
+      for(let x = 0; x < size; x++){
+        const dx = x - rad + 0.5, dy = y - rad + 0.5, d = Math.hypot(dx, dy);
+        const i = (y*size + x)*4;
+        if(d > rad){ img.data[i+3] = 0; continue; }
+        const hue = (Math.atan2(dy, dx) * 180/Math.PI + 360) % 360;
+        const c = hsvToRgb(hue, d/rad, wpick.v);
+        img.data[i] = c[0]; img.data[i+1] = c[1]; img.data[i+2] = c[2]; img.data[i+3] = 255;
+      }
+    }
+    wctx.putImageData(img, 0, 0);
+  }
+  function wheelHex(){
+    const c = hsvToRgb(wpick.h, wpick.s, wpick.v);
+    return '#' + c.map(n => n.toString(16).padStart(2,'0')).join('');
+  }
+  function updateWheelUi(){
+    const hex = wheelHex();
+    $('wheel-preview').style.background = hex;
+    $('wheel-hex').textContent = hex;
+    $('wheel-sat').value = Math.round(wpick.s * 100);
+    const ang = wpick.h * Math.PI/180;
+    $('wheel-dot').style.left = (100 + Math.cos(ang) * wpick.s * 100) + 'px';
+    $('wheel-dot').style.top = (100 + Math.sin(ang) * wpick.s * 100) + 'px';
+    return hex;
+  }
+  function wheelPoint(e){
+    const rect = wheel.getBoundingClientRect();
+    const dx = e.clientX - rect.left - rect.width/2, dy = e.clientY - rect.top - rect.height/2;
+    wpick.h = (Math.atan2(dy, dx) * 180/Math.PI + 360) % 360;
+    wpick.s = Math.min(1, Math.hypot(dx, dy) / (rect.width/2));
+    updateWheelUi();
+  }
+  const COLOR_LAYER_NAMES = { label:'Label', sleeve:'Jacket', combined:'Jacket (unit)' };
+  function openColorPicker(){
+    $('color-title').textContent = 'Color: ' + (COLOR_LAYER_NAMES[docMode] || 'Layer');
+    const hex = shiftOn ? $('shift-color').value : (sleeveActive() ? $('sleeve-color').value : '#ffffff');
+    const hsv = rgbToHsv(parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16));
+    wpick.h = hsv.h; wpick.s = hsv.s; wpick.v = hsv.v;
+    $('wheel-val').value = Math.round(wpick.v * 100);
+    $('wheel-amount').value = $('shift-amount').value;
+    $('color-unshift').hidden = !shiftOn;
+    // Dye replaces the layer's artwork, so it is unavailable on the Both page until the jacket is part of the design.
+    $('color-dye').disabled = docMode === 'combined' && !unitMode;
+    $('color-overlay').classList.add('show');
+    drawWheel(); updateWheelUi();
+  }
+  function closeColorPicker(){ $('color-overlay').classList.remove('show'); }
+  let wheelDrag = false;
+  function fillBlank(hex){
+    const c = document.createElement('canvas');
+    c.width = c.height = EXPORT_SIZE;
+    const x = c.getContext('2d');
+    x.fillStyle = hex;
+    x.fillRect(0,0,c.width,c.height);
+    setImage(c, null, { isDefault: false });
+  }
+  // Dye: fill the whole layer with the color, fully opaque.
+  function dyeLayer(hex){
+    if(sleeveActive()) $('sleeve-color').value = hex;
+    fillBlank(hex);
+  }
+  // Shift: pull every pixel's hue toward the chosen color by the shift amount.
+  function shiftLayer(hex, amount){
     $('shift-color').value = hex;
+    $('shift-amount').value = amount;
+    $('shift-amount-val').textContent = amount;
     setShiftOn(true);
-    closeDiary();
     scheduleRender();
   }
-
 
   // Color inputs open the Color Diary as their picker instead of the native popup.
   let pickerTarget = null;
@@ -1035,7 +1154,7 @@
   }
 
   function useDiaryColor(hex){
-    if(!pickerTarget){ pickShiftColor(hex); return; }
+    if(!pickerTarget){ closeDiary(); shiftLayer(hex, $('shift-amount').value); return; }
     const t = pickerTarget;
     t.value = hex;
     pickerTarget = null;
@@ -4637,7 +4756,8 @@
     });
     return { orig, imgLayer, values, active, textLayers, selectedTextLayerId,
       selectedTextLayerIds: new Set(selectedTextLayerIds), nextTextLayerNumber, onboarding: onboardingActive,
-      zoom: $('zoom-slider').value };
+      zoom: $('zoom-slider').value,
+      shift: { on: shiftOn, color: $('shift-color').value, amount: $('shift-amount').value } };
   }
   function restoreDoc(d){
     Object.keys(d.values).forEach(id=>{ const el = $(id); if(el) el.value = d.values[id]; });
@@ -4652,6 +4772,9 @@
     renderTextLayerList();
     syncTextControlsFromSelectedLayer();
     $('zoom-slider').value = d.zoom; setZoom(parseInt(d.zoom,10));
+    const sh = d.shift || { on:false, color:'#ff4fa3', amount:60 };
+    $('shift-color').value = sh.color; $('shift-amount').value = sh.amount; $('shift-amount-val').textContent = sh.amount;
+    setShiftOn(sh.on);
     updateAllSpans();
     setImage(d.orig, null, { isDefault: d.onboarding, layerState: d.imgLayer });
   }
@@ -5119,11 +5242,8 @@
     });
     document.body.classList.toggle('combined-mode', mode === 'combined');
     $('slide-control').hidden = mode !== 'combined';
-    $('sleeve-color').hidden = !(mode === 'sleeve' || (mode === 'combined' && unitMode));
     $('sleeve-hole').hidden = mode !== 'sleeve' || unitMode;
     $('unit-btn').hidden = !(mode === 'combined' || (mode === 'sleeve' && unitMode));
-    $('sleeve-pick').hidden = !(mode === 'sleeve' || (mode === 'combined' && unitMode));
-    $('label-pick').hidden = mode !== 'label';
     $('canvas-panel').classList.add('checker');
     document.body.classList.toggle('label-doc', mode === 'label');
     if(mode === 'combined') $('status-dims').textContent = combinedCanvas.width+' × '+combinedCanvas.height+' px';
@@ -5394,9 +5514,17 @@
     });
     $('btn-randomize').addEventListener('click', ()=>withLocks(randomize));
     $('btn-reset').addEventListener('click', ()=>withLocks(resetAll));
-    $('shift-btn').addEventListener('click', ()=>{ setShiftOn(!shiftOn); scheduleRender(); });
-    $('shift-color').addEventListener('input', ()=>{ updateShiftBtn(); scheduleRender(); });
-    $('shift-amount').addEventListener('input', ()=>{ $('shift-amount-val').textContent = $('shift-amount').value; scheduleRender(); });
+    $('color-btn').addEventListener('click', openColorPicker);
+    $('wheel-wrap').addEventListener('pointerdown', e=>{ wheelDrag = true; $('wheel-wrap').setPointerCapture(e.pointerId); wheelPoint(e); });
+    $('wheel-wrap').addEventListener('pointermove', e=>{ if(wheelDrag) wheelPoint(e); });
+    ['pointerup','pointercancel'].forEach(t=>$('wheel-wrap').addEventListener(t, ()=>{ wheelDrag = false; }));
+    $('wheel-sat').addEventListener('input', ()=>{ wpick.s = $('wheel-sat').value / 100; updateWheelUi(); });
+    $('wheel-val').addEventListener('input', ()=>{ wpick.v = $('wheel-val').value / 100; drawWheel(); updateWheelUi(); });
+    $('color-cancel').addEventListener('click', closeColorPicker);
+    $('color-overlay').addEventListener('pointerdown', e=>{ if(e.target === $('color-overlay')) closeColorPicker(); });
+    $('color-dye').addEventListener('click', ()=>{ dyeLayer(wheelHex()); closeColorPicker(); });
+    $('color-shift').addEventListener('click', ()=>{ shiftLayer(wheelHex(), $('wheel-amount').value); closeColorPicker(); });
+    $('color-unshift').addEventListener('click', ()=>{ setShiftOn(false); scheduleRender(); closeColorPicker(); });
     const fileMenu = $('file-dd-menu');
     const closeFileMenu = ()=>{ fileMenu.hidden = true; $('btn-file').setAttribute('aria-expanded','false'); };
     $('btn-file').addEventListener('click', e=>{
@@ -5416,35 +5544,6 @@
     $('fd-load').addEventListener('click', ()=>{ closeFileMenu(); promptForImageFile(); });
     $('fd-diary').addEventListener('click', ()=>{ closeFileMenu(); openDiary(); });
     $('fd-off').addEventListener('click', ()=>{ closeFileMenu(); turnAllOff(); });
-    function fillBlank(hex){
-      const c = document.createElement('canvas');
-      c.width = c.height = EXPORT_SIZE;
-      const x = c.getContext('2d');
-      x.fillStyle = hex;
-      x.fillRect(0,0,c.width,c.height);
-      setImage(c, null, { isDefault: false });
-    }
-    $('sleeve-color').addEventListener('click', ()=>{
-      const btn = $('sleeve-color'), black = btn.value === '#ffffff';
-      btn.value = black ? '#141414' : '#ffffff';
-      btn.textContent = black ? 'Jacket: Black' : 'Jacket: White';
-      fillBlank(btn.value);
-    });
-    ['sleeve-pick','label-pick'].forEach(id=>{
-      $(id).addEventListener('click', ()=>{
-        pickerTarget = $('blank-color');
-        $('blank-color').value = '#ffffff';
-        openDiary();
-      });
-    });
-    $('blank-color').addEventListener('change', ()=>{
-      const hex = $('blank-color').value;
-      if(sleeveActive()){
-        const btn = $('sleeve-color');
-        btn.value = hex; btn.textContent = 'Jacket: Custom';
-      }
-      fillBlank(hex);
-    });
     // Move text placed on the Both page into the jacket document when it becomes the unit design.
     function migrateSharedTextToSleeve(){
       const d = parkedDocs.sleeve;

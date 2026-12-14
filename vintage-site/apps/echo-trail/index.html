@@ -156,7 +156,13 @@
   .loop-bar{ width:140px; height:12px; background:#c0c0c0; border:2px inset #fff; box-sizing:border-box; flex:none; }
   .loop-bar-fill{ height:100%; width:0; background:#000080; }
   .loop-bar.recording .loop-bar-fill{ background:#c00; }
-  #loop-mode{ flex:none; width:auto; }
+  #loop-mode{
+    flex:none; width:auto; -webkit-appearance:none; appearance:none; border:none; border-radius:0;
+    background:var(--face) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0h8L4 5z'/%3E%3C/svg%3E") no-repeat right 8px center;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf;
+    padding:5px 24px 5px 12px; font-family:inherit; font-size:12px; color:#000; cursor:pointer;
+  }
+  #loop-mode:disabled{ color:#808080; cursor:default; }
   .btn95.recording{ color:#c00; font-weight:bold; }
   .btn95:disabled{ opacity:.5; }
   .item-toggle{

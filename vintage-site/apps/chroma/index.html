@@ -634,8 +634,8 @@
       </div>
       <button class="ctrl-btn mobile-action" id="cc-import-btn" type="button" title="Take or upload a photo">Photo +</button>
       <div class="techno-sliders" id="techno-sliders">
-        <label class="field mobile-slider" id="techno-field"><span>Technochrome A</span> <input type="range" id="cc-techno" min="0" max="100" value="15"></label>
-        <label class="field strange-field mobile-slider"><span>Technochrome B</span> <input type="range" id="cc-weird" min="0" max="180" value="20"></label>
+        <label class="field mobile-slider" id="techno-field"><span>Chroma</span> <input type="range" id="cc-chroma" min="0" max="150" value="100"></label>
+        <label class="field strange-field mobile-slider"><span>Technochrome</span> <input type="range" id="cc-weird" min="0" max="180" value="20"></label>
       </div>
       <div class="effect-controls">
       <div class="match-sat-control">
@@ -1486,7 +1486,7 @@
   const matchSatIcon = document.getElementById('match-sat-icon');
   const hueSlider = document.getElementById('cc-hue');
   const weirdSlider = document.getElementById('cc-weird');
-  const technoSlider = document.getElementById('cc-techno');
+  const chromaSlider = document.getElementById('cc-chroma');
   const technoSliders = document.getElementById('techno-sliders');
   const styleBtn = document.getElementById('cc-style-btn');
   const styleDropdown = document.getElementById('cc-style-dropdown');
@@ -1636,7 +1636,13 @@
       : pastramiMode
         ? resolveZoneColorPastrami(zone, PHILOSOPHIES[philoIdx], baseHue, seed, strange, technoStrength)
         : resolveZoneColor(zone, PHILOSOPHIES[philoIdx], baseHue, seed, strange);
-    const baseHex = hslToHex(sourceColor.h, clamp(sourceColor.s * globalSatMul, 0, 100), sourceColor.l);
+    let baseHex = hslToHex(sourceColor.h, clamp(sourceColor.s * globalSatMul, 0, 100), sourceColor.l);
+    if(chromaMul !== 1){
+      const rgb0 = hexToRgbObj(baseHex);
+      const lch0 = rgbToLch(rgb0.r, rgb0.g, rgb0.b);
+      const scaled = lchToRgb(lch0.L, lch0.C * chromaMul, lch0.H);
+      baseHex = rgbToHex(scaled.r, scaled.g, scaled.b);
+    }
     if(matchSatActive && matchSatValue !== null){
       const rgb = hexToRgbObj(baseHex);
       const lch = rgbToLch(rgb.r, rgb.g, rgb.b);
@@ -1764,7 +1770,8 @@
   let globalSatMul = satSlider.value/100;
   let baseHue = +hueSlider.value;
   let strange = +weirdSlider.value;
-  let technoStrength = +technoSlider.value;
+  const technoStrength = 20;
+  let chromaMul = +chromaSlider.value / 100;
   let showDots = true;
   let dotSizeMode = DEFAULT_DOT_SIZE_MODE;
   let paletteLimit = 0;
@@ -2007,6 +2014,7 @@
       roundedGlobalSatMul,
       strange,
       technoStrength,
+      chromaMul,
       paletteLimit,
       shufflePart,
       seed.repeats,
@@ -2186,7 +2194,7 @@
   syncPastramiButtonState();
   hueSlider.addEventListener('input', ()=>{ baseHue = +hueSlider.value; drawScene(); });
   weirdSlider.addEventListener('input', ()=>{ strange = +weirdSlider.value; drawScene(); });
-  technoSlider.addEventListener('input', ()=>{ technoStrength = +technoSlider.value; drawScene(); });
+  chromaSlider.addEventListener('input', ()=>{ chromaMul = +chromaSlider.value / 100; drawScene(); });
   async function processImportedPhotoFile(file){
     if(!file || !file.type.startsWith('image/')) return;
     const img = await readImageFile(file);

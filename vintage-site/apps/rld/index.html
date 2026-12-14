@@ -498,8 +498,12 @@
   .layer-dd-name{ flex:1 1 auto; text-align:left; padding:2px 8px; min-height:22px; }
   .layer-dd-name.active{ font-weight:bold; box-shadow:inset 1px 1px 0 #404040; }
   .layer-dd-mini{ width:22px; min-width:22px; height:22px; min-height:22px; padding:0; line-height:1; font-size:13px; }
+  .layer-dd-grip{ cursor:grab; touch-action:none; font-size:12px; }
+  .layer-dd-row.dragging{ position:relative; z-index:2; opacity:.75; }
+  .layer-dd-row.drop-above{ box-shadow:0 -2px 0 #5a2d80; }
+  .layer-dd-row.drop-below{ box-shadow:0 2px 0 #5a2d80; }
   .layer-dd-add-row{ display:flex; }
-  .layer-dd-add-row > .dropdown-item{ flex:1 1 0; }
+  .layer-dd-add-row > .dropdown-item{ flex:1 1 0; text-align:center; padding-left:2px; padding-right:2px; }
   .layer-dd-add{ margin-top:2px; border-top:1px solid var(--shadow); cursor:pointer; }
   .layer-dd .text-layer-blend-select{ flex:0 0 84px; min-width:70px; }
   input[type=color] {
@@ -2879,6 +2883,7 @@
     fxLayers.slice().reverse().forEach(layer => {
       const row = document.createElement('div');
       row.className = 'layer-dd-row' + (layer.enabled ? ' on' : '');
+      row.dataset.lid = layer.id;
       const idx = fxLayers.indexOf(layer);
       const icon = makeLayerIcon(idx + 1, 'Edit ' + layer.name, layer.id === selectedFxId && !document.body.classList.contains('mobile-text-mode'), () => {
         selectFxLayer(layer.id); setEditMode('fx'); renderLayerMenus();
@@ -2909,6 +2914,68 @@
     });
   }
 
+  const PHOTO_ICON = n => '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="3" width="13" height="10.5" fill="#cfe8ff" stroke="#000"/><path d="M2 13l4-5 3 3 2-2 3.5 4z" fill="#4a8a4a" stroke="#000" stroke-linejoin="round"/><text x="12" y="7.6" text-anchor="middle" font-size="5.5" font-family="Arial,sans-serif" font-weight="bold" fill="#000">' + n + '</text></svg>';
+  function appendPhotoLayerMenuItems(menu) {
+    if (!photoLayers.length) return;
+    const header = document.createElement('div');
+    header.className = 'dropdown-header';
+    header.textContent = 'Photo layers';
+    menu.appendChild(header);
+    photoLayers.map((layer, i) => [layer, i]).reverse().forEach(([layer, i]) => {
+      const row = document.createElement('div');
+      row.className = 'layer-dd-row' + (layer.enabled ? ' on' : '');
+      row.dataset.lid = layer.id;
+      const icon = makeLayerIcon(i + 1, layer.file || layer.name, false, () => {}, PHOTO_ICON);
+      const toggle = makeLayerToggle(layer.enabled, layer.name, () => { layer.enabled = !layer.enabled; renderLayerMenus(); scheduleRender(); });
+      const opacity = makeLayerSlider(layer.opacity, 'Opacity for ' + layer.name, v => { layer.opacity = v; scheduleRender(); });
+      const blend = document.createElement('select');
+      blend.className = 'text-layer-blend-select';
+      blend.title = 'Type for ' + layer.name;
+      syncSelectOptionsFromTemplate(blend, 'text-blend', layer.blendMode);
+      blend.addEventListener('change', () => { layer.blendMode = blend.value; scheduleRender(); });
+      const dup = document.createElement('button');
+      dup.type = 'button';
+      dup.className = 'btn95 layer-dd-mini';
+      dup.textContent = '\u29C9';
+      dup.title = 'Duplicate ' + layer.name;
+      dup.addEventListener('click', () => { duplicatePhotoLayer(layer.id); renderLayerMenus(); });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn95 layer-dd-mini';
+      del.textContent = '\u00D7';
+      del.title = 'Delete ' + layer.name;
+      del.addEventListener('click', () => { deletePhotoLayer(layer.id); renderLayerMenus(); });
+      row.append(icon, toggle, opacity, blend, dup, del);
+      attachSwipeToDelete(row, () => true, () => { deletePhotoLayer(layer.id); renderLayerMenus(); });
+      menu.appendChild(row);
+    });
+  }
+
+  const photoLayerInput = document.createElement('input');
+  photoLayerInput.type = 'file';
+  photoLayerInput.accept = 'image/*';
+  photoLayerInput.hidden = true;
+  document.body.appendChild(photoLayerInput);
+  photoLayerInput.addEventListener('change', () => {
+    const file = photoLayerInput.files[0];
+    photoLayerInput.value = '';
+    if (!file || !isLikelyImageFile(file)) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      const k = Math.min(1, EXPORT_SIZE / Math.max(img.naturalWidth, img.naturalHeight));
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      addPhotoLayer(c, file.name);
+      renderLayerMenus();
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  });
+
   function appendTextLayerMenuItems(menu) {
     const header = document.createElement('div');
     header.className = 'dropdown-header';
@@ -2917,6 +2984,7 @@
     textLayers.map((layer, i) => [layer, i]).reverse().forEach(([layer, i]) => {
       const row = document.createElement('div');
       row.className = 'layer-dd-row' + (layer.enabled ? ' on' : '');
+      row.dataset.lid = layer.id;
       const icon = makeLayerIcon(i + 1, 'Select ' + layer.label + ' (Shift+click to multi-select)', layer.id === selectedTextLayerId, e => {
         if (e.shiftKey) {
           if (layer.id === selectedTextLayerId) return;
@@ -2974,7 +3042,11 @@
     addFx.className = 'dropdown-item';
     addFx.textContent = '+ Add FX layer';
     addFx.addEventListener('click', () => { addFxLayer(); setEditMode('fx'); renderLayerMenus(); });
-    addRow.append(add, addFx);
+    const addPhoto = document.createElement('div');
+    addPhoto.className = 'dropdown-item';
+    addPhoto.textContent = '+ Add photo layer';
+    addPhoto.addEventListener('click', () => photoLayerInput.click());
+    addRow.append(add, addFx, addPhoto);
     menu.appendChild(addRow);
   }
 
@@ -2982,10 +3054,73 @@
     document.querySelectorAll('.layer-dd').forEach(dd => {
       const menu = layerMenuOf(dd);
       if (!menu || menu.hidden) return;
+      const tmp = document.createElement('div');
+      appendFxLayerMenuItems(tmp);
+      appendPhotoLayerMenuItems(tmp);
+      appendTextLayerMenuItems(tmp);
+      const rows = new Map([...tmp.querySelectorAll('.layer-dd-row')].map(r => [r.dataset.lid, r]));
+      const order = syncOrder(layerOrder, [fxLayers, photoLayers, textLayers]);
+      layerOrder = order;
       menu.innerHTML = '';
-      appendFxLayerMenuItems(menu);
-      appendTextLayerMenuItems(menu);
+      const header = document.createElement('div');
+      header.className = 'dropdown-header';
+      header.textContent = 'Layers (top covers the ones below)';
+      menu.appendChild(header);
+      order.slice().reverse().forEach(id => {
+        const row = rows.get(id);
+        if (!row) return;
+        row.prepend(makeLayerGrip(row, menu));
+        menu.appendChild(row);
+      });
+      menu.appendChild(tmp.querySelector('.layer-dd-add-row'));
     });
+  }
+
+  // Drag a row by its grip; on release the layer lands where the row's center is.
+  function makeLayerGrip(row, menu) {
+    const g = document.createElement('button');
+    g.type = 'button';
+    g.className = 'btn95 layer-dd-mini layer-dd-grip';
+    g.textContent = '\u2630';
+    g.title = 'Drag to reorder';
+    g.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      const rows = [...menu.querySelectorAll('.layer-dd-row')];
+      const startY = e.clientY, id = e.pointerId;
+      let target = row;
+      try { g.setPointerCapture(id); } catch (_) {}
+      row.classList.add('dragging');
+      const move = ev => {
+        if (ev.pointerId !== id) return;
+        row.style.transform = 'translateY(' + (ev.clientY - startY) + 'px)';
+        const rb = row.getBoundingClientRect(), cy = rb.top + rb.height / 2;
+        rows.forEach(r => r.classList.remove('drop-above', 'drop-below'));
+        target = rows.find(r => { const b = r.getBoundingClientRect(); return r !== row && cy > b.top && cy < b.bottom; }) || row;
+        if (target !== row) target.classList.add(rows.indexOf(target) < rows.indexOf(row) ? 'drop-above' : 'drop-below');
+      };
+      const end = ev => {
+        if (ev.pointerId !== id) return;
+        g.removeEventListener('pointermove', move);
+        g.removeEventListener('pointerup', end);
+        g.removeEventListener('pointercancel', end);
+        row.classList.remove('dragging');
+        row.style.transform = '';
+        rows.forEach(r => r.classList.remove('drop-above', 'drop-below'));
+        if (ev.type === 'pointerup' && target !== row) {
+          const ids = rows.map(r => r.dataset.lid);
+          ids.splice(rows.indexOf(row), 1);
+          ids.splice(rows.indexOf(target), 0, row.dataset.lid);
+          layerOrder = ids.reverse();
+          renderLayerMenus();
+          scheduleRender();
+        }
+      };
+      g.addEventListener('pointermove', move);
+      g.addEventListener('pointerup', end);
+      g.addEventListener('pointercancel', end);
+    });
+    return g;
   }
 
   // Menus live on <body> so the scrolling tab row can't clip them or swallow taps.
@@ -3905,6 +4040,41 @@
     fxLayers = [newFxLayer()];
     selectedFxId = fxLayers[0].id;
   }
+  // Photo layers: extra photos stacked over the page's base image (cover-fit, centered) before its FX run.
+  let photoLayers = [], photoUid = 0, nextPhotoNumber = 1;
+  function resetPhotoLayers(){ photoLayers = []; nextPhotoNumber = 1; layerOrder = []; }
+  function addPhotoLayer(canvas, name){
+    photoLayers.push({ id: 'ph' + (++photoUid), name: 'Photo ' + (nextPhotoNumber++), file: name || '', enabled: true, opacity: 100, blendMode: 'normal', canvas });
+    scheduleRender();
+  }
+  function duplicatePhotoLayer(id){
+    const i = photoLayers.findIndex(x => x.id === id);
+    if(i < 0) return;
+    photoLayers.splice(i + 1, 0, { ...photoLayers[i], id: 'ph' + (++photoUid), name: 'Photo ' + (nextPhotoNumber++) });
+    scheduleRender();
+  }
+  function deletePhotoLayer(id){
+    photoLayers = photoLayers.filter(x => x.id !== id);
+    scheduleRender();
+  }
+  function drawPhotoLayers(cur, layers){
+    const on = layers.filter(l => l.enabled);
+    if(!on.length) return cur;
+    const out = document.createElement('canvas');
+    out.width = cur.width; out.height = cur.height;
+    const c = out.getContext('2d');
+    c.drawImage(cur, 0, 0);
+    on.forEach(l => {
+      const k = Math.max(out.width / l.canvas.width, out.height / l.canvas.height);
+      const w = l.canvas.width * k, h = l.canvas.height * k;
+      c.save();
+      c.globalAlpha = l.opacity / 100;
+      c.globalCompositeOperation = FX_BLEND_OPS[l.blendMode] || 'source-over';
+      c.drawImage(l.canvas, (out.width - w) / 2, (out.height - h) / 2, w, h);
+      c.restore();
+    });
+    return out;
+  }
   const fxOpts = () => ({ ...getOpts(), text: null });
   function commitFx(){
     const l = fxLayers.find(x => x.id === selectedFxId);
@@ -3949,19 +4119,39 @@
     scheduleRender();
   }
   // Render options for each stage of a page: its enabled FX layers, with the page's text on the last one.
+  // Stacking order per page (bottom first): ids of FX, photo and text layers. New layers land on top.
+  let layerOrder = [];
+  function syncOrder(order, groups){
+    const ids = groups.flat().map(l => l.id), set = new Set(ids);
+    const out = order.filter(i => set.has(i));
+    ids.forEach(i => { if(!out.includes(i)) out.push(i); });
+    return out;
+  }
+  // Every enabled layer becomes one stage, bottom to top, so a layer covers or effects everything below it.
   function stagesOf(key){
     const live = key === stateKey || !states[key];
-    const layers = live ? fxLayers.map(l => l.id === selectedFxId ? { ...l, opts: fxOpts() } : l) : states[key].fxLayers;
+    const fx = live ? fxLayers.map(l => l.id === selectedFxId ? { ...l, opts: fxOpts() } : l) : states[key].fxLayers;
+    const photos = live ? photoLayers : states[key].photoLayers;
     const text = live ? textLayers : states[key].textLayers;
-    let list = layers.filter(l => l.enabled && l.opts);
-    if(!list.length) list = [{ opts: neutralOpts, opacity: 100, blendMode: 'normal' }];
-    return list.map((l, i) => ({ ...l.opts, text: i === list.length - 1 ? text : null, fxOpacity: l.opacity, fxBlend: l.blendMode }));
+    const order = syncOrder(live ? layerOrder : states[key].layerOrder, [fx, photos, text]);
+    if(live) layerOrder = order; else states[key].layerOrder = order;
+    const byId = new Map([fx, photos, text].flat().map(l => [l.id, l]));
+    const list = [];
+    order.forEach(id => {
+      const l = byId.get(id);
+      if(!l || !l.enabled) return;
+      if('snap' in l){ if(l.opts) list.push({ ...l.opts, text: null, fxOpacity: l.opacity, fxBlend: l.blendMode }); }
+      else if('canvas' in l) list.push({ photo: l });
+      else list.push({ ...neutralOpts, text: [l] });
+    });
+    return list;
   }
   const FX_BLEND_OPS = { additive: 'lighter', subtractive: 'difference', exclusion: 'exclusion', division: 'color-dodge' };
   function runChain(src, dest, list, extra){
     let cur = src;
-    list.forEach((o, i) => {
-      const out = i === list.length - 1 ? dest : document.createElement('canvas');
+    list.forEach(o => {
+      if(o.photo){ cur = drawPhotoLayers(cur, [o.photo]); return; }
+      const out = document.createElement('canvas');
       renderToCanvas(cur, out, { ...o, ...extra });
       const op = FX_BLEND_OPS[o.fxBlend];
       if(o.fxOpacity < 100 || op){
@@ -3977,6 +4167,8 @@
       }
       cur = out;
     });
+    dest.width = cur.width; dest.height = cur.height;
+    dest.getContext('2d').drawImage(cur, 0, 0);
   }
   function ctrlSnap(){
     const values = {};
@@ -4012,7 +4204,7 @@
       active[btn.dataset.target] = btn.classList.contains('active');
     });
     return { values, active, textLayers, selectedTextLayerId, selectedTextLayerIds: new Set(selectedTextLayerIds),
-      nextTextLayerNumber, dye: { on: dyeOn, color: dyeColor, amount: dyeAmount }, fxLayers, selectedFxId, nextFxNumber };
+      nextTextLayerNumber, dye: { on: dyeOn, color: dyeColor, amount: dyeAmount }, fxLayers, selectedFxId, nextFxNumber, photoLayers, nextPhotoNumber, layerOrder };
   }
   function restoreState(d){
     Object.keys(d.values).forEach(id=>{ const el = $(id); if(el) el.value = d.values[id]; });
@@ -4032,6 +4224,7 @@
     if(colorOpen) syncColorPopup();
     updateAllSpans();
     fxLayers = d.fxLayers; selectedFxId = d.selectedFxId; nextFxNumber = d.nextFxNumber;
+    photoLayers = d.photoLayers; nextPhotoNumber = d.nextPhotoNumber; layerOrder = d.layerOrder;
   }
   function renderJacketStack(src, dest){
     const prev = docMode;
@@ -4893,6 +5086,7 @@
     syncParentOff();
     resetTextLayers();
     resetFxLayers();
+    resetPhotoLayers();
 
     dyeOn = false; dyeAmount = 100;
     $('wheel-amount').value = 100;

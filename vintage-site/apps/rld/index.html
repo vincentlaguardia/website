@@ -4059,7 +4059,7 @@
     photoLayers = photoLayers.filter(x => x.id !== id);
     scheduleRender();
   }
-  function drawPhotoLayers(cur, layers){
+  function drawPhotoLayers(cur, layers, zoom = 1){
     const on = layers.filter(l => l.enabled);
     if(!on.length) return cur;
     const out = document.createElement('canvas');
@@ -4067,7 +4067,7 @@
     const c = out.getContext('2d');
     c.drawImage(cur, 0, 0);
     on.forEach(l => {
-      const k = Math.max(out.width / l.canvas.width, out.height / l.canvas.height);
+      const k = Math.max(out.width / l.canvas.width, out.height / l.canvas.height) * zoom;
       const w = l.canvas.width * k, h = l.canvas.height * k;
       c.save();
       c.globalAlpha = l.opacity / 100;
@@ -4143,7 +4143,7 @@
       const l = byId.get(id);
       if(!l || !l.enabled) return;
       if('snap' in l){ if(l.opts) list.push({ ...l.opts, text: null, fxOpacity: l.opacity, fxBlend: l.blendMode }); }
-      else if('canvas' in l) list.push({ photo: l });
+      else if('canvas' in l) list.push({ photo: l, fromBoth: key === 'both' });
       else list.push({ ...neutralOpts, text: [l] });
     });
     return list;
@@ -4152,7 +4152,8 @@
   function runChain(src, dest, list, extra){
     let cur = src;
     list.forEach(o => {
-      if(o.photo){ cur = drawPhotoLayers(cur, [o.photo]); return; }
+      // A Both photo is stamped on the jacket, so the label shows only the part under its hole.
+      if(o.photo){ cur = drawPhotoLayers(cur, [o.photo], o.fromBoth && extra && extra.labelText ? 1 / LABEL_SPAN : 1); return; }
       const out = document.createElement('canvas');
       renderToCanvas(cur, out, { ...o, ...extra });
       const op = FX_BLEND_OPS[o.fxBlend];

@@ -5243,17 +5243,9 @@
     addExportVignette(jc, S);
     jc.globalCompositeOperation = 'destination-out';
     jc.beginPath(); jc.arc(S/2, S/2, holeR, 0, Math.PI*2); jc.fill();
-    // Shadow the jacket's edge casts down onto the label/vinyl, so it reads as sitting above them.
-    c.save();
-    c.beginPath(); c.arc(S/2, S/2, holeR, 0, Math.PI*2); c.clip();
-    c.shadowColor = 'rgba(0,0,0,0.6)';
-    c.shadowBlur = Math.max(6, S * 0.018);
-    c.shadowOffsetX = S * 0.004; c.shadowOffsetY = S * 0.007;
-    c.drawImage(jacket, 0, 0);
-    c.restore();
     c.drawImage(jacket, 0, 0);
     // Soft scan-style edge on the cut instead of a white rim.
-    drawWindowShadow(c, S/2, S/2, holeR, S, combinedParts.shadow);
+    drawWindowShadow(c, S/2, S/2, holeR, S, getExportLook().shadow);
     // Drop shadow-ish edge of the sleeve
     c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = Math.max(1, S*0.003);
     c.strokeRect(0,0,S,S);

@@ -354,18 +354,27 @@
     .controls-col{ flex:0 0 auto; }
   }
 
-  .color-modal{ width:260px; }
-  .color-body{ padding:10px; display:flex; flex-direction:column; align-items:center; gap:8px; }
-  .color-body .slider-row{ display:flex; align-items:center; gap:8px; width:200px; font-size:11px; }
-  .color-body .slider-row span{ width:62px; flex:0 0 auto; }
-  .color-body .slider-row input{ flex:1; min-width:0; }
-  #wheel-wrap{ position:relative; width:200px; height:200px; touch-action:none; }
-  #wheel{ width:200px; height:200px; display:block; border-radius:50%; }
-  #wheel-dot{ position:absolute; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #000; pointer-events:none; }
-  .color-body .picker-row{ display:flex; align-items:center; gap:8px; width:200px; }
-  #wheel-preview{ width:36px; height:28px; border:1px solid #000; flex:0 0 auto; }
-  #wheel-hex{ font-weight:bold; flex:1; }
-  .color-actions{ flex-wrap:wrap; padding:0 10px 12px; }
+  /* Small non-blocking window so the artwork stays visible while tuning color. */
+  #color-overlay{ background:none; pointer-events:none; align-items:flex-end; padding-bottom:8px; }
+  .color-modal{ width:min(380px, calc(100vw - 12px)); pointer-events:auto; }
+  .color-modal .title-bar{ background:linear-gradient(90deg,#3b1c54,#cebade 90%); padding:2px 4px; }
+  .color-modal .title-bar-text{ font-size:12px; }
+  .color-x{ background:var(--face); color:#000; width:18px; height:16px; line-height:14px; text-align:center; font-size:12px; cursor:pointer;
+    box-shadow: inset -1px -1px 0 #000, inset 1px 1px 0 #fff, inset -2px -2px 0 #808080, inset 2px 2px 0 #dfdfdf; }
+  .color-body{ padding:8px; display:flex; gap:10px; align-items:center; }
+  .color-side{ flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; }
+  .color-side .slider-row{ display:flex; align-items:center; gap:6px; font-size:11px; }
+  .color-side .slider-row span{ width:58px; flex:0 0 auto; }
+  .color-side .slider-row input{ flex:1; min-width:0; }
+  #wheel-wrap{ position:relative; width:120px; height:120px; flex:0 0 auto; touch-action:none; }
+  #wheel{ width:120px; height:120px; display:block; border-radius:50%; }
+  #wheel-dot{ position:absolute; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #000; pointer-events:none; }
+  .color-side .picker-row{ display:flex; align-items:center; gap:6px; }
+  #wheel-preview{ width:26px; height:18px; border:1px solid #000; flex:0 0 auto; }
+  #wheel-hex{ font-weight:bold; font-size:11px; flex:1; }
+  .color-toggles{ display:flex; gap:6px; }
+  .color-toggles .btn95{ flex:1; padding:3px 6px; font-size:11px; color:#3b1c54; }
+  .color-toggles .btn95.active{ font-weight:bold; background:#3b1c54; color:#fff; box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
   .modal-overlay{ display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); align-items:center; justify-content:center; z-index:100; }
   .modal-overlay.show{ display:flex; }
   .window.modal{ width:360px; }
@@ -936,19 +945,19 @@
 
   <div class="modal-overlay" id="color-overlay">
     <div class="window modal color-modal">
-      <div class="title-bar"><div class="title-bar-text" id="color-title">Color</div></div>
+      <div class="title-bar"><div class="title-bar-text" id="color-title">Color</div><div class="color-x" id="color-close" role="button" aria-label="Close">&times;</div></div>
       <div class="color-body">
         <div id="wheel-wrap"><canvas id="wheel" width="400" height="400"></canvas><div id="wheel-dot"></div></div>
-        <label class="slider-row"><span>Chroma</span><input type="range" id="wheel-sat" min="0" max="100" value="0" aria-label="Chroma"></label>
-        <label class="slider-row"><span>Brightness</span><input type="range" id="wheel-val" min="0" max="100" value="100" aria-label="Brightness"></label>
-        <label class="slider-row"><span>Shift amt</span><input type="range" id="wheel-amount" min="0" max="100" value="60" aria-label="Shift amount"></label>
-        <div class="picker-row"><div id="wheel-preview"></div><span id="wheel-hex">#ffffff</span></div>
-      </div>
-      <div class="modal-actions color-actions">
-        <button class="btn95" id="color-cancel">Cancel</button>
-        <button class="btn95" id="color-unshift" hidden>Clear shift</button>
-        <button class="btn95" id="color-dye" title="Fill the active layer with this color, fully opaque">Dye</button>
-        <button class="btn95" id="color-shift" title="Pull the layer's hues toward this color">Shift</button>
+        <div class="color-side">
+          <label class="slider-row"><span>Chroma</span><input type="range" id="wheel-sat" min="0" max="100" value="0" aria-label="Chroma"></label>
+          <label class="slider-row"><span>Brightness</span><input type="range" id="wheel-val" min="0" max="100" value="100" aria-label="Brightness"></label>
+          <label class="slider-row"><span>Shift amt</span><input type="range" id="wheel-amount" min="0" max="100" value="60" aria-label="Shift amount"></label>
+          <div class="picker-row"><div id="wheel-preview"></div><span id="wheel-hex">#ffffff</span></div>
+          <div class="color-toggles">
+            <button class="btn95" id="color-dye" aria-pressed="false" title="Fill the active layer with this color, fully opaque">Dye</button>
+            <button class="btn95" id="color-shift" aria-pressed="false" title="Pull the layer's hues toward this color">Shift</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1016,18 +1025,20 @@
     appCtxColor = null;
   }
 
-  let shiftOn = false;
-  function setShiftOn(on){
-    shiftOn = on;
-    const btn = $('color-btn');
+  let shiftOn = false, dyeOn = false, dyeColor = '#ffffff';
+  function setShiftOn(on){ shiftOn = on; refreshColorUi(); }
+  function setDyeOn(on, hex){ dyeOn = on; if(hex) dyeColor = hex; refreshColorUi(); }
+  // The Color button lights up while dye or shift is on and shows that color; the popup toggles mirror it.
+  function refreshColorUi(){
+    const btn = $('color-btn'), on = dyeOn || shiftOn;
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', String(on));
-    updateShiftBtn();
-  }
-  // While a shift is active the Color button shows the color it is shifting toward.
-  function updateShiftBtn(){
-    const btn = $('color-btn'), hex = $('shift-color').value;
-    if(!shiftOn){ btn.style.background = ''; btn.style.color = ''; return; }
+    $('color-dye').classList.toggle('active', dyeOn);
+    $('color-dye').setAttribute('aria-pressed', String(dyeOn));
+    $('color-shift').classList.toggle('active', shiftOn);
+    $('color-shift').setAttribute('aria-pressed', String(shiftOn));
+    if(!on){ btn.style.background = ''; btn.style.color = ''; return; }
+    const hex = shiftOn ? $('shift-color').value : dyeColor;
     const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
     btn.style.background = hex;
     btn.style.color = (r*299 + g*587 + b*114) / 1000 > 140 ? '#000' : '#fff';
@@ -1070,10 +1081,12 @@
     const hex = wheelHex();
     $('wheel-preview').style.background = hex;
     $('wheel-hex').textContent = hex;
+    if(colorOpen) applyWheelColor(hex);
     $('wheel-sat').value = Math.round(wpick.s * 100);
     const ang = wpick.h * Math.PI/180;
-    $('wheel-dot').style.left = (100 + Math.cos(ang) * wpick.s * 100) + 'px';
-    $('wheel-dot').style.top = (100 + Math.sin(ang) * wpick.s * 100) + 'px';
+    const rad = (wheel.clientWidth || 120) / 2;
+    $('wheel-dot').style.left = (rad + Math.cos(ang) * wpick.s * rad) + 'px';
+    $('wheel-dot').style.top = (rad + Math.sin(ang) * wpick.s * rad) + 'px';
     return hex;
   }
   function wheelPoint(e){
@@ -1084,42 +1097,34 @@
     updateWheelUi();
   }
   const COLOR_LAYER_NAMES = { label:'Label', sleeve:'Jacket', combined:'Jacket (unit)' };
-  function openColorPicker(){
+  let colorOpen = false;
+  // Live preview: while dye/shift is on, dragging the wheel recolors the layer immediately.
+  function applyWheelColor(hex){
+    let changed = false;
+    if(dyeOn && dyeColor !== hex){ dyeColor = hex; changed = true; }
+    if(shiftOn && $('shift-color').value !== hex){ $('shift-color').value = hex; changed = true; }
+    if(changed){ refreshColorUi(); scheduleRender(); }
+  }
+  function syncColorPopup(){
     $('color-title').textContent = 'Color: ' + (COLOR_LAYER_NAMES[docMode] || 'Layer');
-    const hex = shiftOn ? $('shift-color').value : (sleeveActive() ? $('sleeve-color').value : '#ffffff');
+    // Dye is unavailable on the Both page until the jacket is part of the design.
+    $('color-dye').disabled = docMode === 'combined' && !unitMode;
+    const hex = dyeOn ? dyeColor : shiftOn ? $('shift-color').value : wheelHex();
     const hsv = rgbToHsv(parseInt(hex.slice(1,3),16), parseInt(hex.slice(3,5),16), parseInt(hex.slice(5,7),16));
     wpick.h = hsv.h; wpick.s = hsv.s; wpick.v = hsv.v;
     $('wheel-val').value = Math.round(wpick.v * 100);
     $('wheel-amount').value = $('shift-amount').value;
-    $('color-unshift').hidden = !shiftOn;
-    // Dye replaces the layer's artwork, so it is unavailable on the Both page until the jacket is part of the design.
-    $('color-dye').disabled = docMode === 'combined' && !unitMode;
-    $('color-overlay').classList.add('show');
+    refreshColorUi();
     drawWheel(); updateWheelUi();
   }
-  function closeColorPicker(){ $('color-overlay').classList.remove('show'); }
+  function openColorPicker(){
+    colorOpen = false;
+    $('color-overlay').classList.add('show');
+    syncColorPopup();
+    colorOpen = true;
+  }
+  function closeColorPicker(){ colorOpen = false; $('color-overlay').classList.remove('show'); }
   let wheelDrag = false;
-  function fillBlank(hex){
-    const c = document.createElement('canvas');
-    c.width = c.height = EXPORT_SIZE;
-    const x = c.getContext('2d');
-    x.fillStyle = hex;
-    x.fillRect(0,0,c.width,c.height);
-    setImage(c, null, { isDefault: false });
-  }
-  // Dye: fill the whole layer with the color, fully opaque.
-  function dyeLayer(hex){
-    if(sleeveActive()) $('sleeve-color').value = hex;
-    fillBlank(hex);
-  }
-  // Shift: pull every pixel's hue toward the chosen color by the shift amount.
-  function shiftLayer(hex, amount){
-    $('shift-color').value = hex;
-    $('shift-amount').value = amount;
-    $('shift-amount-val').textContent = amount;
-    setShiftOn(true);
-    scheduleRender();
-  }
 
   // Color inputs open the Color Diary as their picker instead of the native popup.
   let pickerTarget = null;
@@ -1154,7 +1159,7 @@
   }
 
   function useDiaryColor(hex){
-    if(!pickerTarget){ closeDiary(); shiftLayer(hex, $('shift-amount').value); return; }
+    if(!pickerTarget){ closeDiary(); $('shift-color').value = hex; setShiftOn(true); scheduleRender(); return; }
     const t = pickerTarget;
     t.value = hex;
     pickerTarget = null;
@@ -3817,7 +3822,8 @@
       },
       infrared: rowActive('infrared'),
       exposure: rowVal('image-exposure'),
-      shift: { color: $('shift-color').value, amount: shiftOn ? parseFloat($('shift-amount').value) : 0 }
+      shift: { color: $('shift-color').value, amount: shiftOn ? parseFloat($('shift-amount').value) : 0 },
+      dye: dyeOn ? dyeColor : null
     };
   }
 
@@ -3852,6 +3858,12 @@
     return [Math.round(f(h+1/3)*255), Math.round(f(h)*255), Math.round(f(h-1/3)*255)];
   }
 
+  // Dye: replace every pixel with the color, fully opaque (effects and text still render on top).
+  function fillSolid(data, hex){
+    const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+    for(let i=0;i<data.length;i+=4){ data[i]=r; data[i+1]=g; data[i+2]=b; data[i+3]=255; }
+  }
+
   function renderToCanvas(srcCanvas, destCanvas, opts){
     const w=srcCanvas.width, h=srcCanvas.height;
     if(w===0||h===0) return;
@@ -3871,6 +3883,7 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
     try{
+    if(opts.dye) fillSolid(data, opts.dye);
     applyExposure(data, opts.exposure);
     if(opts.infrared) applyInfrared(data, w, h);
     applyTopographic(data,w,h,opts.topo);
@@ -4731,6 +4744,7 @@
     resetTextLayers();
 
     $('shift-amount').value=60;               $('shift-amount-val').textContent='60';
+    dyeOn = false;
     setShiftOn(false);
 
     const dz = 90;
@@ -4757,7 +4771,8 @@
     return { orig, imgLayer, values, active, textLayers, selectedTextLayerId,
       selectedTextLayerIds: new Set(selectedTextLayerIds), nextTextLayerNumber, onboarding: onboardingActive,
       zoom: $('zoom-slider').value,
-      shift: { on: shiftOn, color: $('shift-color').value, amount: $('shift-amount').value } };
+      shift: { on: shiftOn, color: $('shift-color').value, amount: $('shift-amount').value },
+      dye: { on: dyeOn, color: dyeColor } };
   }
   function restoreDoc(d){
     Object.keys(d.values).forEach(id=>{ const el = $(id); if(el) el.value = d.values[id]; });
@@ -4774,7 +4789,10 @@
     $('zoom-slider').value = d.zoom; setZoom(parseInt(d.zoom,10));
     const sh = d.shift || { on:false, color:'#ff4fa3', amount:60 };
     $('shift-color').value = sh.color; $('shift-amount').value = sh.amount; $('shift-amount-val').textContent = sh.amount;
+    const dy = d.dye || { on:false, color:'#ffffff' };
+    dyeOn = dy.on; dyeColor = dy.color;
     setShiftOn(sh.on);
+    if(colorOpen) syncColorPopup();
     updateAllSpans();
     setImage(d.orig, null, { isDefault: d.onboarding, layerState: d.imgLayer });
   }
@@ -5520,11 +5538,16 @@
     ['pointerup','pointercancel'].forEach(t=>$('wheel-wrap').addEventListener(t, ()=>{ wheelDrag = false; }));
     $('wheel-sat').addEventListener('input', ()=>{ wpick.s = $('wheel-sat').value / 100; updateWheelUi(); });
     $('wheel-val').addEventListener('input', ()=>{ wpick.v = $('wheel-val').value / 100; drawWheel(); updateWheelUi(); });
-    $('color-cancel').addEventListener('click', closeColorPicker);
-    $('color-overlay').addEventListener('pointerdown', e=>{ if(e.target === $('color-overlay')) closeColorPicker(); });
-    $('color-dye').addEventListener('click', ()=>{ dyeLayer(wheelHex()); closeColorPicker(); });
-    $('color-shift').addEventListener('click', ()=>{ shiftLayer(wheelHex(), $('wheel-amount').value); closeColorPicker(); });
-    $('color-unshift').addEventListener('click', ()=>{ setShiftOn(false); scheduleRender(); closeColorPicker(); });
+    $('color-close').addEventListener('click', closeColorPicker);
+    $('color-dye').addEventListener('click', ()=>{ setDyeOn(!dyeOn, wheelHex()); scheduleRender(); });
+    $('color-shift').addEventListener('click', ()=>{
+      if(!shiftOn){ $('shift-color').value = wheelHex(); $('shift-amount').value = $('wheel-amount').value; $('shift-amount-val').textContent = $('wheel-amount').value; }
+      setShiftOn(!shiftOn); scheduleRender();
+    });
+    $('wheel-amount').addEventListener('input', ()=>{
+      $('shift-amount').value = $('wheel-amount').value; $('shift-amount-val').textContent = $('wheel-amount').value;
+      if(shiftOn) scheduleRender();
+    });
     const fileMenu = $('file-dd-menu');
     const closeFileMenu = ()=>{ fileMenu.hidden = true; $('btn-file').setAttribute('aria-expanded','false'); };
     $('btn-file').addEventListener('click', e=>{

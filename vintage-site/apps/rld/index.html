@@ -5227,8 +5227,10 @@
     // The record rolls out: it turns by the distance travelled over its radius.
     c.save();
     c.translate(cx, cy); c.rotate((cx - S/2) / vr + spinOffset); c.translate(-cx, -cy);
-    c.drawImage(label, cx-lr, cy-lr, lr*2, lr*2);
-    addLabelTexture(c, cx, cy, lr);
+    // Label fills the whole window so only the cast shadow shows as the ring (no thick black vinyl gap).
+    const fillR = lr + Math.max(4, S * 0.007);
+    c.drawImage(label, cx-fillR, cy-fillR, fillR*2, fillR*2);
+    addLabelTexture(c, cx, cy, fillR);
     addLabelWear(c, cx, cy, lr);
     drawSpindleHole(c, cx, cy, lr * LABEL_HOLE_RATIO);
     c.restore();

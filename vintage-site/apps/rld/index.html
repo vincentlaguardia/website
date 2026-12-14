@@ -149,17 +149,17 @@
   /* Every button lives in one horizontally scrolling row; File comes first. */
   .doc-tabs{ flex-wrap:nowrap !important; overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; scrollbar-width:none; flex:0 0 auto; }
   .doc-tabs::-webkit-scrollbar{ display:none; }
-  .doc-tabs > :not([hidden]), .quick-tools > :not([hidden]){ flex-shrink:0; }
+  .doc-tabs > :not([hidden]){ flex-shrink:0; }
   .doc-tabs .zoom-control{ flex:0 0 auto !important; margin-left:auto; }
   .doc-tabs .zoom-control .zoom-step{ flex:0 0 auto !important; padding:3px 12px !important; }
-  .quick-tools{ display:contents; }
-  .quick-tools > *{ order:-5; margin-right:4px; }
+  .quick-tool{ order:-5; margin-right:4px; }
   /* Same look as the tab buttons. */
-  .quick-tools .btn95{ font-size:11px; padding:3px 8px; color:#3b1c54; border:2px outset #fff; box-shadow:none; background:#c0c0c0; white-space:nowrap; min-width:0; }
-  .quick-tools .btn95.active, #color-btn.active{ font-weight:bold; border-style:inset; }
+  .quick-tool.btn95, .quick-tool .btn95{ font-size:11px; padding:3px 8px; color:#3b1c54; border:2px outset #fff; box-shadow:none; background:#c0c0c0; white-space:nowrap; min-width:0; }
+  .quick-tool .btn95.active, #color-btn.active{ font-weight:bold; border-style:inset; }
   .doc-tabs #color-btn{ font-size:11px; padding:3px 12px; color:#3b1c54; border:2px outset #fff; box-shadow:none; background:#c0c0c0; white-space:nowrap; min-width:0; margin-left:6px; flex-shrink:0; }
-  .quick-tools .file-dd{ margin-left:0; }
-  .quick-tools .file-dd-menu{ position:fixed; top:auto; right:auto; }
+  .quick-tool.file-dd{ margin-left:0; }
+  /* Lives on <body> so the scrolling tab row can't clip it. */
+  #file-dd-menu{ position:fixed; top:auto; right:auto; z-index:1000; }
   .doc-tabs #mode-fx-btn{ margin-left:6px; }
   /* Randomize and the slide row share one line on the Both page. */
   html body.combined-mode .toolbar{ flex-wrap:nowrap; }
@@ -173,7 +173,7 @@
   .doc-tabs .mode-btn.active{ background:#5a2d80; color:#fff; }
   .doc-tab.active{ font-weight:bold; padding-top:5px; position:relative; z-index:1; }
   /* Toolbar order: File, Photo, FX, TEXT, Both, Unit, Jacket, Label, Color, +, - */
-  html body .doc-tabs > #file-dd, html body .doc-tabs .quick-tools > #file-dd{ order:1; }
+  html body .doc-tabs > #file-dd{ order:1; }
   /* File stays pinned while the tab row scrolls sideways. */
   html body .doc-tabs #file-dd{ position:sticky; left:0; z-index:60; background:var(--face, #c0c0c0); padding-right:2px; }
   html body .doc-tabs #btn-load{ order:2; }
@@ -598,8 +598,7 @@
     </div>
 
     <div class="doc-tabs" role="tablist">
-    <div class="quick-tools" id="quick-tools">
-      <div class="file-dd" id="file-dd">
+      <div class="file-dd quick-tool" id="file-dd">
         <button type="button" class="btn95" id="btn-file" aria-haspopup="true" aria-expanded="false">File &#9662;</button>
         <div class="file-dd-menu" id="file-dd-menu" hidden>
           <div class="dropdown-item" id="fd-save-desktop">Save to desktop</div>
@@ -610,9 +609,8 @@
           <div class="dropdown-item" id="fd-reset">Reset</div>
         </div>
       </div>
-      <button class="btn95" id="btn-load" title="Upload a photo or take one with the camera">Photo</button>
+      <button class="btn95 quick-tool" id="btn-load" title="Upload a photo or take one with the camera">Photo</button>
       <input type="hidden" id="sleeve-color" value="#ffffff">
-    </div>
       <div class="layer-dd" data-kind="label"><button type="button" class="doc-tab active" id="tab-label" role="tab" aria-selected="true" aria-haspopup="true" aria-expanded="false">Label &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <div class="layer-dd" data-kind="sleeve"><button type="button" class="doc-tab" id="tab-sleeve" role="tab" aria-selected="false" aria-haspopup="true" aria-expanded="false">Jacket &#9662;</button><div class="layer-dd-menu" hidden></div></div>
       <button type="button" class="doc-tab" id="tab-combined" role="tab" aria-selected="false">Both</button>
@@ -5367,6 +5365,7 @@
     });
     $('color-close').addEventListener('click', closeColorPicker);
     const fileMenu = $('file-dd-menu');
+    document.body.appendChild(fileMenu);
     const closeFileMenu = ()=>{ fileMenu.hidden = true; $('btn-file').setAttribute('aria-expanded','false'); };
     $('btn-file').addEventListener('click', e=>{
       e.stopPropagation();
@@ -5378,7 +5377,7 @@
       }
       $('btn-file').setAttribute('aria-expanded', String(!fileMenu.hidden));
     });
-    document.addEventListener('pointerdown', e=>{ if(!e.target.closest('#file-dd')) closeFileMenu(); });
+    document.addEventListener('pointerdown', e=>{ if(!e.target.closest('#file-dd, #file-dd-menu')) closeFileMenu(); });
     $('fd-save-desktop').addEventListener('click', ()=>{ closeFileMenu(); exportToVirtualDesktop(); });
     $('fd-save-irl').addEventListener('click', ()=>{ closeFileMenu(); savePNGToDisk(); });
     $('btn-load').addEventListener('click', promptForImageFile);

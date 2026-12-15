@@ -5078,8 +5078,8 @@
       if(mode === 'zoom'){
         if(pts.size === 2) apply(startZoom * dist() / startDist);
       } else if(mode === 'rotate' && rowActive('splat-density')){
-        // 600px of drag = one full turn
-        const k = 100 / 600;
+        // 300px of drag = one full turn
+        const k = 100 / 300;
         if(dx) rotate('splat-rot-h', dx * k);
         if(dy) rotate('splat-rot-v', dy * k);
       }

@@ -4450,6 +4450,42 @@ function pvAdjustZoom(delta) {
   pvSyncViewOptions();
 }
 
+function pvSetZoom(z) {
+  if (!pvState) return;
+  pvState.pictureZoom = Math.round(Math.max(0.1, Math.min(8, z)) * 100) / 100;
+  pvApplyPictureLayout();
+  pvSyncViewOptions();
+}
+
+// Two-finger pinch (or trackpad pinch / ctrl+wheel) zooms the picture viewer.
+function pvEnablePinchZoom(viewer) {
+  const pts = new Map();
+  let startDist = 0, startZoom = 1;
+  const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+  const curZoom = () => (Number.isFinite(pvState && pvState.pictureZoom) && pvState.pictureZoom > 0 ? pvState.pictureZoom : 1);
+  viewer.style.touchAction = 'pan-x pan-y';
+  viewer.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch') return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { startDist = dist(); startZoom = curZoom(); }
+  });
+  viewer.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pts.size === 2) pvSetZoom(startZoom * dist() / startDist);
+  });
+  const end = e => { pts.delete(e.pointerId); };
+  viewer.addEventListener('pointerup', end);
+  viewer.addEventListener('pointercancel', end);
+  viewer.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+  viewer.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    pvSetZoom(curZoom() * Math.exp(-e.deltaY * 0.01));
+  }, { passive: false });
+}
+
 function pvRotate() {
   if (!pvState) return;
   pvState.pictureRotation = ((pvState.pictureRotation || 0) + 90) % 360;
@@ -5051,6 +5087,7 @@ function pvRenderCurrent() {
     img.setAttribute('src', item.image || item.file || '');
     img.alt = item.name;
     viewer.appendChild(img);
+    pvEnablePinchZoom(viewer);
     img.addEventListener('load', () => {
       if (!pvState) return;
       if (pvState.quickPreview) {

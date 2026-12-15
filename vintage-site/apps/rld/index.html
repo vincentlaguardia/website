@@ -4361,6 +4361,7 @@
   }
   function scheduleRender(){
     updateToggleFills();
+    syncPanelTouch();
     if(renderPending) return;
     renderPending=true;
     requestAnimationFrame(()=>{ renderPending=false; doRender(); });
@@ -5042,10 +5043,17 @@
 
   // Pinch (two touches) or trackpad pinch (ctrl+wheel) zooms the preview; the hidden slider keeps the value.
   // With Point Cloud on, dragging two fingers together also rotates the cloud (horizontal = Rotate H, vertical = Rotate V).
+  // While Point Cloud is on, the preview captures touches so pinching/rotating never scrolls the page.
+  function syncPanelTouch(){
+    const panel = $('canvas-panel');
+    if(panel) panel.style.touchAction = rowActive('splat-density') ? 'none' : 'pan-x pan-y';
+  }
   function initPinchZoom(){
     const panel = $('canvas-panel'), z = $('zoom-slider');
     const apply = v => { v = Math.round(Math.max(+z.min, Math.min(+z.max, v))); if(String(v) !== z.value){ z.value = v; setZoom(v); } };
-    panel.style.touchAction = 'pan-x pan-y';
+    panel.style.overscrollBehavior = 'contain';
+    syncPanelTouch();
+    panel.addEventListener('touchmove', e => { if(e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
     const pts = new Map();
     let startDist = 0, startZoom = 0, lastMid = null;
     const mid = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };

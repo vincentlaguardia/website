@@ -4380,7 +4380,6 @@
   }
 
   // Pinch (two touches) or trackpad pinch (ctrl+wheel) zooms the preview; the hidden slider keeps the value.
-  // With Point Cloud on, dragging two fingers together also rotates the cloud (horizontal = Rotate H, vertical = Rotate V).
   // While Point Cloud is on, the preview captures touches so pinching/rotating never scrolls the page.
   function syncPanelTouch(){
     const panel = $('canvas-panel');
@@ -4393,36 +4392,41 @@
     syncPanelTouch();
     panel.addEventListener('touchmove', e => { if(e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
     const pts = new Map();
-    let startDist = 0, startZoom = 0, lastMid = null;
-    const mid = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+    // Two fingers down = zoom mode. Once one lifts, the finger left down rotates the 3D point cloud
+    // (no zoom) until a second finger touches again.
+    let mode = 'none', startDist = 0, startZoom = 0, lastPt = null;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     const rotate = (id, d) => {
       const sl = $(id);
       if(!rowActive(id)) setRowActive(id, true);
       sl.value = (((parseFloat(sl.value) + d) % 100) + 100) % 100;
       sl.dispatchEvent(new Event('input', { bubbles: true }));
     };
-    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     panel.addEventListener('pointerdown', e => {
       if(e.pointerType !== 'touch') return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if(pts.size === 2){ startDist = dist() || 1; startZoom = parseFloat(z.value); lastMid = mid(); }
+      if(pts.size === 2){ mode = 'zoom'; startDist = dist() || 1; startZoom = parseFloat(z.value); }
     }, true);
     panel.addEventListener('pointermove', e => {
-      if(!pts.has(e.pointerId)) return;
-      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if(pts.size === 2){
-        apply(startZoom * dist() / startDist);
-        const m = mid();
-        if(lastMid && rowActive('splat-density')){
-          // 600px of two-finger drag = one full turn
-          const k = 100 / 600;
-          if(m.x !== lastMid.x) rotate('splat-rot-h', (m.x - lastMid.x) * k);
-          if(m.y !== lastMid.y) rotate('splat-rot-v', (m.y - lastMid.y) * k);
-        }
-        lastMid = m;
+      const p = pts.get(e.pointerId);
+      if(!p || mode === 'none') return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      e.stopImmediatePropagation();
+      if(mode === 'zoom'){
+        if(pts.size === 2) apply(startZoom * dist() / startDist);
+      } else if(mode === 'rotate' && rowActive('splat-density')){
+        // 600px of drag = one full turn
+        const k = 100 / 600;
+        if(dx) rotate('splat-rot-h', dx * k);
+        if(dy) rotate('splat-rot-v', dy * k);
       }
     }, true);
-    const end = e => { pts.delete(e.pointerId); };
+    const end = e => {
+      if(!pts.delete(e.pointerId)) return;
+      if(pts.size === 1 && mode === 'zoom') mode = 'rotate';
+      else if(pts.size === 0) mode = 'none';
+    };
     panel.addEventListener('pointerup', end, true);
     panel.addEventListener('pointercancel', end, true);
     panel.addEventListener('wheel', e => {

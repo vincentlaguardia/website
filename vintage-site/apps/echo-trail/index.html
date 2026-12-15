@@ -4379,22 +4379,40 @@
   }
 
   // Pinch (two touches) or trackpad pinch (ctrl+wheel) zooms the preview; the hidden slider keeps the value.
+  // With Point Cloud on, dragging two fingers together also rotates the cloud (horizontal = Rotate H, vertical = Rotate V).
   function initPinchZoom(){
     const panel = $('canvas-panel'), z = $('zoom-slider');
     const apply = v => { v = Math.round(Math.max(+z.min, Math.min(+z.max, v))); if(String(v) !== z.value){ z.value = v; setZoom(v); } };
     panel.style.touchAction = 'pan-x pan-y';
     const pts = new Map();
-    let startDist = 0, startZoom = 0;
+    let startDist = 0, startZoom = 0, lastMid = null;
+    const mid = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+    const rotate = (id, d) => {
+      const sl = $(id);
+      if(!rowActive(id)) setRowActive(id, true);
+      sl.value = (((parseFloat(sl.value) + d) % 100) + 100) % 100;
+      sl.dispatchEvent(new Event('input', { bubbles: true }));
+    };
     const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     panel.addEventListener('pointerdown', e => {
       if(e.pointerType !== 'touch') return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if(pts.size === 2){ startDist = dist() || 1; startZoom = parseFloat(z.value); }
+      if(pts.size === 2){ startDist = dist() || 1; startZoom = parseFloat(z.value); lastMid = mid(); }
     }, true);
     panel.addEventListener('pointermove', e => {
       if(!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if(pts.size === 2) apply(startZoom * dist() / startDist);
+      if(pts.size === 2){
+        apply(startZoom * dist() / startDist);
+        const m = mid();
+        if(lastMid && rowActive('splat-density')){
+          // 600px of two-finger drag = one full turn
+          const k = 100 / 600;
+          if(m.x !== lastMid.x) rotate('splat-rot-h', (m.x - lastMid.x) * k);
+          if(m.y !== lastMid.y) rotate('splat-rot-v', (m.y - lastMid.y) * k);
+        }
+        lastMid = m;
+      }
     }, true);
     const end = e => { pts.delete(e.pointerId); };
     panel.addEventListener('pointerup', end, true);

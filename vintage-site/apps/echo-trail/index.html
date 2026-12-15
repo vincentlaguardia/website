@@ -452,9 +452,8 @@
       <button class="btn95" id="btn-loop" title="Play the stored loop" disabled>Play Loop</button>
       <button class="btn95" id="btn-loop-clear" title="Discard the stored loop so Save exports a still image again" disabled>Clear Loop</button>
       <button class="btn95" id="btn-randomize">Randomize</button>
-      <div class="zoom-control">
-        <span>Zoom</span>
-        <input type="range" id="zoom-slider" min="25" max="300" step="5" value="95">
+      <div hidden>
+        <input type="range" id="zoom-slider" min="25" max="300" step="1" value="95">
         <span id="zoom-val">95%</span>
       </div>
       <input type="file" id="file-input" accept="image/*" hidden>
@@ -4379,6 +4378,34 @@
     $('zoom-val').textContent = pct + '%';
   }
 
+  // Pinch (two touches) or trackpad pinch (ctrl+wheel) zooms the preview; the hidden slider keeps the value.
+  function initPinchZoom(){
+    const panel = $('canvas-panel'), z = $('zoom-slider');
+    const apply = v => { v = Math.round(Math.max(+z.min, Math.min(+z.max, v))); if(String(v) !== z.value){ z.value = v; setZoom(v); } };
+    panel.style.touchAction = 'pan-x pan-y';
+    const pts = new Map();
+    let startDist = 0, startZoom = 0;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    panel.addEventListener('pointerdown', e => {
+      if(e.pointerType !== 'touch') return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if(pts.size === 2){ startDist = dist() || 1; startZoom = parseFloat(z.value); }
+    }, true);
+    panel.addEventListener('pointermove', e => {
+      if(!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if(pts.size === 2) apply(startZoom * dist() / startDist);
+    }, true);
+    const end = e => { pts.delete(e.pointerId); };
+    panel.addEventListener('pointerup', end, true);
+    panel.addEventListener('pointercancel', end, true);
+    panel.addEventListener('wheel', e => {
+      if(!e.ctrlKey) return;
+      e.preventDefault();
+      apply(parseFloat(z.value) * Math.exp(-e.deltaY * 0.01));
+    }, { passive: false });
+  }
+
   function turnAllOff(){
     document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
       btn.classList.remove('active');
@@ -4587,6 +4614,7 @@
     resetTextLayers();
     updateAllSpans();
     setZoom(parseInt($('zoom-slider').value,10));
+    initPinchZoom();
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
 

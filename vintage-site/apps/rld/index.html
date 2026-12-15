@@ -573,11 +573,8 @@
         <button type="button" class="btn95" id="spin-btn" title="Spin the record to a random angle">Spin</button>
         <button type="button" class="btn95" id="spin-reset" title="Reset the record so the label lines up with the jacket">Reset</button>
       </div>
-      <div class="zoom-control" id="zoom-control">
-        <span>Zoom</span>
-        <input type="range" id="zoom-slider" aria-label="Zoom" min="25" max="300" step="5" value="90" hidden>
-        <button type="button" class="btn95 zoom-step" id="zoom-in" aria-label="Zoom in">+</button>
-        <button type="button" class="btn95 zoom-step" id="zoom-out" aria-label="Zoom out">&minus;</button>
+      <div class="zoom-control" id="zoom-control" hidden>
+        <input type="range" id="zoom-slider" aria-label="Zoom" min="25" max="300" step="1" value="90" hidden>
         <span id="zoom-val">90%</span>
       </div>
       <input type="file" id="file-input" accept="image/*" hidden>
@@ -5043,6 +5040,34 @@
     if(docMode === 'combined') scheduleRender();
   }
 
+  // Pinch (two touches) or trackpad pinch (ctrl+wheel) zooms the preview; the hidden slider keeps the value.
+  function initPinchZoom(){
+    const panel = $('canvas-panel'), z = $('zoom-slider');
+    const apply = v => { v = Math.round(Math.max(+z.min, Math.min(+z.max, v))); if(String(v) !== z.value){ z.value = v; setZoom(v); } };
+    panel.style.touchAction = 'pan-x pan-y';
+    const pts = new Map();
+    let startDist = 0, startZoom = 0;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    panel.addEventListener('pointerdown', e => {
+      if(e.pointerType !== 'touch') return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if(pts.size === 2){ startDist = dist() || 1; startZoom = parseFloat(z.value); }
+    }, true);
+    panel.addEventListener('pointermove', e => {
+      if(!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if(pts.size === 2) apply(startZoom * dist() / startDist);
+    }, true);
+    const end = e => { pts.delete(e.pointerId); };
+    panel.addEventListener('pointerup', end, true);
+    panel.addEventListener('pointercancel', end, true);
+    panel.addEventListener('wheel', e => {
+      if(!e.ctrlKey) return;
+      e.preventDefault();
+      apply(parseFloat(z.value) * Math.exp(-e.deltaY * 0.01));
+    }, { passive: false });
+  }
+
   function turnAllOff(){
     document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
       if(lockedParams.has(btn.dataset.target)) return;
@@ -5689,15 +5714,8 @@
     initParamLocks();
     updateAllSpans();
     setZoom(parseInt($('zoom-slider').value,10));
-    document.querySelector('.doc-tabs').appendChild($('zoom-control'));
 
-    const stepZoom = d=>{
-      const z = $('zoom-slider');
-      const v = Math.max(+z.min, Math.min(+z.max, parseInt(z.value,10) + d));
-      z.value = v; setZoom(v);
-    };
-    $('zoom-out').addEventListener('click', ()=>stepZoom(-10));
-    $('zoom-in').addEventListener('click', ()=>stepZoom(10));
+    initPinchZoom();
 
     ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(bindRange);
     $('topo-palette').addEventListener('input', scheduleRender);

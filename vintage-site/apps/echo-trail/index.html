@@ -435,6 +435,7 @@
           <div class="dropdown-item" id="fd-load">Load image</div>
         </div>
       </div>
+      <button type="button" class="btn95" id="btn-photo" title="Load a photo">Photo</button>
       <div class="tb-dd" id="layers-dd">
         <button type="button" class="btn95" id="btn-layers" aria-haspopup="true" aria-expanded="false">Layers &#9662;</button>
         <div class="layer-dd-menu" id="layers-menu" hidden></div>
@@ -2810,6 +2811,7 @@
     $('fd-save').addEventListener('click', () => { closeFileMenu(); savePNGToDisk(); });
     $('fd-reset').addEventListener('click', () => { closeFileMenu(); resetAll(); });
     $('fd-off').addEventListener('click', () => { closeFileMenu(); turnAllOff(); });
+    $('btn-photo').addEventListener('click', promptForImageFile);
     $('fd-load').addEventListener('click', () => { closeFileMenu(); promptForImageFile(); });
   }
 

@@ -603,6 +603,19 @@
             <input type="range" id="moire-rodeo" min="0" max="100" value="0">
             <span id="moire-rodeo-val">0</span>
           </div>
+          <div class="control-row" style="--row-color:#8DB0E8;">
+            <button type="button" class="item-toggle" data-target="moire-rodeo-h" data-off="0">Rodeo Rotate H</button>
+            <input type="range" id="moire-rodeo-h" min="0" max="100" value="0">
+            <span id="moire-rodeo-h-val">0</span>
+          </div>
+          <div class="control-row" style="--row-color:#A8C4F0;">
+            <button type="button" class="item-toggle" data-target="moire-rodeo-v" data-off="0">Rodeo Rotate V</button>
+            <input type="range" id="moire-rodeo-v" min="0" max="100" value="0">
+            <span id="moire-rodeo-v-val">0</span>
+          </div>
+          <div class="control-row">
+            <button type="button" class="btn95" id="moire-rodeo-reset" style="flex:1;">Reset</button>
+          </div>
           </div>
           </div>
           <div class="fx-group" style="--group-color:#75D1D1;">
@@ -1715,7 +1728,7 @@
   }
 
   function applyMoire(data,width,height,o){
-    const {amount,scale,rotate=0,zoom=50,opacity=100,rodeo=0} = o;
+    const {amount,scale,rotate=0,zoom=50,opacity=100,rodeo=0,rotH=0,rotV=0,panX=0,panY=0} = o;
     if(amount<=0) return;
     const strength = amount/100*opacity/100;
     const zf = Math.pow(2,(zoom-50)/40);  // ~0.4x .. 2.4x pattern zoom around the center
@@ -1761,30 +1774,49 @@
       data[idx+1] = clamp(data[idx+1]*k,0,255);
       data[idx+2] = clamp(data[idx+2]*k,0,255);
     }
-    if(heights) moireTerrain(data,heights,width,height,rodeo/100*Math.min(width,height)*0.2);
+    if(heights) moireTerrain(data,heights,width,height,rodeo/100*Math.min(width,height)*0.35,rotH,rotV,panX,panY);
   }
 
-  // Oblique height-field render (voxel style): rows are drawn front to back, each column keeping a
-  // horizon so nearer ridges hide what is behind them and gaps are filled with the ridge colour.
-  function moireTerrain(data,heights,width,height,amp){
+  // Rodeo: the image becomes a 3D height field. Every pixel is lifted by its height, rotated (Rodeo Rotate H/V plus a
+  // fixed viewing tilt), perspective-projected and z-buffered; neighbouring pixels are joined by short
+  // lines so the surface stays solid. Uses the same pan values as Point Cloud.
+  function moireTerrain(data,heights,width,height,amp,rotH,rotV,panX,panY){
     const src = new Uint8ClampedArray(data);
-    for(let x=0;x<width;x++){
-      let horizon = height;
-      for(let y=height-1;y>=0;y--){
-        const p=y*width+x, hv=heights[p];
-        const ys=Math.round(y-hv*amp);
-        if(ys>=horizon) continue;
-        const shade=0.75+0.5*hv, i=p*4;
+    const zb = new Float32Array(width*height).fill(-1e9);
+    for(let i=0;i<data.length;i+=4){ data[i]=data[i+1]=data[i+2]=0; }
+    const yaw=rotH/100*Math.PI*2, pitch=0.7+rotV/100*Math.PI*2;
+    const cY=Math.cos(yaw), sY=Math.sin(yaw), cP=Math.cos(pitch), sP=Math.sin(pitch);
+    const cx=width/2, cy=height/2, camDist=Math.max(width,height)*2;
+    const ox=panX/100*width*0.5, oy=panY/100*height*0.5;
+    const plot=(sx,sy,z,r,g,b)=>{
+      const ix=Math.round(sx), iy=Math.round(sy);
+      if(ix<0||iy<0||ix>=width||iy>=height) return;
+      const p=iy*width+ix;
+      if(z<=zb[p]) return;
+      zb[p]=z; const o=p*4; data[o]=r; data[o+1]=g; data[o+2]=b;
+    };
+    const join=(ax,ay,az,bx,by,bz,r,g,bl)=>{
+      const n=Math.ceil(Math.max(Math.abs(bx-ax),Math.abs(by-ay)));
+      if(n<2||n>40) return;
+      for(let t=1;t<n;t++){ const f=t/n; plot(ax+(bx-ax)*f,ay+(by-ay)*f,az+(bz-az)*f,r,g,bl); }
+    };
+    const rowX=new Float32Array(width), rowY=new Float32Array(width), rowZ=new Float32Array(width).fill(NaN);
+    for(let y=0;y<height;y++){
+      let lx=0,ly=0,lz=NaN;
+      for(let x=0;x<width;x++){
+        const p=y*width+x, hv=heights[p], i=p*4;
+        const z=(hv-0.5)*amp, x0=x-cx, y0=y-cy;
+        const x1=x0*cY+z*sY, z1=-x0*sY+z*cY;
+        const y2=y0*cP-z1*sP, z2=y0*sP+z1*cP;
+        const den=camDist-z2;
+        if(den<camDist*0.1){ lz=NaN; rowZ[x]=NaN; continue; }
+        const k=camDist/den, sx=cx+x1*k+ox, sy=cy+y2*k+oy;
+        const shade=0.75+0.5*hv;
         const r=clamp(src[i]*shade,0,255), g=clamp(src[i+1]*shade,0,255), b=clamp(src[i+2]*shade,0,255);
-        for(let yy=Math.max(0,ys);yy<horizon;yy++){
-          const o=(yy*width+x)*4;
-          data[o]=r; data[o+1]=g; data[o+2]=b;
-        }
-        horizon=ys;
-      }
-      for(let yy=0;yy<Math.max(0,horizon);yy++){
-        const o=(yy*width+x)*4, i=x*4;
-        data[o]=src[i]*0.4; data[o+1]=src[i+1]*0.4; data[o+2]=src[i+2]*0.4;
+        plot(sx,sy,z2,r,g,b);
+        if(!Number.isNaN(lz)) join(lx,ly,lz,sx,sy,z2,r,g,b);
+        if(!Number.isNaN(rowZ[x])) join(rowX[x],rowY[x],rowZ[x],sx,sy,z2,r,g,b);
+        lx=sx; ly=sy; lz=z2; rowX[x]=sx; rowY[x]=sy; rowZ[x]=z2;
       }
     }
   }
@@ -3466,7 +3498,11 @@
         rotate: rowVal('moire-rotate'),
         zoom: rowVal('moire-zoom'),
         opacity: rowVal('moire-opacity'),
-        rodeo: rowVal('moire-rodeo')
+        rodeo: rowVal('moire-rodeo'),
+        rotH: rowVal('moire-rodeo-h'),
+        rotV: rowVal('moire-rodeo-v'),
+        panX: pcPanValue('splat-pan-x'),
+        panY: pcPanValue('splat-pan-y')
       },
       vm:{
         amount: rowVal('vm-amount'),
@@ -3673,7 +3709,7 @@
   function syncPointCloudZoom(){
     const z = $('zoom-slider');
     if(!z) return;
-    const on = rowActive('splat-density');
+    const on = !!view3d();
     if(on && pcZoomPrev === null){
       pcZoomPrev = z.value;
       z.value = 95;
@@ -3955,7 +3991,7 @@
 
   // ---------- UI wiring ----------
   function updateAllSpans(){
-    ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(id=>{
+    ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(id=>{
       const span = $(id+'-val');
       if(span) span.textContent = $(id).value;
     });
@@ -4401,7 +4437,7 @@
     'topo-strength':['topo-palette','topo-levels','topo-spacing','topo-thickness'],
     'scan-intensity':['scan-spacing'],
     'grain-intensity':['grain-size'],
-    'moire-amount':['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo'],
+    'moire-amount':['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v'],
     'scan-tear':['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight'],
     'vm-amount':['vm-dot-size','vm-spacing','vm-glow','vm-chroma'],
     'splat-density':['splat-rot-h','splat-rot-v'],
@@ -4531,7 +4567,7 @@
     $('moire-opacity').value = Math.floor(Math.random()*61)+40;
     setRowActive('moire-rodeo', Math.random()>0.6);
     $('moire-rodeo').value = Math.floor(Math.random()*81)+20;
-    if(['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo'].some(rowActive)) setRowActive('moire-amount', true);
+    if(['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v'].some(rowActive)) setRowActive('moire-amount', true);
 
     // Vending Machine
     setRowActive('vm-amount', Math.random()>0.25);
@@ -4584,8 +4620,14 @@
     const panel = $('canvas-panel');
     if(!panel) return;
     const text = document.body.classList.contains('mobile-text-mode');
-    panel.style.touchAction = (!text || rowActive('splat-density')) ? 'none' : 'pan-x pan-y';
-    panel.classList.toggle('pc-active', rowActive('splat-density'));
+    panel.style.touchAction = (!text || view3d()) ? 'none' : 'pan-x pan-y';
+    panel.classList.toggle('pc-active', !!view3d());
+  }
+  // Which 3D view the drag/rotate/pan controls drive: Point Cloud wins, otherwise Moire Rodeo.
+  function view3d(){
+    if(rowActive('splat-density')) return ['splat-rot-h','splat-rot-v'];
+    if(rowActive('moire-amount') && rowActive('moire-rodeo')) return ['moire-rodeo-h','moire-rodeo-v'];
+    return null;
   }
   let resetPointCloudView = () => {};
   // Follows the desktop's Palette (color scheme) choice, including live changes made while this app is open.
@@ -4621,7 +4663,7 @@
     // Resets orientation, position and size (zoom) of the view.
     resetPointCloudView = () => {
       ['splat-pan-x', 'splat-pan-y'].forEach(id => { $(id).value = 0; });
-      ['splat-rot-h', 'splat-rot-v'].forEach(id => {
+      ['splat-rot-h', 'splat-rot-v', 'moire-rodeo-h', 'moire-rodeo-v'].forEach(id => {
         $(id).value = 0;
         $(id + '-val').textContent = '0';
         setRowActive(id, false);
@@ -4649,7 +4691,7 @@
     };
     panel.addEventListener('pointerdown', e => {
       if(e.pointerType !== 'touch' || e.target.closest('.pc-pan, .pc-reset')) return;
-      if(document.body.classList.contains('mobile-text-mode') && !rowActive('splat-density')) return;
+      if(document.body.classList.contains('mobile-text-mode') && !view3d()) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if(pts.size === 1) mode = 'drag';
       if(pts.size === 2){ mode = 'zoom'; startDist = dist() || 1; startZoom = parseFloat(z.value); }
@@ -4662,14 +4704,15 @@
       e.stopImmediatePropagation();
       if(mode === 'zoom'){
         if(pts.size === 2) apply(startZoom * dist() / startDist);
-      } else if(mode === 'drag' && !rowActive('splat-density')){
+      } else if(mode === 'drag' && !view3d()){
         pan.x += dx; pan.y += dy;
         previewCanvas.style.translate = pan.x + 'px ' + pan.y + 'px';
       } else if(mode === 'drag'){
         // 300px of drag = one full turn
         const k = 100 / 300;
-        if(dx) rotate('splat-rot-h', dx * k);
-        if(dy) rotate('splat-rot-v', dy * k);
+        const [hId, vId] = view3d();
+        if(dx) rotate(hId, dx * k);
+        if(dy) rotate(vId, dy * k);
       }
     }, true);
     const end = e => {
@@ -4749,6 +4792,8 @@
     $('moire-zoom').value=50;                 setRowActive('moire-zoom', false);
     $('moire-opacity').value=100;             setRowActive('moire-opacity', false);
     $('moire-rodeo').value=0;                 setRowActive('moire-rodeo', false);
+    $('moire-rodeo-h').value=0;               setRowActive('moire-rodeo-h', false);
+    $('moire-rodeo-v').value=0;               setRowActive('moire-rodeo-v', false);
 
     $('vm-amount').value=75;                  setRowActive('vm-amount', false);
     $('vm-dot-size').value=40;                setRowActive('vm-dot-size', true);
@@ -4913,9 +4958,10 @@
     desktopNavigation = initDesktopPreviewNavigation({
       panel: $('canvas-panel'), canvas: previewCanvas, zoom: $('zoom-slider'), setZoom,
       canPan: () => !document.body.classList.contains('mobile-text-mode'),
-      canRotate: () => rowActive('splat-density'),
+      canRotate: () => !!view3d(),
       rotate: (h, v) => {
-        [['splat-rot-h', h], ['splat-rot-v', v]].forEach(([id, delta]) => {
+        const ids = view3d() || ['splat-rot-h', 'splat-rot-v'];
+        [[ids[0], h], [ids[1], v]].forEach(([id, delta]) => {
           if(!delta) return;
           const value = rowVal(id);
           setRowActive(id, true);
@@ -4927,7 +4973,7 @@
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
 
-    ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(bindRange);
+    ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(bindRange);
     $('topo-palette').addEventListener('input', scheduleRender);
     $('topo-palette').addEventListener('change', scheduleRender);
 
@@ -4949,7 +4995,7 @@
                 if(isActive){
           if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);
           if(['topo-palette','topo-levels','topo-spacing','topo-thickness'].includes(targetId)) setRowActive('topo-strength', true);
-          if(['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo'].includes(targetId)) setRowActive('moire-amount', true);
+          if(['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v'].includes(targetId)) setRowActive('moire-amount', true);
           if(['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight'].includes(targetId)) setRowActive('scan-tear', true);
           if(targetId === 'pixel-strange') setRowActive('pixel-size', true);
           if(['vm-dot-size','vm-spacing','vm-glow','vm-chroma'].includes(targetId)) setRowActive('vm-amount', true);
@@ -4963,6 +5009,7 @@
     // Toolbar
     $('btn-randomize').addEventListener('click', randomize);
     $('splat-rot-reset').addEventListener('click', () => resetPointCloudView());
+    $('moire-rodeo-reset').addEventListener('click', () => resetPointCloudView());
     ['text','fx'].forEach(mode=>{
       $('mode-' + mode + '-btn').addEventListener('click', ()=>setEditMode(mode));
     });

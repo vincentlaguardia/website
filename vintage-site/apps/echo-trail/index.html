@@ -391,6 +391,7 @@
   .ctx-menu-sep{ height:1px; background:var(--shadow); box-shadow:0 1px 0 #fff; margin:3px 2px; }
 </style>
 <link rel="stylesheet" href="../mobile.css">
+<link rel="stylesheet" href="../desktop-preview.css">
 </head>
 <body>
 
@@ -811,6 +812,7 @@
   </div>
 
 <script src="../macro-diary/embed.js"></script>
+<script src="../desktop-preview.js"></script>
 <script>
 (function(){
   "use strict";
@@ -3229,6 +3231,7 @@
   const originalCanvas = document.createElement('canvas');
   const workingCanvas = document.createElement('canvas');
   const previewCanvas = $('preview-canvas');
+  let desktopNavigation = null;
 
   // Slider shows 1-10 for fine nuance; internally maps to actual grain size 0.05-2.0px
   function grainSizeFromSlider(v){
@@ -4455,6 +4458,7 @@
   }
 
   function resetAll(){
+    desktopNavigation?.reset();
     $('image-exposure').value=50;
     setRowActive('image-exposure', true);
     $('topo-palette').value='survey';        setRowActive('topo-palette', true);
@@ -4645,6 +4649,20 @@
     updateAllSpans();
     setZoom(parseInt($('zoom-slider').value,10));
     initPinchZoom();
+    desktopNavigation = initDesktopPreviewNavigation({
+      panel: $('canvas-panel'), canvas: previewCanvas, zoom: $('zoom-slider'), setZoom,
+      canPan: () => !document.body.classList.contains('mobile-text-mode'),
+      canRotate: () => rowActive('splat-density'),
+      rotate: (dx, dy) => {
+        [['splat-rot-h', dx], ['splat-rot-v', dy]].forEach(([id, delta]) => {
+          if(!delta) return;
+          const value = rowVal(id);
+          setRowActive(id, true);
+          $(id).value = ((value + delta / 3) % 100 + 100) % 100;
+          $(id).dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      }
+    });
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
 

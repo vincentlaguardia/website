@@ -532,6 +532,7 @@
   .ctx-menu-sep{ height:1px; background:var(--shadow); box-shadow:0 1px 0 #fff; margin:3px 2px; }
 </style>
 <link rel="stylesheet" href="../mobile.css">
+<link rel="stylesheet" href="../desktop-preview.css">
 </head>
 <body class="label-doc">
 
@@ -972,6 +973,7 @@
   </div>
 
 <script src="../macro-diary/embed.js"></script>
+<script src="../desktop-preview.js"></script>
 <script>
 (function(){
   "use strict";
@@ -3905,6 +3907,7 @@
   const originalCanvas = document.createElement('canvas');
   const workingCanvas = document.createElement('canvas');
   const previewCanvas = $('preview-canvas');
+  let desktopNavigation = null;
 
   // Slider shows 1-10 for fine nuance; internally maps to actual grain size 0.05-2.0px
   function grainSizeFromSlider(v){
@@ -5115,6 +5118,7 @@
   }
 
   function resetAll(){
+    desktopNavigation?.reset();
     $('image-exposure').value=50;
     setRowActive('image-exposure', true);
     $('topo-palette').value='survey';        setRowActive('topo-palette', true);
@@ -5507,8 +5511,8 @@
     const k = kIn + (kOut - kIn) * t;
     const x0Out = (pw - layoutW*kOut)/2, x0In = (pw - S*kIn)/2;
     const shelfOut = Math.min(ph*0.85, ph/2 + S*kOut/2 + S*kOut*0.06), shelfIn = ph/2 + S*kIn/2;
-    const x0 = Math.round(x0In + (x0Out - x0In) * t);
-    const shelfTop = Math.round(shelfIn + (shelfOut - shelfIn) * t);
+    const x0 = Math.round(x0In + (x0Out - x0In) * t + (desktopNavigation?.pan.x || 0) * dpr);
+    const shelfTop = Math.round(shelfIn + (shelfOut - shelfIn) * t + (desktopNavigation?.pan.y || 0) * dpr);
     combinedLayout = { x0, top: shelfTop - S*k, side: S*k };
     paintShelfScene(previewCanvas.getContext('2d'), pw, ph, lastScene, S, k, x0, shelfTop, 0);
   }
@@ -5521,6 +5525,7 @@
       stateKey = nk;
     }
     docMode = mode;
+    desktopNavigation?.reset();
     ['label','sleeve','combined'].forEach(m=>{
       const t = $('tab-' + m);
       t.classList.toggle('active', m === mode);
@@ -5746,6 +5751,26 @@
     setZoom(parseInt($('zoom-slider').value,10));
 
     initPinchZoom();
+    desktopNavigation = initDesktopPreviewNavigation({
+      panel: $('canvas-panel'), canvas: previewCanvas, zoom: $('zoom-slider'), setZoom,
+      canPan: () => !followDrawing && !document.body.classList.contains('mobile-text-mode'),
+      canRotate: () => rowActive('splat-density'),
+      rotate: (dx, dy) => {
+        [['splat-rot-h', dx], ['splat-rot-v', dy]].forEach(([id, delta]) => {
+          if(!delta) return;
+          const value = rowVal(id);
+          setRowActive(id, true);
+          $(id).value = ((value + delta / 3) % 100 + 100) % 100;
+          $(id).dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      },
+      onPan: ({ x, y }) => {
+        const translate = docMode === 'combined' ? '' : x + 'px ' + y + 'px';
+        previewCanvas.style.translate = translate;
+        $('record-backdrop').style.translate = translate;
+        if(docMode === 'combined') scheduleRender();
+      }
+    });
 
     ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-trail','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(bindRange);
     $('topo-palette').addEventListener('input', scheduleRender);

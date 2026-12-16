@@ -4,7 +4,8 @@ A Windows 95-styled desktop app for applying retro image effects, all rendered c
 
 ## Running it
 
-Echo Trail is a single self-contained `index.html` file with no build step and no dependencies. Open it directly in any modern browser, or serve it statically:
+Echo Trail has no build step or package dependencies. Keep its shared assets in
+the parent `apps/` directory when opening `index.html`, or serve the site statically:
 
 ```bash
 python3 -m http.server 8000
@@ -18,6 +19,24 @@ On mobile, the preview appears above the toolbar, with Randomize first. The
 controls use three rows; swipe horizontally to reach additional effects, with
 survey/topographic palette settings at the end. Text settings are hidden on
 mobile. Desktop controls keep their original layout.
+
+## Desktop preview navigation
+
+Echo Trail and Record Label Designer share these controls on desktop layouts
+with a mouse or trackpad:
+
+- Scroll over the preview to zoom in or out (25-300%).
+- In **FX** mode, hold the left mouse button and drag to pan the view.
+- With **Point Cloud** enabled, hold **Shift** while dragging to rotate in 3D.
+- Use **Reset view** to recenter and restore the default zoom.
+
+Pan and zoom only change the preview, not exported image framing. Point-cloud
+rotation changes the effect and is included in exports. Switch to **TEXT** mode
+to drag text; Record Label Designer's path-drawing mode keeps its editing controls.
+Mobile touch, pinch, and rotation gestures are unchanged.
+
+Serve `vintage-site/` and open `desktop-preview-tests.html` in a desktop browser
+to run the navigation regression checks for both apps.
 
 ## Effects
 

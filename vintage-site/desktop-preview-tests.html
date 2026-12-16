@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Desktop Preview Navigation Tests</title>
+<style>
+  body { font-family:monospace; }
+  .pass { color:green; } .fail { color:red; }
+  iframe { display:block; border:0; margin-top:12px; }
+</style>
+</head>
+<body>
+<h1>Desktop Preview Navigation Tests</h1>
+<div id="results"></div>
+<div id="summary">Running...</div>
+<script>
+(async () => {
+  let passed = 0, failed = 0;
+  const settle = () => new Promise(resolve => setTimeout(resolve, 350));
+  function check(name, condition){
+    const row = document.createElement('div');
+    row.className = condition ? 'pass' : 'fail';
+    row.textContent = (condition ? 'PASS ' : 'FAIL ') + name;
+    document.getElementById('results').append(row);
+    if(condition) passed++; else failed++;
+  }
+  try {
+    if(!matchMedia('(hover: hover) and (pointer: fine)').matches) throw new Error('Run with a desktop mouse pointer.');
+    for(const app of ['echo-trail', 'rld']){
+      const frame = document.createElement('iframe');
+      frame.style.width = '1200px'; frame.style.height = '900px';
+      frame.src = 'apps/' + app + '/';
+      await new Promise((resolve, reject) => {
+        frame.onload = resolve; frame.onerror = reject; document.body.append(frame);
+      });
+      await settle();
+      const win = frame.contentWindow, doc = frame.contentDocument;
+      if(app === 'rld'){ doc.getElementById('tab-sleeve').click(); await settle(); }
+      const panel = doc.getElementById('canvas-panel'), canvas = doc.getElementById('preview-canvas');
+      const zoom = doc.getElementById('zoom-slider');
+      const tools = panel.querySelector('.desktop-preview-tools');
+      const checkApp = (name, condition) => check(app + ': ' + name, condition);
+      const panIs = (x, y) => {
+        const values = canvas.style.translate.split(' ').map(parseFloat);
+        return values[0] === x && (values[1] || 0) === y;
+      };
+      const wheel = (deltaY, deltaMode = 0, target = canvas, ctrlKey = false) => {
+        const event = new win.WheelEvent('wheel', { deltaY, deltaMode, ctrlKey, bubbles:true, cancelable:true });
+        target.dispatchEvent(event);
+        return event;
+      };
+      // Dispatched pointer events have no active native pointer to capture.
+      panel.setPointerCapture = () => {};
+      panel.hasPointerCapture = () => false;
+      const pointer = (type, x, y, extra = {}) => canvas.dispatchEvent(new win.PointerEvent(type, {
+        pointerId:41, pointerType:'mouse', button:0, clientX:x, clientY:y, bubbles:true, cancelable:true, ...extra
+      }));
+      const drag = (extra = {}) => {
+        pointer('pointerdown', 400, 400, extra);
+        pointer('pointermove', 460, 430, extra);
+        pointer('pointerup', 460, 430, extra);
+      };
+      const setZoom = value => { zoom.value = value; zoom.dispatchEvent(new win.Event('input')); };
+      checkApp('desktop controls are enabled', !tools.hidden && panel.classList.contains('desktop-preview-navigation'));
+      setZoom(100);
+      const scrollTop = panel.scrollTop;
+      checkApp('scroll up zooms without scrolling', wheel(-100).defaultPrevented && +zoom.value > 100 && panel.scrollTop === scrollTop);
+      const before = +zoom.value;
+      wheel(100);
+      checkApp('scroll down zooms out', +zoom.value < before);
+      setZoom(100); wheel(-1, 1);
+      checkApp('line-mode wheels zoom', +zoom.value > 100);
+      setZoom(100); wheel(-10, 0, canvas, true);
+      checkApp('trackpad pinch still zooms', +zoom.value > 100);
+      wheel(-100000);
+      checkApp('zoom stops at maximum', zoom.value === zoom.max);
+      wheel(100000);
+      checkApp('zoom stops at minimum', zoom.value === zoom.min);
+      checkApp('view buttons do not capture wheel input', !wheel(100, 0, tools.querySelector('button')).defaultPrevented);
+      drag();
+      checkApp('plain drag pans the preview', panIs(60, 30));
+      const density = doc.querySelector('[data-target="splat-density"]');
+      if(!density.classList.contains('active')) density.click();
+      doc.getElementById('splat-rot-reset').click();
+      doc.getElementById('splat-rot-h').value = 75;
+      drag({ shiftKey:true });
+      checkApp('Shift-drag rotates both axes from their rendered values',
+        +doc.getElementById('splat-rot-h').value === 20 && +doc.getElementById('splat-rot-v').value === 10 &&
+        doc.querySelector('[data-target="splat-rot-h"]').classList.contains('active'));
+      checkApp('rotation does not also pan', panIs(60, 30));
+      density.click();
+      drag({ shiftKey:true });
+      checkApp('Shift-drag on a flat image pans rather than rotating', panIs(120, 60));
+      tools.querySelector('button').click();
+      checkApp('reset restores centered default zoom', panIs(0, 0) && zoom.value === zoom.defaultValue);
+      doc.getElementById('mode-text-btn').click();
+      let textPointerReached = false;
+      canvas.addEventListener('pointerdown', () => { textPointerReached = true; }, { once:true });
+      drag();
+      checkApp('text mode keeps its editing events', textPointerReached && panIs(0, 0));
+      doc.getElementById('mode-fx-btn').click();
+      drag({ pointerType:'touch' });
+      checkApp('touch dragging is not treated as desktop panning', panIs(0, 0));
+      if(app === 'rld'){
+        drag();
+        doc.getElementById('tab-label').click();
+        await settle();
+        checkApp('changing document recenters the preview', panIs(0, 0));
+        drag();
+        checkApp('record backdrop follows the label', doc.getElementById('record-backdrop').style.translate === canvas.style.translate);
+        doc.getElementById('tab-combined').click();
+        await settle();
+        const pixels = () => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        const beforePan = pixels();
+        drag();
+        await settle();
+        checkApp('combined scene pans inside its canvas',
+          canvas.style.translate === '' && pixels().some((value, i) => value !== beforePan[i]));
+        tools.querySelector('button').click();
+      }
+      drag();
+      frame.style.width = '390px';
+      await settle();
+      checkApp('mobile hides desktop controls and clears view translation',
+        tools.hidden && !panel.classList.contains('desktop-preview-navigation') &&
+        (panIs(0, 0) || canvas.style.translate === ''));
+      const mobileZoom = zoom.value;
+      const mobileWheel = wheel(-100);
+      checkApp('mobile ordinary wheel behavior is unchanged', !mobileWheel.defaultPrevented && zoom.value === mobileZoom);
+      drag();
+      checkApp('mobile mouse dragging does not pan the viewport', panIs(0, 0) || canvas.style.translate === '');
+      wheel(-10, 0, canvas, true);
+      checkApp('mobile retains existing ctrl-wheel zoom', +zoom.value > +mobileZoom);
+      if(!density.classList.contains('active')) density.click();
+      doc.getElementById('splat-rot-reset').click();
+      setZoom(100);
+      pointer('pointerdown', 400, 400, { pointerType:'touch' });
+      pointer('pointerdown', 460, 400, { pointerType:'touch', pointerId:42 });
+      pointer('pointermove', 520, 400, { pointerType:'touch', pointerId:42 });
+      checkApp('mobile retains two-finger pinch zoom', +zoom.value === 200);
+      pointer('pointerup', 520, 400, { pointerType:'touch', pointerId:42 });
+      pointer('pointermove', 430, 415, { pointerType:'touch' });
+      pointer('pointerup', 430, 415, { pointerType:'touch' });
+      checkApp('mobile retains one-finger point-cloud rotation after pinching',
+        +doc.getElementById('splat-rot-h').value === 10 && +doc.getElementById('splat-rot-v').value === 5);
+      frame.remove();
+    }
+  } catch(error){
+    check(error.stack || String(error), false);
+  }
+  document.getElementById('summary').textContent = passed + ' passed, ' + failed + ' failed';
+})();
+</script>
+</body>
+</html>

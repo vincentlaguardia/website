@@ -1,0 +1,14 @@
+.desktop-preview-tools[hidden]{ display:none; }
+.desktop-preview-tools{
+  position:absolute; left:8px; right:8px; bottom:8px; z-index:3;
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px;
+  color:#fff; font-size:11px; pointer-events:none;
+}
+.desktop-preview-tools span{ padding:4px 6px; background:rgba(0,0,0,0.75); }
+.desktop-preview-tools button{ pointer-events:auto; }
+.canvas-panel.desktop-preview-navigation{ overflow:hidden; }
+.desktop-preview-navigation #preview-canvas{ cursor:grab; }
+.desktop-preview-navigation #preview-canvas.text-drag-ready{ cursor:move; }
+.desktop-preview-navigation #preview-canvas.follow-drawing{ cursor:crosshair; }
+.desktop-preview-navigation.preview-grabbing,
+.desktop-preview-navigation.preview-grabbing #preview-canvas{ cursor:grabbing; user-select:none; }

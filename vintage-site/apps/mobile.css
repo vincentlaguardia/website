@@ -102,7 +102,7 @@
   html[data-mobile-app="echo-trail"] body { height: 100dvh; }
   html[data-mobile-app="echo-trail"] .main-area { display: contents; }
   html[data-mobile-app="echo-trail"] .menu-bar { display: none; }
-  html[data-mobile-app="echo-trail"] .window { overflow-y: auto; }
+  html[data-mobile-app="echo-trail"] .window { overflow: hidden; }
   html[data-mobile-app="echo-trail"] .canvas-panel {
     order: 1; flex: 0 0 auto; width: 100%; aspect-ratio: 1; min-height: 0;
   }
@@ -114,8 +114,8 @@
   html[data-mobile-app="echo-trail"] .mode-btn { display: inline-block; order: -2; }
   html[data-mobile-app="echo-trail"] #mode-text-btn { order: -3; }
   html[data-mobile-app="echo-trail"] .controls-panel {
-    order: 3; flex: 0 0 auto; display: block; padding: 8px;
-    max-height: 45dvh; overflow-x: hidden; overflow-y: auto;
+    order: 3; flex: 1 1 0; display: block; padding: 8px;
+    min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
   }
   html[data-mobile-app="echo-trail"] .sub-group { display: contents; }
   html[data-mobile-app="echo-trail"] .text-settings-col { display: none; }

@@ -713,6 +713,18 @@
             <input type="range" id="image-exposure" aria-label="Exposure" min="0" max="100" value="50">
             <span id="image-exposure-val">50</span>
           </div>
+          <div class="control-row" style="--row-color:#D6A24E;">
+            <button type="button" class="item-toggle" data-target="pixel-size" data-off="0">Pixelate</button>
+            <input type="range" id="pixel-size" min="0" max="100" value="30">
+            <span id="pixel-size-val">30</span>
+          </div>
+          <div class="sub-group" style="--group-color:#D6A24E;">
+          <div class="control-row" style="--row-color:#E8C48C;">
+            <button type="button" class="item-toggle" data-target="pixel-strange" data-off="0">Strange</button>
+            <input type="range" id="pixel-strange" min="0" max="100" value="50">
+            <span id="pixel-strange-val">50</span>
+          </div>
+          </div>
           <div class="control-row" style="--row-color:#C7D66E;">
             <button type="button" class="item-toggle" data-target="dither-levels" data-off="4">Dither Levels</button>
             <input type="range" id="dither-levels" min="2" max="8" value="4">
@@ -766,18 +778,6 @@
             <label style="width:80px;flex-shrink:0;font-size:11px;">Rotation</label>
             <input type="range" id="text-rotation" min="-180" max="180" value="0">
             <span id="text-rotation-val">0</span>
-          </div>
-          <div class="control-row" style="--row-color:#D6A24E;">
-            <button type="button" class="item-toggle" data-target="pixel-size" data-off="0">Pixelate</button>
-            <input type="range" id="pixel-size" min="0" max="100" value="30">
-            <span id="pixel-size-val">30</span>
-          </div>
-          <div class="sub-group" style="--group-color:#D6A24E;">
-          <div class="control-row" style="--row-color:#E8C48C;">
-            <button type="button" class="item-toggle" data-target="pixel-strange" data-off="0">Strange</button>
-            <input type="range" id="pixel-strange" min="0" max="100" value="50">
-            <span id="pixel-strange-val">50</span>
-          </div>
           </div>
           <div class="control-row" style="--row-color:#C8A0E8;">
             <label style="width:80px;flex-shrink:0;font-size:11px;">Text Opacity</label>

@@ -509,6 +509,19 @@
               <option value="mono">Mono Lines</option>
             </select>
           </div>
+          <div class="control-row" style="--row-color:#1E88C8;">
+            <button type="button" class="item-toggle" data-target="technochrome" id="technochrome-toggle">Technochrome</button>
+          </div>
+          <div class="control-row" style="--row-color:#2AA7D8;">
+            <button type="button" class="item-toggle" data-target="tc-a" data-off="0">Technochrome A</button>
+            <input type="range" id="tc-a" min="0" max="100" value="58">
+            <span id="tc-a-val">58</span>
+          </div>
+          <div class="control-row" style="--row-color:#D8449C;">
+            <button type="button" class="item-toggle" data-target="tc-b" data-off="0">Technochrome B</button>
+            <input type="range" id="tc-b" min="0" max="100" value="85">
+            <span id="tc-b-val">85</span>
+          </div>
           <div class="control-row" style="--row-color:#3A7A4A;">
             <button type="button" class="item-toggle" data-target="infrared" id="infrared-toggle">Infrared</button>
           </div>
@@ -1022,6 +1035,28 @@
       data[i]   = Math.min(255, data[i]   * m);
       data[i+1] = Math.min(255, data[i+1] * m);
       data[i+2] = Math.min(255, data[i+2] * m);
+    }
+  }
+
+  // Technochrome: luminance is remapped onto a glossy chrome gradient between two hues
+  // (A = shadows/low mids, B = upper mids), with a bright B-tinted highlight and light banding.
+  function applyTechnochrome(data, aVal, bVal){
+    const hsl = (hue, s, l) => {
+      const k = n => (n + hue / 30) % 12, a = s * Math.min(l, 1 - l);
+      const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+      return [f(0) * 255, f(8) * 255, f(4) * 255];
+    };
+    const hA = aVal / 100 * 360, hB = bVal / 100 * 360;
+    const stops = [hsl(hA, 1, 0.05), hsl(hA, 1, 0.42), hsl(hB, 1, 0.55), hsl(hB, 0.8, 0.93)];
+    const lut = new Uint8ClampedArray(256 * 3);
+    for(let v = 0; v < 256; v++){
+      const t = Math.min(1, Math.max(0, v / 255 + 0.05 * Math.sin(v / 255 * 22)));
+      const x = t * 3, i = Math.min(2, Math.floor(x)), f = x - i;
+      for(let c = 0; c < 3; c++) lut[v * 3 + c] = stops[i][c] + (stops[i + 1][c] - stops[i][c]) * f;
+    }
+    for(let i = 0; i < data.length; i += 4){
+      const v = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) * 3;
+      data[i] = lut[v]; data[i + 1] = lut[v + 1]; data[i + 2] = lut[v + 2];
     }
   }
 
@@ -3293,6 +3328,7 @@
         htear:   rowVal('fx-htear'),
         opacity: rowVal('fx-opacity')
       },
+      technochrome: rowActive('technochrome') ? { a: parseFloat($('tc-a').value), b: parseFloat($('tc-b').value) } : null,
       infrared: rowActive('infrared'),
       exposure: rowVal('image-exposure')
     };
@@ -3451,6 +3487,7 @@
     applyExposure(data, opts.exposure);
     if(opts.infrared) applyInfrared(data, w, h);
     applyTopographic(data,w,h,opts.topo);
+    if(opts.technochrome) applyTechnochrome(data, opts.technochrome.a, opts.technochrome.b);
     if(opts.dither.active){
       if(opts.dither.type==='fs') applyFloydSteinberg(data,w,h,opts.dither.levels,opts.dither.grayscale);
       else applyOrderedDither(data,w,h,opts.dither.matrixSize,opts.dither.levels,opts.dither.grayscale);
@@ -3754,7 +3791,7 @@
 
   // ---------- UI wiring ----------
   function updateAllSpans(){
-    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(id=>{
+    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(id=>{
       const span = $(id+'-val');
       if(span) span.textContent = $(id).value;
     });
@@ -4203,10 +4240,11 @@
     'moire-amount':['moire-scale'],
     'scan-tear':['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight'],
     'vm-amount':['vm-dot-size','vm-spacing','vm-glow','vm-chroma'],
-    'splat-density':['splat-rot-h','splat-rot-v']
+    'splat-density':['splat-rot-h','splat-rot-v'],
+    'technochrome':['tc-a','tc-b']
   };
   // Palette and Strength are one switch: setting either sets both.
-  const LINKED_ROWS = { 'topo-palette':'topo-strength', 'topo-strength':'topo-palette' };
+  const LINKED_ROWS = { 'topo-palette':'topo-strength', 'topo-strength':'topo-palette', 'tc-a':'tc-b', 'tc-b':'tc-a' };
   function setRowActive(id, isActive, fromLink){
     if(LINKED_ROWS[id] && !fromLink) setRowActive(LINKED_ROWS[id], isActive, true);
     const btn = document.querySelector('.item-toggle[data-target="'+id+'"]');
@@ -4302,6 +4340,14 @@
 
     // Infrared
     setRowActive('infrared', Math.random()>0.85);
+
+    // Technochrome
+    const tcOn = Math.random()>0.85;
+    setRowActive('technochrome', tcOn);
+    setRowActive('tc-a', tcOn);
+    setRowActive('tc-b', tcOn);
+    $('tc-a').value = Math.floor(Math.random()*101);
+    $('tc-b').value = Math.floor(Math.random()*101);
 
     // Moire
     setRowActive('moire-amount', Math.random()>0.5);
@@ -4482,6 +4528,9 @@
     $('echo-bg').value=0;                     setRowActive('echo-bg', false);
 
     setRowActive('infrared', false);
+    $('tc-a').value=58;                       setRowActive('tc-a', false);
+    $('tc-b').value=85;                       setRowActive('tc-b', false);
+    setRowActive('technochrome', false);
 
     $('moire-amount').value=45;               setRowActive('moire-amount', false);
     $('moire-scale').value=50;                setRowActive('moire-scale', true);
@@ -4663,7 +4712,7 @@
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
 
-    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(bindRange);
+    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(bindRange);
     $('topo-palette').addEventListener('input', scheduleRender);
     $('topo-palette').addEventListener('change', scheduleRender);
 
@@ -4685,6 +4734,7 @@
                 if(isActive){
           if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);
           if(['topo-palette','topo-levels','topo-spacing','topo-thickness'].includes(targetId)) setRowActive('topo-strength', true);
+          if(['tc-a','tc-b'].includes(targetId)) setRowActive('technochrome', true);
           if(targetId === 'moire-scale') setRowActive('moire-amount', true);
           if(['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight'].includes(targetId)) setRowActive('scan-tear', true);
           if(['vm-dot-size','vm-spacing','vm-glow','vm-chroma'].includes(targetId)) setRowActive('vm-amount', true);

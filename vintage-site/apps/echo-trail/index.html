@@ -1642,6 +1642,8 @@
     const warpAmt2 = 5+(scale/100)*4;     // fine local ridge waviness
     const flowAngle = 0.35;
     const cosA = Math.cos(flowAngle), sinA = Math.sin(flowAngle);
+    const lines = new Float32Array(width*height);
+    let sum = 0;
     for(let y=0;y<height;y++){
       for(let x=0;x<width;x++){
         const wnx = smoothNoise2D(x,y,warpFreq1,21)*warpAmt1 + smoothNoise2D(x,y,warpFreq2,23)*warpAmt2;
@@ -1651,11 +1653,17 @@
         const m = ((phase%spacing)+spacing)%spacing;
         const dist = Math.min(m, spacing-m);
         const darken = Math.exp(-(dist*dist)/(2*lineSigma*lineSigma))*strength*0.75;
-        const idx=(y*width+x)*4;
-        data[idx]   = clamp(data[idx]  *(1-darken),0,255);
-        data[idx+1] = clamp(data[idx+1]*(1-darken),0,255);
-        data[idx+2] = clamp(data[idx+2]*(1-darken),0,255);
+        lines[y*width+x] = darken;
+        sum += darken;
       }
+    }
+    // Denser lines darken more, so brighten by the average loss to keep overall exposure constant.
+    const gain = 1/Math.max(0.2, 1-sum/(width*height));
+    for(let p=0;p<lines.length;p++){
+      const idx=p*4, k=(1-lines[p])*gain;
+      data[idx]   = clamp(data[idx]  *k,0,255);
+      data[idx+1] = clamp(data[idx+1]*k,0,255);
+      data[idx+2] = clamp(data[idx+2]*k,0,255);
     }
   }
 

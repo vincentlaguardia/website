@@ -193,6 +193,7 @@
 
   .controls-panel{ display:flex; flex:0 0 380px; min-width:0; min-height:0; gap:10px; flex-direction:column; overflow-y:auto; overflow-x:hidden; }
   .controls-col{ flex:0 0 auto; display:flex; flex-direction:column; min-width:0; }
+  .tc-row[hidden]{ display:none !important; }
   .control-row{ display:flex; align-items:center; gap:6px; margin:5px 0; font-size:11px; }
   .control-row label{ width:80px; flex-shrink:0; }
   .control-row input[type=checkbox]{ margin:0; cursor:pointer; }
@@ -512,15 +513,15 @@
           <div class="control-row" style="--row-color:#1E88C8;">
             <button type="button" class="item-toggle" data-target="technochrome" id="technochrome-toggle">Technochrome</button>
           </div>
-          <div class="control-row" style="--row-color:#2AA7D8;">
-            <button type="button" class="item-toggle" data-target="tc-a" data-off="0">Technochrome A</button>
-            <input type="range" id="tc-a" min="0" max="100" value="58">
-            <span id="tc-a-val">58</span>
+          <div class="control-row row-active tc-row" hidden style="--row-color:#2AA7D8;">
+            <label style="width:80px;flex-shrink:0;font-size:11px;">Technochrome A</label>
+            <input type="range" id="tc-a" min="0" max="100" value="0">
+            <span id="tc-a-val">0</span>
           </div>
-          <div class="control-row" style="--row-color:#D8449C;">
-            <button type="button" class="item-toggle" data-target="tc-b" data-off="0">Technochrome B</button>
-            <input type="range" id="tc-b" min="0" max="100" value="85">
-            <span id="tc-b-val">85</span>
+          <div class="control-row row-active tc-row" hidden style="--row-color:#D8449C;">
+            <label style="width:80px;flex-shrink:0;font-size:11px;">Technochrome B</label>
+            <input type="range" id="tc-b" min="0" max="100" value="0">
+            <span id="tc-b-val">0</span>
           </div>
           <div class="control-row" style="--row-color:#3A7A4A;">
             <button type="button" class="item-toggle" data-target="infrared" id="infrared-toggle">Infrared</button>
@@ -3529,6 +3530,7 @@
     });
   }
   function scheduleRender(){
+    document.querySelectorAll('.tc-row').forEach(row => { row.hidden = !rowActive('technochrome'); });
     updateToggleFills();
     syncPanelTouch();
     syncPointCloudZoom();
@@ -4240,11 +4242,10 @@
     'moire-amount':['moire-scale'],
     'scan-tear':['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight'],
     'vm-amount':['vm-dot-size','vm-spacing','vm-glow','vm-chroma'],
-    'splat-density':['splat-rot-h','splat-rot-v'],
-    'technochrome':['tc-a','tc-b']
+    'splat-density':['splat-rot-h','splat-rot-v']
   };
   // Palette and Strength are one switch: setting either sets both.
-  const LINKED_ROWS = { 'topo-palette':'topo-strength', 'topo-strength':'topo-palette', 'tc-a':'tc-b', 'tc-b':'tc-a' };
+  const LINKED_ROWS = { 'topo-palette':'topo-strength', 'topo-strength':'topo-palette' };
   function setRowActive(id, isActive, fromLink){
     if(LINKED_ROWS[id] && !fromLink) setRowActive(LINKED_ROWS[id], isActive, true);
     const btn = document.querySelector('.item-toggle[data-target="'+id+'"]');
@@ -4344,8 +4345,6 @@
     // Technochrome
     const tcOn = Math.random()>0.85;
     setRowActive('technochrome', tcOn);
-    setRowActive('tc-a', tcOn);
-    setRowActive('tc-b', tcOn);
     $('tc-a').value = Math.floor(Math.random()*101);
     $('tc-b').value = Math.floor(Math.random()*101);
 
@@ -4528,8 +4527,8 @@
     $('echo-bg').value=0;                     setRowActive('echo-bg', false);
 
     setRowActive('infrared', false);
-    $('tc-a').value=58;                       setRowActive('tc-a', false);
-    $('tc-b').value=85;                       setRowActive('tc-b', false);
+    $('tc-a').value=0;
+    $('tc-b').value=0;
     setRowActive('technochrome', false);
 
     $('moire-amount').value=45;               setRowActive('moire-amount', false);
@@ -4734,7 +4733,6 @@
                 if(isActive){
           if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);
           if(['topo-palette','topo-levels','topo-spacing','topo-thickness'].includes(targetId)) setRowActive('topo-strength', true);
-          if(['tc-a','tc-b'].includes(targetId)) setRowActive('technochrome', true);
           if(targetId === 'moire-scale') setRowActive('moire-amount', true);
           if(['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight'].includes(targetId)) setRowActive('scan-tear', true);
           if(['vm-dot-size','vm-spacing','vm-glow','vm-chroma'].includes(targetId)) setRowActive('vm-amount', true);

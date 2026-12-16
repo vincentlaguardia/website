@@ -4494,23 +4494,33 @@
     fxLayers = d.fxLayers; selectedFxId = d.selectedFxId; nextFxNumber = d.nextFxNumber;
     photoLayers = d.photoLayers; nextPhotoNumber = d.nextPhotoNumber; layerOrder = d.layerOrder;
   }
-  function renderJacketStack(src, dest){
+  // The jacket and label are one printed surface: the Both edits (effects, Point Cloud, text...) run once over the
+  // whole jacket, then the label is simply the center of that result. Jacket-only and Label-only edits go on top.
+  function renderBothSurface(src){
+    const prev = docMode, out = document.createElement('canvas');
+    docMode = 'sleeve';
+    try{
+      runChain(src, out, stagesOf('both'));
+    } finally{ docMode = prev; }
+    return out;
+  }
+  function renderJacketStack(src, dest, unified){
     const prev = docMode;
     docMode = 'sleeve';
     try{
-      runChain(src, dest, [...stagesOf('sleeve'), ...stagesOf('both')]);
+      runChain(unified || renderBothSurface(src), dest, stagesOf('sleeve'));
     } finally{ docMode = prev; }
   }
-  // The label is its own print: the center of the image with the Label edits, then the Both edits on top.
-  // Text is redrawn in label space so it keeps its size relative to the jacket.
-  function renderLabelStack(src, dest, outSize){
+  // Text on the Label page is redrawn in label space so it keeps its size relative to the jacket.
+  function renderLabelStack(src, dest, outSize, unified){
+    const surface = unified || renderBothSurface(src);
     const prev = docMode, base = document.createElement('canvas');
-    const L = Math.round(src.width * LABEL_SPAN), out = outSize || L;
+    const L = Math.round(surface.width * LABEL_SPAN), out = outSize || L;
     base.width = base.height = out;
-    base.getContext('2d').drawImage(src, (src.width - L)/2, (src.height - L)/2, L, L, 0, 0, out, out);
+    base.getContext('2d').drawImage(surface, (surface.width - L)/2, (surface.height - L)/2, L, L, 0, 0, out, out);
     docMode = 'sleeve';
     try{
-      runChain(base, dest, [...stagesOf('label'), ...stagesOf('both')], { labelText: true });
+      runChain(base, dest, stagesOf('label'), { labelText: true });
     } finally{ docMode = prev; }
     const c = dest.getContext('2d');
     c.save();
@@ -4807,7 +4817,7 @@
       };
     }
     try{
-      if(docMode === 'label') renderLabelStack(originalCanvas, previewCanvas, 640);
+      if(docMode === 'label') renderLabelStack(workingCanvas, previewCanvas, 640);
       else renderJacketStack(workingCanvas, previewCanvas);
     }
     finally{ Math.random = realRandom; }
@@ -5650,8 +5660,9 @@
   function renderUnitLive(){
     if(!workingCanvas.width) return;
     const sl = document.createElement('canvas'), lab = document.createElement('canvas');
-    renderJacketStack(workingCanvas, sl);
-    renderLabelStack(workingCanvas, lab);
+    const unified = renderBothSurface(workingCanvas);
+    renderJacketStack(workingCanvas, sl, unified);
+    renderLabelStack(workingCanvas, lab, undefined, unified);
     combinedParts = { label: lab, sleeve: sl, shadow: combinedParts ? combinedParts.shadow : randomShadowStyle() };
     buildCombined(true);
   }

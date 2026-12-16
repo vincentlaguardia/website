@@ -4331,6 +4331,7 @@
   function scheduleRender(){
     updateToggleFills();
     syncPanelTouch();
+    desktopNavigation?.syncTools();
     if(renderPending) return;
     renderPending=true;
     requestAnimationFrame(()=>{ renderPending=false; doRender(); });

@@ -3483,6 +3483,7 @@
     updateToggleFills();
     syncPanelTouch();
     syncPointCloudZoom();
+    desktopNavigation?.syncTools();
     if(renderPending) return;
     renderPending=true;
     requestAnimationFrame(()=>{ renderPending=false; doRender(); });

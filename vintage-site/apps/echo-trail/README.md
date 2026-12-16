@@ -26,8 +26,10 @@ Echo Trail and Record Label Designer share these controls on desktop layouts
 with a mouse or trackpad:
 
 - Scroll over the preview to zoom in or out (25-300%).
-- In **FX** mode, hold the left mouse button and drag to pan the view.
-- With **Point Cloud** enabled, hold **Shift** while dragging to rotate in 3D.
+- In **FX** mode with **Point Cloud** enabled, left-drag to rotate in 3D.
+  Vertical rotation (pitch) is inverted; horizontal rotation is unchanged.
+- Hold **Shift** while dragging to pan the view. Without a point cloud,
+  plain dragging also pans.
 - Use **Reset view** to recenter and restore the default zoom.
 
 Pan and zoom only change the preview, not exported image framing. Point-cloud
@@ -35,10 +37,12 @@ rotation changes the effect and is included in exports. Switch to **TEXT** mode
 to drag text; Record Label Designer's path-drawing mode keeps its editing controls.
 Mobile touch, pinch, and rotation gestures are unchanged.
 
-In Record Label Designer, dragging an imported jacket photo or its resize handles
-keeps the existing image-layer editing behavior and changes exported artwork.
-Drag empty preview space to pan the view instead. Shift-drag still rotates an
-enabled point cloud over an editable photo.
+In Record Label Designer, plain dragging an imported jacket photo without Point
+Cloud keeps the existing image-layer move behavior. Its resize handles remain
+editable, including with Point Cloud enabled. These edits change exported artwork.
+With Point Cloud enabled, plain dragging the photo rotates the cloud; Shift-drag
+pans the view instead of editing the photo. Text and path editing keep their own
+drag controls.
 
 Serve `vintage-site/` and open `desktop-preview-tests.html` in a desktop browser
 to run the navigation regression checks for both apps.

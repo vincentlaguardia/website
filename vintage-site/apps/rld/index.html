@@ -658,6 +658,7 @@
               <option value="mono">Mono Lines</option>
             </select>
           </div>
+          <div class="sub-group" data-always style="--group-color:#6B35B6;">
           <div class="control-row" style="--row-color:#1E88C8;">
             <button type="button" class="item-toggle" data-target="technochrome" id="technochrome-toggle">Techno</button>
           </div>
@@ -696,6 +697,7 @@
             <button type="button" class="item-toggle active" data-target="topo-thickness" data-off="1">Line Weight</button>
             <input type="range" id="topo-thickness" min="1" max="4" value="1">
             <span id="topo-thickness-val">1</span>
+          </div>
           </div>
           </div>
           </div>
@@ -5158,7 +5160,7 @@
     });
     function sync(){
       groups.forEach(g => {
-        const on = g.parent.classList.contains('row-active');
+        const on = g.sg.hasAttribute('data-always') || g.parent.classList.contains('row-active');
         if(on && g.wasActive === false) g.collapsed = false;
         g.wasActive = on;
         g.sg.hidden = !on || !!g.collapsed;

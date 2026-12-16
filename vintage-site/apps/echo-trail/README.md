@@ -25,7 +25,7 @@ mobile. Desktop controls keep their original layout.
 - **Dither** — ordered (Bayer 4×4) dithering with adjustable levels and grayscale
 - **Film Grain** — smooth, continuous hash-noise grain (no blocky artifacts)
 - **Scanlines / VHS** — chroma aberration, tracking noise, vignette
-- **Screen Tear** — dramatic horizontal tear bands with adjustable shift and asymmetry
+- **Screen Tear** — positioned horizontal tear bands with adjustable density, shift, and per-band shift variation
 - **V-Misalign** — glitchy vertical band displacement with occasional channel splitting
 - **Motion Echo** — symmetric zoom-echo trail
 - **Moire** — warped contour-line fingerprint texture

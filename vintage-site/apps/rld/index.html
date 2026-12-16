@@ -1369,8 +1369,7 @@
   // Technochrome: an HSL skew of the image's own colors, no added pattern. The skew (how much hue, saturation and
   // lightness move) is worked out from a lightly blurred copy so JPEG/compression blocks and noise are not
   // amplified, then applied as a delta to each original pixel, keeping its fine detail.
-  // Dark/saturated areas head toward extreme neon and light areas toward soft pastel in saturation only (lightness is
-  // left alone so the sliders never read as brightness). A controls mid/high tones, B controls the lows.
+  // Dark/saturated areas head toward extreme neon and light areas toward soft pastel in saturation and lightness (pulled toward the app's neon/pastel targets). A runs the Technochrome skew over mid/high tones, B over the lows.
   function applyTechnochrome(data, w, h, aVal, bVal){
     // A drives the mid and high tones, B drives the low (shadow) tones; each slider scales both the saturation push
     // and the hue rotation inside its own tonal range, blended smoothly across the boundary.
@@ -1422,6 +1421,10 @@
       const low = 1 - smooth(0.2, 0.55, bl);
       const t = tA + (tB - tA) * low, hueSkew = hueA + (hueB - hueA) * low;
       const tSat = (0.92 + 0.08 * bs) + ((0.5 + 0.3 * bs) - (0.92 + 0.08 * bs)) * pastel;
+      // lightness heads toward the same neon/pastel targets the Technochrome app uses
+      const tLight = (0.3 + 0.45 * bl) + ((0.5 + 0.4 * bl) - (0.3 + 0.45 * bl)) * pastel;
+      const newL = Math.max(0, Math.min(1, bl + (tLight - bl) * t * 0.85));
+      const dL = newL - bl;
       const dHue = sw * hueSkew * Math.sin(bh * Math.PI / 90);
       const newS = Math.max(0, Math.min(1, bs + (tSat - bs) * t * sw));
       const ratio = bs > 0.02 ? Math.min(3, newS / bs) : 1;
@@ -1429,6 +1432,7 @@
       let [oh, os, ol] = toHSL(data[i] / 255, data[i+1] / 255, data[i+2] / 255);
       oh = (oh + dHue + 360) % 360;
       os = Math.max(0, Math.min(1, os * ratio + (bs <= 0.02 ? newS * 0.5 : 0)));
+      ol = Math.max(0, Math.min(1, ol + dL));
       const q = ol < 0.5 ? ol * (1 + os) : ol + os - ol * os, pp = 2 * ol - q, hn = oh / 360;
       data[i]   = hue2(pp, q, hn + 1/3) * 255;
       data[i+1] = hue2(pp, q, hn) * 255;

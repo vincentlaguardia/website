@@ -1369,7 +1369,8 @@
   // Technochrome: an HSL skew of the image's own colors, no added pattern. The skew (how much hue, saturation and
   // lightness move) is worked out from a lightly blurred copy so JPEG/compression blocks and noise are not
   // amplified, then applied as a delta to each original pixel, keeping its fine detail.
-  // Dark/saturated areas head toward extreme neon and light areas toward soft pastel; A sets how far,
+  // Dark/saturated areas head toward extreme neon and light areas toward soft pastel in saturation only (lightness is
+  // left alone so A never reads as brightness); A sets how far,
   // B rotates hues by an amount that depends on the area's own hue.
   function applyTechnochrome(data, w, h, aVal, bVal){
     const t = Math.max(0, Math.min(100, aVal)) / 100;
@@ -1418,17 +1419,13 @@
       const pastel = smooth(0.45, 0.7, bl);
       const sw = Math.min(1, bs * 4);
       const tSat = (0.92 + 0.08 * bs) + ((0.5 + 0.3 * bs) - (0.92 + 0.08 * bs)) * pastel;
-      const tLight = (0.3 + 0.45 * bl) + ((0.5 + 0.4 * bl) - (0.3 + 0.45 * bl)) * pastel;
       const dHue = sw * hueSkew * Math.sin(bh * Math.PI / 90);
       const newS = Math.max(0, Math.min(1, bs + (tSat - bs) * t * sw));
-      const newL = Math.max(0, Math.min(1, bl + (tLight - bl) * t * 0.85));
       const ratio = bs > 0.02 ? Math.min(3, newS / bs) : 1;
-      const dL = newL - bl;
       const i = p * 4;
       let [oh, os, ol] = toHSL(data[i] / 255, data[i+1] / 255, data[i+2] / 255);
       oh = (oh + dHue + 360) % 360;
       os = Math.max(0, Math.min(1, os * ratio + (bs <= 0.02 ? newS * 0.5 : 0)));
-      ol = Math.max(0, Math.min(1, ol + dL));
       const q = ol < 0.5 ? ol * (1 + os) : ol + os - ol * os, pp = 2 * ol - q, hn = oh / 360;
       data[i]   = hue2(pp, q, hn + 1/3) * 255;
       data[i+1] = hue2(pp, q, hn) * 255;

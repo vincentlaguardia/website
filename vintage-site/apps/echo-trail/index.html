@@ -1101,10 +1101,11 @@
         hh *= 60;
       }
       const pastel = smooth(0.45, 0.7, l);
+      const sw = Math.min(1, s * 4); // near-grey pixels have noisy hue; keep them neutral so compression blocks are not boosted
       const tSat = (0.92 + 0.08 * s) + ((0.5 + 0.3 * s) - (0.92 + 0.08 * s)) * pastel;
-      const tLight = (0.47 + 0.2 * l) + ((0.72 + 0.16 * l) - (0.47 + 0.2 * l)) * pastel;
-      const hue = (hh + hueSkew * Math.sin(hh * Math.PI / 90) + 360) % 360;
-      s = Math.max(0, Math.min(1, s + (tSat - s) * t));
+      const tLight = (0.3 + 0.45 * l) + ((0.5 + 0.4 * l) - (0.3 + 0.45 * l)) * pastel;
+      const hue = (hh + sw * hueSkew * Math.sin(hh * Math.PI / 90) + 360) % 360;
+      s = Math.max(0, Math.min(1, s + (tSat - s) * t * sw));
       l = Math.max(0, Math.min(1, l + (tLight - l) * t * 0.85));
       const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, hn = hue / 360;
       data[i]   = hue2(p, q, hn + 1/3) * 255;
@@ -1727,9 +1728,9 @@
     const flowAngle = 0.35+rotate/100*Math.PI;
     const cosA = Math.cos(flowAngle), sinA = Math.sin(flowAngle);
     const cx=width/2, cy=height/2;
-    // Rodeo shifts the line phase by depth so lines bunch into topographic contours.
+    // Rodeo turns the image into a 3D terrain: height follows the Moire line phase (ridges per contour band) plus depth.
     const relief = rodeo>0 ? moireDepthField(data,width,height) : null;
-    const reliefAmt = rodeo/100*spacing*14;
+    const heights = relief ? new Float32Array(width*height) : null;
     const lines = new Float32Array(width*height);
     let sum = 0;
     for(let y=0;y<height;y++){
@@ -1740,8 +1741,10 @@
         const wx = ux+wnx, wy = uy+wny;
         let phase = wx*cosA+wy*sinA;
         if(relief){
-          const lx=Math.min(relief.lw-1,x/relief.S|0), ly=Math.min(relief.lh-1,y/relief.S|0);
-          phase += relief.f[ly*relief.lw+lx]*reliefAmt;
+          const fx=Math.min(relief.lw-1.001,Math.max(0,x/relief.S)), fy=Math.min(relief.lh-1.001,Math.max(0,y/relief.S));
+          const ix=fx|0, iy=fy|0, tx=fx-ix, ty=fy-iy, L=relief.lw, F=relief.f;
+          const dpt=(F[iy*L+ix]*(1-tx)+F[iy*L+ix+1]*tx)*(1-ty)+(F[(iy+1)*L+ix]*(1-tx)+F[(iy+1)*L+ix+1]*tx)*ty;
+          heights[y*width+x]=0.55*dpt+0.45*(0.5+0.5*Math.sin(phase/(spacing*10)*Math.PI*2));
         }
         const m = ((phase%spacing)+spacing)%spacing;
         const dist = Math.min(m, spacing-m)*zf;
@@ -1757,6 +1760,32 @@
       data[idx]   = clamp(data[idx]  *k,0,255);
       data[idx+1] = clamp(data[idx+1]*k,0,255);
       data[idx+2] = clamp(data[idx+2]*k,0,255);
+    }
+    if(heights) moireTerrain(data,heights,width,height,rodeo/100*Math.min(width,height)*0.2);
+  }
+
+  // Oblique height-field render (voxel style): rows are drawn front to back, each column keeping a
+  // horizon so nearer ridges hide what is behind them and gaps are filled with the ridge colour.
+  function moireTerrain(data,heights,width,height,amp){
+    const src = new Uint8ClampedArray(data);
+    for(let x=0;x<width;x++){
+      let horizon = height;
+      for(let y=height-1;y>=0;y--){
+        const p=y*width+x, hv=heights[p];
+        const ys=Math.round(y-hv*amp);
+        if(ys>=horizon) continue;
+        const shade=0.75+0.5*hv, i=p*4;
+        const r=clamp(src[i]*shade,0,255), g=clamp(src[i+1]*shade,0,255), b=clamp(src[i+2]*shade,0,255);
+        for(let yy=Math.max(0,ys);yy<horizon;yy++){
+          const o=(yy*width+x)*4;
+          data[o]=r; data[o+1]=g; data[o+2]=b;
+        }
+        horizon=ys;
+      }
+      for(let yy=0;yy<Math.max(0,horizon);yy++){
+        const o=(yy*width+x)*4, i=x*4;
+        data[o]=src[i]*0.4; data[o+1]=src[i+1]*0.4; data[o+2]=src[i+2]*0.4;
+      }
     }
   }
 

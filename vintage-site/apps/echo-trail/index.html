@@ -521,12 +521,12 @@
             <button type="button" class="item-toggle" data-target="technochrome" id="technochrome-toggle">Techno</button>
           </div>
           <div class="control-row row-active tc-row" hidden style="--row-color:#2AA7D8;">
-            <label style="width:80px;flex-shrink:0;font-size:11px;">Techno</label>
+            <label style="width:80px;flex-shrink:0;font-size:11px;">Techno A</label>
             <input type="range" id="tc-a" min="0" max="100" value="60">
             <span id="tc-a-val">60</span>
           </div>
           <div class="control-row row-active tc-row" hidden style="--row-color:#D8449C;">
-            <label style="width:80px;flex-shrink:0;font-size:11px;">Strange</label>
+            <label style="width:80px;flex-shrink:0;font-size:11px;">Techno B</label>
             <input type="range" id="tc-b" min="0" max="180" value="20">
             <span id="tc-b-val">20</span>
           </div>
@@ -1046,13 +1046,14 @@
     }
   }
 
-  // Technochrome (as in the Chroma app): the image keeps its own hues. Each cell is randomly a soft pastel
-  // or an extreme neon, A sets how far colors move into those states, B ("strange") how far hues may drift.
+  // Technochrome (color science of the Chroma app, without its grid): the image keeps its own hues and
+  // smooth noise fields decide where it flips between soft pastel and extreme neon.
+  // A sets how far colors move into those states, B how far hues may drift.
   function applyTechnochrome(data, w, h, aVal, bVal){
     const t = Math.max(0, Math.min(100, aVal)) / 100;
     const sw = Math.max(0, Math.min(180, bVal)) / 20;
-    const cell = Math.max(4, Math.round(Math.max(w, h) / 60));
-    const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
+    const nz = (x, y, f, seed) => Math.min(1, Math.max(0, 0.5 + 0.7 * smoothNoise2D(x, y, f, seed)));
+    const smooth = (e0, e1, v) => { const u = Math.min(1, Math.max(0, (v - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
     const hue2 = (p, q, tt) => {
       tt = (tt + 1) % 1;
       if(tt < 1/6) return p + (q - p) * 6 * tt;
@@ -1061,9 +1062,8 @@
       return p;
     };
     for(let y = 0; y < h; y++){
-      const row = Math.floor(y / cell);
       for(let x = 0; x < w; x++){
-        const col = Math.floor(x / cell), i = (y * w + x) * 4;
+        const i = (y * w + x) * 4;
         const r = data[i] / 255, g = data[i+1] / 255, b = data[i+2] / 255;
         const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
         let l = (mx + mn) / 2, s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)), hh = 0;
@@ -1071,11 +1071,11 @@
           if(mx === r) hh = ((g - b) / d + 6) % 6; else if(mx === g) hh = (b - r) / d + 2; else hh = (r - g) / d + 4;
           hh *= 60;
         }
-        const jA = hash(col, row), jB = hash(col + 91, row + 37), jC = hash(col + 53, row + 17);
-        const jD = hash(col + 7, row + 61), jE = hash(col + 19, row + 83);
-        const pastel = jD > 0.38 + jE * 0.24 * sw;
-        const tSat = pastel ? 0.5 + jA * 0.3 : 0.92 + jA * 0.08;
-        const tLight = pastel ? 0.72 + jB * 0.16 : 0.47 + jB * 0.2;
+        const jA = nz(x, y, 0.05, 31), jB = nz(x, y, 0.05, 32), jC = nz(x, y, 0.02, 33);
+        const thr = 0.38 + nz(x, y, 0.015, 35) * 0.24 * sw;
+        const pastel = smooth(thr - 0.06, thr + 0.06, nz(x, y, 0.015, 34));
+        const tSat = (0.92 + jA * 0.08) + ((0.5 + jA * 0.3) - (0.92 + jA * 0.08)) * pastel;
+        const tLight = (0.47 + jB * 0.2) + ((0.72 + jB * 0.16) - (0.47 + jB * 0.2)) * pastel;
         const hue = (hh + (jC - 0.5) * (sw * 40) + 360) % 360;
         s = Math.max(0, Math.min(1, s + (tSat - s) * t));
         l = Math.max(0, Math.min(1, l + (tLight - l) * t * 0.85));

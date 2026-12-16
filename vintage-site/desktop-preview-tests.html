@@ -88,20 +88,24 @@
       if(!density.classList.contains('active')) density.click();
       doc.getElementById('splat-rot-reset').click();
       doc.getElementById('splat-rot-h').value = 75;
-      drag({ shiftKey:true });
-      checkApp('Shift-drag rotates both axes from their rendered values',
-        +doc.getElementById('splat-rot-h').value === 20 && +doc.getElementById('splat-rot-v').value === 10 &&
+      drag();
+      checkApp('plain drag rotates with inverted pitch and unchanged horizontal direction',
+        +doc.getElementById('splat-rot-h').value === 20 && +doc.getElementById('splat-rot-v').value === 90 &&
         doc.querySelector('[data-target="splat-rot-h"]').classList.contains('active'));
       checkApp('rotation does not also pan', panIs(60, 30));
+      drag({ shiftKey:true });
+      checkApp('Shift-drag pans a point cloud without changing rotation',
+        panIs(120, 60) && +doc.getElementById('splat-rot-h').value === 20 &&
+        +doc.getElementById('splat-rot-v').value === 90);
       doc.getElementById('splat-rot-reset').click();
-      pointer('pointerdown', 400, 400, { shiftKey:true });
-      for(let i = 1; i <= 30; i++) pointer('pointermove', 400 + i, 400 - i / 2, { shiftKey:true });
-      pointer('pointerup', 430, 385, { shiftKey:true });
+      pointer('pointerdown', 400, 400);
+      for(let i = 1; i <= 30; i++) pointer('pointermove', 400 + i, 400 - i / 2);
+      pointer('pointerup', 430, 385);
       checkApp('slow rotation accumulates fractional motion in both directions',
-        +doc.getElementById('splat-rot-h').value === 10 && +doc.getElementById('splat-rot-v').value === 95);
+        +doc.getElementById('splat-rot-h').value === 10 && +doc.getElementById('splat-rot-v').value === 5);
       density.click();
       drag({ shiftKey:true });
-      checkApp('Shift-drag on a flat image pans rather than rotating', panIs(120, 60));
+      checkApp('Shift-drag on a flat image pans rather than rotating', panIs(180, 90));
       tools.querySelector('button').click();
       checkApp('reset restores centered default zoom', panIs(0, 0) && zoom.value === zoom.defaultValue);
       doc.getElementById('mode-text-btn').click();
@@ -143,14 +147,16 @@
         await settle();
         const redBounds = () => {
           const data = pixels();
-          let left = canvas.width, right = -1;
+          let left = canvas.width, right = -1, top = canvas.height, bottom = -1;
           for(let i = 0; i < data.length; i += 4){
             if(data[i] > 100 && data[i] > data[i + 1] * 1.5 && data[i] > data[i + 2] * 1.5){
               const x = (i / 4) % canvas.width;
+              const y = Math.floor(i / 4 / canvas.width);
               left = Math.min(left, x); right = Math.max(right, x);
+              top = Math.min(top, y); bottom = Math.max(bottom, y);
             }
           }
-          return { left, width:right - left + 1 };
+          return { left, top, width:right - left + 1, height:bottom - top + 1 };
         };
         const editDrag = (from, to, extra = {}) => {
           const rect = canvas.getBoundingClientRect();
@@ -175,11 +181,29 @@
         }
         checkApp('empty preview space still pans with an editable photo loaded', panIs(60, 30));
         tools.querySelector('button').click();
+        const photoBounds = redBounds();
         if(!density.classList.contains('active')) density.click();
         doc.getElementById('splat-rot-reset').click();
-        editDrag([0.4, 0.4], [0.6, 0.5], { shiftKey:true });
-        checkApp('Shift-drag over an editable photo still rotates its point cloud',
+        const corner = [(photoBounds.left + photoBounds.width) / canvas.width,
+          (photoBounds.top + photoBounds.height) / canvas.height];
+        editDrag(corner, [corner[0] - 0.08, corner[1] - 0.08]);
+        density.click();
+        await settle();
+        checkApp('point-cloud photo handles still resize without rotating or panning',
+          redBounds().width < photoBounds.width - 20 && panIs(0, 0) &&
+          +doc.getElementById('splat-rot-h').value === 0 && +doc.getElementById('splat-rot-v').value === 0);
+        density.click();
+        doc.getElementById('splat-rot-reset').click();
+        editDrag([0.4, 0.4], [0.6, 0.5]);
+        checkApp('plain drag over an editable photo rotates its point cloud',
           +doc.getElementById('splat-rot-h').value > 0 && panIs(0, 0));
+        const h = doc.getElementById('splat-rot-h').value, v = doc.getElementById('splat-rot-v').value;
+        const photoRect = canvas.getBoundingClientRect();
+        editDrag([0.4, 0.4], [0.6, 0.5], { shiftKey:true });
+        const [panX, panY] = canvas.style.translate.split(' ').map(parseFloat);
+        checkApp('Shift-drag over an editable photo pans instead of editing or rotating it',
+          Math.abs(panX - photoRect.width * 0.2) < 0.01 && Math.abs(panY - photoRect.height * 0.1) < 0.01 &&
+          doc.getElementById('splat-rot-h').value === h && doc.getElementById('splat-rot-v').value === v);
         doc.getElementById('tab-combined').click();
         await settle();
       }

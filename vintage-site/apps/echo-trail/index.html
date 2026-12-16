@@ -187,7 +187,9 @@
   .pc-pan{ display:none; position:absolute; z-index:5; margin:0; touch-action:none; opacity:.85; }
   .pc-pan-x{ left:44px; bottom:6px; width:calc(100% - 88px) !important; height:28px !important; min-height:0 !important; }
   .pc-pan-y{ left:34px; top:44px; width:calc(100% - 88px) !important; height:28px !important; min-height:0 !important; transform-origin:0 0; transform:rotate(90deg); }
-  @media (max-width:768px), (hover:none) and (pointer:coarse){ .canvas-panel.pc-active .pc-pan{ display:block; } }
+  .pc-reset{ display:none; position:absolute; z-index:5; left:9px; bottom:9px; box-sizing:border-box; width:22px !important; min-width:22px !important; height:22px !important; min-height:0 !important; padding:0 !important; align-items:center; justify-content:center; }
+  .pc-reset svg{ width:12px; height:12px; display:block; }
+  @media (max-width:768px), (hover:none) and (pointer:coarse){ .canvas-panel.pc-active .pc-pan{ display:block; } .canvas-panel.pc-active .pc-reset{ display:inline-flex; } }
   .drop-hint{ position:absolute; color:#999; text-align:center; font-size:12px; pointer-events:none; line-height:1.6; }
   .canvas-panel.drag-over{ outline:2px dashed #1084d0; outline-offset:-6px; }
 
@@ -596,7 +598,7 @@
             <span id="splat-rot-v-val">0</span>
           </div>
           <div class="control-row">
-            <button type="button" class="btn95" id="splat-rot-reset" style="flex:1;">Reset Orientation</button>
+            <button type="button" class="btn95" id="splat-rot-reset" style="flex:1;">Reset</button>
           </div>
           </div>
           </div>
@@ -4409,6 +4411,7 @@
     panel.style.touchAction = (!text || rowActive('splat-density')) ? 'none' : 'pan-x pan-y';
     panel.classList.toggle('pc-active', rowActive('splat-density'));
   }
+  let resetPointCloudView = () => {};
   function initPinchZoom(){
     const panel = $('canvas-panel'), z = $('zoom-slider');
     const apply = v => { v = Math.round(Math.max(+z.min, Math.min(+z.max, v))); if(String(v) !== z.value){ z.value = v; setZoom(v); } };
@@ -4430,6 +4433,28 @@
     };
     mkPan('splat-pan-y', 'Move model vertically', 'pc-pan-y');
     mkPan('splat-pan-x', 'Move model horizontally', 'pc-pan-x');
+    // Resets orientation, position and size (zoom) of the view.
+    resetPointCloudView = () => {
+      ['splat-pan-x', 'splat-pan-y'].forEach(id => { $(id).value = 0; });
+      ['splat-rot-h', 'splat-rot-v'].forEach(id => {
+        $(id).value = 0;
+        $(id + '-val').textContent = '0';
+        setRowActive(id, false);
+      });
+      pan.x = pan.y = 0;
+      previewCanvas.style.translate = '';
+      desktopNavigation?.reset();
+      z.value = 95; setZoom(95);
+      scheduleRender();
+    };
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'btn95 pc-reset';
+    resetBtn.title = 'Reset';
+    resetBtn.setAttribute('aria-label', 'Reset orientation, position and size');
+    resetBtn.innerHTML = '<svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 6a4 4 0 1 1-1.4-3"/><path d="M9.5 0.8v2.6H6.9" stroke-linejoin="miter"/></svg>';
+    resetBtn.addEventListener('click', () => resetPointCloudView());
+    panel.append(resetBtn);
     const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     const rotate = (id, d) => {
       const sl = $(id);
@@ -4438,7 +4463,7 @@
       sl.dispatchEvent(new Event('input', { bubbles: true }));
     };
     panel.addEventListener('pointerdown', e => {
-      if(e.pointerType !== 'touch' || e.target.closest('.pc-pan')) return;
+      if(e.pointerType !== 'touch' || e.target.closest('.pc-pan, .pc-reset')) return;
       if(document.body.classList.contains('mobile-text-mode') && !rowActive('splat-density')) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if(pts.size === 1) mode = 'drag';
@@ -4745,15 +4770,7 @@
 
     // Toolbar
     $('btn-randomize').addEventListener('click', randomize);
-    $('splat-rot-reset').addEventListener('click', () => {
-      ['splat-pan-x', 'splat-pan-y'].forEach(id => { $(id).value = 0; });
-      ['splat-rot-h', 'splat-rot-v'].forEach(id => {
-        $(id).value = 0;
-        $(id + '-val').textContent = '0';
-        setRowActive(id, false);
-      });
-      scheduleRender();
-    });
+    $('splat-rot-reset').addEventListener('click', () => resetPointCloudView());
     ['text','fx'].forEach(mode=>{
       $('mode-' + mode + '-btn').addEventListener('click', ()=>setEditMode(mode));
     });

@@ -124,7 +124,7 @@
           parametersMatch &&= +control('scan-tear').value > 0;
         }
         parametersMatch &&= ['scan-tear-shift','scan-tear-position','scan-tear-density',
-          'scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight'].every(id=>active(id) === active('scan-tear'));
+          'scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average'].every(id=>active(id) === active('scan-tear'));
       }
       checkApp('Randomize enables Screen Tear on exactly the lower 20% of draws', enabled === 20);
       checkApp('random parameter toggles cannot accidentally reactivate Screen Tear', parametersMatch);

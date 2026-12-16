@@ -709,6 +709,11 @@
             <input type="range" id="scan-tear-asymmetry" min="0" max="100" value="0">
             <span id="scan-tear-asymmetry-val">0</span>
           </div>
+          <div class="control-row" style="--row-color:#C0D860;">
+            <button type="button" class="item-toggle active" data-target="scan-tear-average" data-off="50">Average</button>
+            <input type="range" id="scan-tear-average" min="0" max="100" value="50">
+            <span id="scan-tear-average-val">50</span>
+          </div>
           <div class="control-row" style="--row-color:#EAB8B8;">
             <button type="button" class="item-toggle active" data-target="scan-tear-lineweight" data-off="1">Lineweight</button>
             <input type="range" id="scan-tear-lineweight" min="0" max="4" value="1">
@@ -1409,7 +1414,7 @@
   }
 
   function applyScanlines(data,width,height,p){
-    const { lineIntensity, spacing, chroma, tracking, vignette, tearAmount, tearShift, tearPosition, tearDensity, tearShiftVariance, tearAsymmetry, tearLineweight, vMisalign } = p;
+    const { lineIntensity, spacing, chroma, tracking, vignette, tearAmount, tearShift, tearPosition, tearDensity, tearShiftVariance, tearAsymmetry, tearLineweight, tearAverage, vMisalign } = p;
 
     if(chroma>0){
       const copy = new Uint8ClampedArray(data);
@@ -1424,7 +1429,7 @@
       }
     }
 
-    if(tearAmount>0) applyScreenTear(data,width,height,tearAmount,tearShift,tearPosition,tearDensity,tearShiftVariance,tearAsymmetry,tearLineweight);
+    if(tearAmount>0) applyScreenTear(data,width,height,tearAmount,tearShift,tearPosition,tearDensity,tearShiftVariance,tearAsymmetry,tearLineweight,tearAverage);
 
     if(vMisalign>0) applyVerticalMisalign(data,width,height,vMisalign);
 
@@ -3522,6 +3527,7 @@
         tearShiftVariance: rowVal('scan-tear-variance'),
         tearAsymmetry: rowVal('scan-tear-asymmetry'),
         tearLineweight: rowVal('scan-tear-lineweight'),
+        tearAverage: rowVal('scan-tear-average'),
         vMisalign: rowVal('scan-vmisalign')
       },
       echo:{
@@ -4027,7 +4033,7 @@
 
   // ---------- UI wiring ----------
   function updateAllSpans(){
-    ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(id=>{
+    ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(id=>{
       const span = $(id+'-val');
       if(span) span.textContent = $(id).value;
     });
@@ -4474,7 +4480,7 @@
     'scan-intensity':['scan-spacing'],
     'grain-intensity':['grain-size'],
     'moire-amount':['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v'],
-    'scan-tear':['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight'],
+    'scan-tear':['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average'],
     'vm-amount':['vm-dot-size','vm-spacing','vm-glow','vm-chroma'],
     'splat-density':['splat-rot-h','splat-rot-v'],
     'pixel-size':['pixel-strange']
@@ -4812,6 +4818,7 @@
     $('scan-tear-variance').value=0;          setRowActive('scan-tear-variance', true);
     $('scan-tear-asymmetry').value=0;         setRowActive('scan-tear-asymmetry', true);
     $('scan-tear-lineweight').value=1;        setRowActive('scan-tear-lineweight', true);
+    $('scan-tear-average').value=50;          setRowActive('scan-tear-average', true);
     $('scan-vmisalign').value=55;             setRowActive('scan-vmisalign', false);
 
     $('echo-amount').value=50;                setRowActive('echo-amount', false);
@@ -5035,7 +5042,7 @@
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
 
-    ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(bindRange);
+    ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(bindRange);
     $('topo-palette').addEventListener('input', scheduleRender);
     $('topo-palette').addEventListener('change', scheduleRender);
 
@@ -5058,7 +5065,7 @@
           if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);
           if(['topo-palette','topo-levels','topo-spacing','topo-thickness'].includes(targetId)) setRowActive('topo-strength', true);
           if(['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v'].includes(targetId)) setRowActive('moire-amount', true);
-          if(['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight'].includes(targetId)) setRowActive('scan-tear', true);
+          if(['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average'].includes(targetId)) setRowActive('scan-tear', true);
           if(targetId === 'pixel-strange') setRowActive('pixel-size', true);
           if(['vm-dot-size','vm-spacing','vm-glow','vm-chroma'].includes(targetId)) setRowActive('vm-amount', true);
         }

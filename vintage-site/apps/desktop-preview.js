@@ -6,7 +6,7 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
   const tools = document.createElement('div');
   tools.className = 'desktop-preview-tools';
   const hint = document.createElement('span');
-  hint.textContent = 'Two-finger up: zoom in | Drag: move | Shift + drag: rotate 3D';
+  hint.textContent = 'Shift + drag: rotate 3D';
   const reset = document.createElement('button');
   reset.type = 'button';
   reset.className = 'btn95';
@@ -34,10 +34,11 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
     panel.classList.remove('preview-grabbing');
     if(panel.hasPointerCapture(id)) panel.releasePointerCapture(id);
   };
+  const syncTools = () => { tools.hidden = !desktop.matches || !canRotate(); };
   const syncDesktop = () => {
     endDrag();
     panel.classList.toggle('desktop-preview-navigation', desktop.matches);
-    tools.hidden = !desktop.matches;
+    syncTools();
     if(!desktop.matches) resetPan();
   };
   desktop.addEventListener('change', syncDesktop);
@@ -72,7 +73,10 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
       drag.rotationX += dx; drag.rotationY += dy;
       const h = Math.trunc(drag.rotationX / 3), v = Math.trunc(drag.rotationY / 3);
       drag.rotationX -= h * 3; drag.rotationY -= v * 3;
-      if(h || v) rotate(h, -v);
+      if(h || v){
+        rotate(h, -v);
+        hint.hidden = true;
+      }
     } else { pan.x += dx; pan.y += dy; paintPan(); }
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -93,5 +97,5 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
     e.preventDefault();
     e.stopImmediatePropagation();
   }, true);
-  return { pan, reset: resetPan };
+  return { pan, reset: resetPan, syncTools };
 }

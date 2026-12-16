@@ -32,6 +32,10 @@ with a mouse or trackpad:
 - Plain dragging pans the view. Without a point cloud, Shift-drag also pans.
 - Use **Reset view** to recenter and restore the default zoom.
 
+The bottom-left controls appear when Point Cloud is enabled. The Shift-drag
+hint disappears after the first rotation; Reset view remains available while
+Point Cloud is enabled.
+
 Pan and zoom only change the preview, not exported image framing. Point-cloud
 rotation changes the effect and is included in exports. Switch to **TEXT** mode
 to drag text; Record Label Designer's path-drawing mode keeps its editing controls.

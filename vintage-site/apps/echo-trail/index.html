@@ -583,6 +583,26 @@
             <input type="range" id="moire-scale" min="0" max="100" value="50">
             <span id="moire-scale-val">50</span>
           </div>
+          <div class="control-row" style="--row-color:#9DB4E6;">
+            <button type="button" class="item-toggle" data-target="moire-rotate" data-off="0">Rotate</button>
+            <input type="range" id="moire-rotate" min="0" max="100" value="0">
+            <span id="moire-rotate-val">0</span>
+          </div>
+          <div class="control-row" style="--row-color:#8FA8E0;">
+            <button type="button" class="item-toggle" data-target="moire-zoom" data-off="50">Zoom</button>
+            <input type="range" id="moire-zoom" min="0" max="100" value="50">
+            <span id="moire-zoom-val">50</span>
+          </div>
+          <div class="control-row" style="--row-color:#A9BCE8;">
+            <button type="button" class="item-toggle" data-target="moire-opacity" data-off="100">Opacity</button>
+            <input type="range" id="moire-opacity" min="0" max="100" value="100">
+            <span id="moire-opacity-val">100</span>
+          </div>
+          <div class="control-row" style="--row-color:#6F94D8;">
+            <button type="button" class="item-toggle" data-target="moire-rodeo" data-off="0">Rodeo</button>
+            <input type="range" id="moire-rodeo" min="0" max="100" value="0">
+            <span id="moire-rodeo-val">0</span>
+          </div>
           </div>
           </div>
           <div class="fx-group" style="--group-color:#75D1D1;">
@@ -1670,27 +1690,67 @@
   // (not from two interfering line sets), spacing stays even everywhere -
   // no moire beat gaps - and a small fixed Gaussian falloff keeps every line
   // thin and smooth regardless of how tightly packed they are.
-  function applyMoire(data,width,height,amount,scale){
+  // Rodeo: a coarse depth field (monocular model when loaded, else blurred luminance).
+  function moireDepthField(data,width,height){
+    const S=4, lw=Math.ceil(width/S), lh=Math.ceil(height/S);
+    const ml = PC_DEPTH.map && PC_DEPTH.key === PC_DEPTH.cur ? PC_DEPTH.map : null;
+    let f = new Float32Array(lw*lh);
+    for(let y=0;y<lh;y++) for(let x=0;x<lw;x++){
+      if(ml){
+        f[y*lw+x] = ml.data[Math.min(ml.h-1,Math.floor(y/lh*ml.h))*ml.w+Math.min(ml.w-1,Math.floor(x/lw*ml.w))];
+      } else {
+        const i=(Math.min(height-1,y*S+2)*width+Math.min(width-1,x*S+2))*4;
+        f[y*lw+x]=(data[i]*0.299+data[i+1]*0.587+data[i+2]*0.114)/255;
+      }
+    }
+    const r=ml?1:3, n=2*r+1;
+    for(let pass=0;pass<2;pass++){
+      const t=new Float32Array(f.length), o=new Float32Array(f.length);
+      for(let y=0;y<lh;y++) for(let x=0;x<lw;x++){
+        let sum=0; for(let k=-r;k<=r;k++) sum+=f[y*lw+Math.min(lw-1,Math.max(0,x+k))];
+        t[y*lw+x]=sum/n;
+      }
+      for(let y=0;y<lh;y++) for(let x=0;x<lw;x++){
+        let sum=0; for(let k=-r;k<=r;k++) sum+=t[Math.min(lh-1,Math.max(0,y+k))*lw+x];
+        o[y*lw+x]=sum/n;
+      }
+      f=o;
+    }
+    return {S,lw,lh,f};
+  }
+
+  function applyMoire(data,width,height,o){
+    const {amount,scale,rotate=0,zoom=50,opacity=100,rodeo=0} = o;
     if(amount<=0) return;
-    const strength = amount/100;
+    const strength = amount/100*opacity/100;
+    const zf = Math.pow(2,(zoom-50)/40);  // ~0.4x .. 2.4x pattern zoom around the center
     const spacing = 6-(scale/100)*4;      // 6px (sparse) down to 2px (dense)
     const lineSigma = 0.5;                // fixed thin/smooth line width
     const warpFreq1 = 0.006;
     const warpAmt1 = 25+(scale/100)*30;   // coarse whorl-shaping warp
     const warpFreq2 = 0.035;
     const warpAmt2 = 5+(scale/100)*4;     // fine local ridge waviness
-    const flowAngle = 0.35;
+    const flowAngle = 0.35+rotate/100*Math.PI;
     const cosA = Math.cos(flowAngle), sinA = Math.sin(flowAngle);
+    const cx=width/2, cy=height/2;
+    // Rodeo shifts the line phase by depth so lines bunch into topographic contours.
+    const relief = rodeo>0 ? moireDepthField(data,width,height) : null;
+    const reliefAmt = rodeo/100*spacing*14;
     const lines = new Float32Array(width*height);
     let sum = 0;
     for(let y=0;y<height;y++){
       for(let x=0;x<width;x++){
-        const wnx = smoothNoise2D(x,y,warpFreq1,21)*warpAmt1 + smoothNoise2D(x,y,warpFreq2,23)*warpAmt2;
-        const wny = smoothNoise2D(x,y,warpFreq1,22)*warpAmt1 + smoothNoise2D(x,y,warpFreq2,24)*warpAmt2;
-        const wx = x+wnx, wy = y+wny;
-        const phase = wx*cosA+wy*sinA;
+        const ux = (x-cx)/zf+cx, uy = (y-cy)/zf+cy;
+        const wnx = smoothNoise2D(ux,uy,warpFreq1,21)*warpAmt1 + smoothNoise2D(ux,uy,warpFreq2,23)*warpAmt2;
+        const wny = smoothNoise2D(ux,uy,warpFreq1,22)*warpAmt1 + smoothNoise2D(ux,uy,warpFreq2,24)*warpAmt2;
+        const wx = ux+wnx, wy = uy+wny;
+        let phase = wx*cosA+wy*sinA;
+        if(relief){
+          const lx=Math.min(relief.lw-1,x/relief.S|0), ly=Math.min(relief.lh-1,y/relief.S|0);
+          phase += relief.f[ly*relief.lw+lx]*reliefAmt;
+        }
         const m = ((phase%spacing)+spacing)%spacing;
-        const dist = Math.min(m, spacing-m);
+        const dist = Math.min(m, spacing-m)*zf;
         const darken = Math.exp(-(dist*dist)/(2*lineSigma*lineSigma))*strength*0.75;
         lines[y*width+x] = darken;
         sum += darken;
@@ -1734,7 +1794,7 @@
     return PC_DEPTH.pipe;
   }
   function ensurePointCloudDepth() {
-    if (PC_DEPTH.failed || !originalCanvas.width || !(rowVal('splat-density') > 0)) return;
+    if (PC_DEPTH.failed || !originalCanvas.width || !(rowVal('splat-density') > 0 || rowVal('moire-rodeo') > 0)) return;
     const key = pcFingerprint();
     PC_DEPTH.cur = key;
     if (PC_DEPTH.loading || key === PC_DEPTH.key) return;
@@ -3379,7 +3439,11 @@
       },
       moire:{
         amount: rowVal('moire-amount'),
-        scale: rowVal('moire-scale')
+        scale: rowVal('moire-scale'),
+        rotate: rowVal('moire-rotate'),
+        zoom: rowVal('moire-zoom'),
+        opacity: rowVal('moire-opacity'),
+        rodeo: rowVal('moire-rodeo')
       },
       vm:{
         amount: rowVal('vm-amount'),
@@ -3572,7 +3636,7 @@
     applyScanlines(data,w,h,opts.scan);
     applyMotionEcho(data,w,h,opts.echo.amount,opts.echo.trail,opts.echo.bg);
     // Moire runs last, like a print/scan texture over the finished composite
-    applyMoire(data,w,h,opts.moire.amount,opts.moire.scale);
+    applyMoire(data,w,h,opts.moire);
     // Vending Machine dot-grid overlay applied after all other effects.
     applyVendingMachine(data,w,h,opts.vm.amount,opts.vm.dotSize,opts.vm.spacing,opts.vm.glow,opts.vm.chroma);
     applyPointCloud(data,w,h,opts.splat.density,opts.splat.rotH,opts.splat.rotV,opts.splat.panX,opts.splat.panY);
@@ -3868,7 +3932,7 @@
 
   // ---------- UI wiring ----------
   function updateAllSpans(){
-    ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(id=>{
+    ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(id=>{
       const span = $(id+'-val');
       if(span) span.textContent = $(id).value;
     });
@@ -4314,7 +4378,7 @@
     'topo-strength':['topo-palette','topo-levels','topo-spacing','topo-thickness'],
     'scan-intensity':['scan-spacing'],
     'grain-intensity':['grain-size'],
-    'moire-amount':['moire-scale'],
+    'moire-amount':['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo'],
     'scan-tear':['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight'],
     'vm-amount':['vm-dot-size','vm-spacing','vm-glow','vm-chroma'],
     'splat-density':['splat-rot-h','splat-rot-v'],
@@ -4436,7 +4500,15 @@
     $('moire-amount').value = Math.floor(Math.random()*70)+15;
     setRowActive('moire-scale', Math.random()>0.15);
     $('moire-scale').value = Math.floor(Math.random()*100);
-    if(rowActive('moire-scale')) setRowActive('moire-amount', true);
+    setRowActive('moire-rotate', Math.random()>0.6);
+    $('moire-rotate').value = Math.floor(Math.random()*101);
+    setRowActive('moire-zoom', Math.random()>0.6);
+    $('moire-zoom').value = Math.floor(Math.random()*101);
+    setRowActive('moire-opacity', Math.random()>0.6);
+    $('moire-opacity').value = Math.floor(Math.random()*61)+40;
+    setRowActive('moire-rodeo', Math.random()>0.6);
+    $('moire-rodeo').value = Math.floor(Math.random()*81)+20;
+    if(['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo'].some(rowActive)) setRowActive('moire-amount', true);
 
     // Vending Machine
     setRowActive('vm-amount', Math.random()>0.25);
@@ -4650,6 +4722,10 @@
 
     $('moire-amount').value=45;               setRowActive('moire-amount', false);
     $('moire-scale').value=50;                setRowActive('moire-scale', true);
+    $('moire-rotate').value=0;                setRowActive('moire-rotate', false);
+    $('moire-zoom').value=50;                 setRowActive('moire-zoom', false);
+    $('moire-opacity').value=100;             setRowActive('moire-opacity', false);
+    $('moire-rodeo').value=0;                 setRowActive('moire-rodeo', false);
 
     $('vm-amount').value=75;                  setRowActive('vm-amount', false);
     $('vm-dot-size').value=40;                setRowActive('vm-dot-size', true);
@@ -4828,7 +4904,7 @@
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
 
-    ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(bindRange);
+    ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(bindRange);
     $('topo-palette').addEventListener('input', scheduleRender);
     $('topo-palette').addEventListener('change', scheduleRender);
 
@@ -4850,7 +4926,7 @@
                 if(isActive){
           if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);
           if(['topo-palette','topo-levels','topo-spacing','topo-thickness'].includes(targetId)) setRowActive('topo-strength', true);
-          if(targetId === 'moire-scale') setRowActive('moire-amount', true);
+          if(['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo'].includes(targetId)) setRowActive('moire-amount', true);
           if(['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight'].includes(targetId)) setRowActive('scan-tear', true);
           if(targetId === 'pixel-strange') setRowActive('pixel-size', true);
           if(['vm-dot-size','vm-spacing','vm-glow','vm-chroma'].includes(targetId)) setRowActive('vm-amount', true);

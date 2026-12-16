@@ -627,9 +627,19 @@
             <span id="scan-tear-shift-val">30</span>
           </div>
           <div class="control-row" style="--row-color:#EAB8B8;">
-            <button type="button" class="item-toggle active" data-target="scan-tear-asym" data-off="0">Asymmetry</button>
-            <input type="range" id="scan-tear-asym" min="-100" max="100" value="0">
-            <span id="scan-tear-asym-val">0</span>
+            <button type="button" class="item-toggle active" data-target="scan-tear-position" data-off="50">Position</button>
+            <input type="range" id="scan-tear-position" min="0" max="100" value="50">
+            <span id="scan-tear-position-val">50</span>
+          </div>
+          <div class="control-row" style="--row-color:#EAB8B8;">
+            <button type="button" class="item-toggle active" data-target="scan-tear-density" data-off="1">Density</button>
+            <input type="range" id="scan-tear-density" min="1" max="12" value="1">
+            <span id="scan-tear-density-val">1</span>
+          </div>
+          <div class="control-row" style="--row-color:#EAB8B8;">
+            <button type="button" class="item-toggle active" data-target="scan-tear-variance" data-off="0">Shift % Shift</button>
+            <input type="range" id="scan-tear-variance" min="0" max="100" value="0">
+            <span id="scan-tear-variance-val">0</span>
           </div>
           </div>
           </div>
@@ -1181,33 +1191,25 @@
     }
   }
 
-  function applyScreenTear(data,width,height,amount,shiftPercent,asymmetry){
-    if(amount<=0 || shiftPercent<=0) return;
+  function applyScreenTear(data,width,height,amount,shiftPercent,position,density,shiftVariance){
+    if(amount<=0 || shiftPercent<=0 || width<=0 || height<=0) return;
     const copy = new Uint8ClampedArray(data);
-    const maxShiftPx = Math.max(4, Math.round(width*(shiftPercent/100)));
-    const asym = clamp((asymmetry||0)/100, -1, 1); // -1..1, 0 = symmetric/random
-    // Fewer, larger, more dramatic bands rather than lots of thin ones
-    const numTears = 1 + Math.round((amount/100)*3);
-    // Directional bias: how likely a tear shifts rightward vs leftward
-    const probRight = clamp(0.5 + asym*0.5, 0, 1);
-    // Vertical placement bias: skews band start toward top (asym>0) or bottom (asym<0)
-    const vExponent = Math.pow(3, asym);
-    // Wedge skew: how much the shift ramps across a band's height (diagonal tear)
-    const wedgeAmount = asym*maxShiftPx*0.6;
+    const bandCount = clamp(Math.round(density), 1, 12);
+    const bandHeight = Math.max(2, Math.round(height*(0.005+(amount/100)*0.035)));
+    const centerY = (clamp(position, 0, 100)/100)*(height-1);
+    const spacing = bandCount === 1 ? 0 : Math.min(height*0.045, Math.max(0, (height-bandHeight)/(bandCount-1)));
+    const variance = clamp(shiftVariance, 0, 100)/100;
+    const groupSpread = (bandCount-1)*spacing;
+    const groupTop = clamp(centerY-groupSpread/2, 0, Math.max(0, height-1-groupSpread));
 
-    for(let t=0;t<numTears;t++){
-      const bandHeight = Math.max(2, Math.round(height*(0.04+Math.random()*0.16)));
-      const startY = Math.min(height-1, Math.floor(Math.pow(Math.random(), vExponent)*height));
-      const dir = Math.random()<probRight ? 1 : -1;
-      const baseShift = dir*Math.round(maxShiftPx*(0.5+Math.random()*0.5));
-
+    for(let t=0;t<bandCount;t++){
+      const startY = clamp(Math.round(groupTop+t*spacing-bandHeight/2), 0, Math.max(0, height-bandHeight));
+      const bandFactor = bandCount === 1 ? 1 : 1+((t/(bandCount-1))*2-1)*variance;
+      const shiftPx = Math.round(width*(shiftPercent/100)*bandFactor);
+      const dir = t%2===0 ? 1 : -1;
+      const rowShift = dir*shiftPx;
       for(let dy=0; dy<bandHeight && startY+dy<height; dy++){
         const y = startY+dy;
-        // slight per-row jaggedness so the shifted block's edge isn't a perfect rectangle
-        const jag = Math.round((Math.random()*2-1)*Math.max(2, maxShiftPx*0.06));
-        // wedge ramp: shift grows/shrinks linearly across the band height for a diagonal cut
-        const wedge = Math.round(((dy/bandHeight)-0.5)*2*wedgeAmount);
-        const rowShift = baseShift+jag+wedge;
         for(let x=0;x<width;x++){
           const srcX = clamp(x-rowShift,0,width-1);
           const srcIdx=(y*width+srcX)*4;
@@ -1277,7 +1279,7 @@
   }
 
   function applyScanlines(data,width,height,p){
-    const { lineIntensity, spacing, chroma, tracking, vignette, tearAmount, tearShift, tearAsymmetry, vMisalign } = p;
+    const { lineIntensity, spacing, chroma, tracking, vignette, tearAmount, tearShift, tearPosition, tearDensity, tearShiftVariance, vMisalign } = p;
 
     if(chroma>0){
       const copy = new Uint8ClampedArray(data);
@@ -1292,7 +1294,7 @@
       }
     }
 
-    if(tearAmount>0) applyScreenTear(data,width,height,tearAmount,tearShift,tearAsymmetry);
+    if(tearAmount>0) applyScreenTear(data,width,height,tearAmount,tearShift,tearPosition,tearDensity,tearShiftVariance);
 
     if(vMisalign>0) applyVerticalMisalign(data,width,height,vMisalign);
 
@@ -3284,7 +3286,9 @@
         vignette: rowVal('scan-vignette'),
         tearAmount: rowVal('scan-tear'),
         tearShift: rowVal('scan-tear-shift'),
-        tearAsymmetry: rowVal('scan-tear-asym'),
+        tearPosition: rowVal('scan-tear-position'),
+        tearDensity: rowVal('scan-tear-density'),
+        tearShiftVariance: rowVal('scan-tear-variance'),
         vMisalign: rowVal('scan-vmisalign')
       },
       echo:{
@@ -3775,7 +3779,7 @@
 
   // ---------- UI wiring ----------
   function updateAllSpans(){
-    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(id=>{
+    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(id=>{
       const span = $(id+'-val');
       if(span) span.textContent = $(id).value;
     });
@@ -4222,7 +4226,7 @@
     'scan-intensity':['scan-spacing'],
     'grain-intensity':['grain-size'],
     'moire-amount':['moire-scale'],
-    'scan-tear':['scan-tear-shift','scan-tear-asym'],
+    'scan-tear':['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance'],
     'vm-amount':['vm-dot-size','vm-spacing','vm-glow','vm-chroma'],
     'splat-density':['splat-rot-h','splat-rot-v']
   };
@@ -4320,9 +4324,13 @@
     $('scan-tear').value = Math.floor(Math.random()*70);
     setRowActive('scan-tear-shift', Math.random()>0.15);
     $('scan-tear-shift').value = 15+Math.floor(Math.random()*40);
-    setRowActive('scan-tear-asym', Math.random()>0.15);
-    $('scan-tear-asym').value = Math.floor(Math.random()*201)-100;
-    if(rowActive('scan-tear-shift') || rowActive('scan-tear-asym')) setRowActive('scan-tear', true);
+    setRowActive('scan-tear-position', Math.random()>0.15);
+    $('scan-tear-position').value = 10+Math.floor(Math.random()*81);
+    setRowActive('scan-tear-density', Math.random()>0.15);
+    $('scan-tear-density').value = 1+Math.floor(Math.random()*12);
+    setRowActive('scan-tear-variance', Math.random()>0.15);
+    $('scan-tear-variance').value = Math.floor(Math.random()*101);
+    if(['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance'].some(rowActive)) setRowActive('scan-tear', true);
     // Motion Blur
     setRowActive('echo-amount', Math.random()>0.5);
     $('echo-amount').value = Math.floor(Math.random()*80)+10;
@@ -4479,7 +4487,9 @@
     $('scan-vignette').value=20;              setRowActive('scan-vignette', false);
     $('scan-tear').value=0;                   setRowActive('scan-tear', false);
     $('scan-tear-shift').value=30;            setRowActive('scan-tear-shift', true);
-    $('scan-tear-asym').value=0;              setRowActive('scan-tear-asym', true);
+    $('scan-tear-position').value=50;         setRowActive('scan-tear-position', true);
+    $('scan-tear-density').value=1;           setRowActive('scan-tear-density', true);
+    $('scan-tear-variance').value=0;           setRowActive('scan-tear-variance', true);
     $('scan-vmisalign').value=55;             setRowActive('scan-vmisalign', false);
 
     $('echo-amount').value=50;                setRowActive('echo-amount', false);
@@ -4666,7 +4676,7 @@
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
 
-    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-asym','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(bindRange);
+    ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v'].forEach(bindRange);
     $('topo-palette').addEventListener('input', scheduleRender);
     $('topo-palette').addEventListener('change', scheduleRender);
 
@@ -4689,7 +4699,7 @@
           if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);
           if(['topo-palette','topo-levels','topo-spacing','topo-thickness'].includes(targetId)) setRowActive('topo-strength', true);
           if(targetId === 'moire-scale') setRowActive('moire-amount', true);
-          if(targetId === 'scan-tear-shift' || targetId === 'scan-tear-asym') setRowActive('scan-tear', true);
+          if(['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance'].includes(targetId)) setRowActive('scan-tear', true);
           if(['vm-dot-size','vm-spacing','vm-glow','vm-chroma'].includes(targetId)) setRowActive('vm-amount', true);
         }
         scheduleRender();

@@ -72,6 +72,11 @@
       checkApp('line-mode wheels zoom', +zoom.value > 100);
       setZoom(100); wheel(-10, 0, canvas, true);
       checkApp('trackpad pinch still zooms', +zoom.value > 100);
+      setZoom(100);
+      for(let i = 0; i < 40; i++) wheel(-0.25);
+      checkApp('fine trackpad zoom accumulates fractional deltas', +zoom.value === 102);
+      for(let i = 0; i < 40; i++) wheel(0.25);
+      checkApp('fine trackpad zoom reverses without rounding drift', +zoom.value === 100);
       wheel(-100000);
       checkApp('zoom stops at maximum', zoom.value === zoom.max);
       wheel(100000);
@@ -88,6 +93,12 @@
         +doc.getElementById('splat-rot-h').value === 20 && +doc.getElementById('splat-rot-v').value === 10 &&
         doc.querySelector('[data-target="splat-rot-h"]').classList.contains('active'));
       checkApp('rotation does not also pan', panIs(60, 30));
+      doc.getElementById('splat-rot-reset').click();
+      pointer('pointerdown', 400, 400, { shiftKey:true });
+      for(let i = 1; i <= 30; i++) pointer('pointermove', 400 + i, 400 - i / 2, { shiftKey:true });
+      pointer('pointerup', 430, 385, { shiftKey:true });
+      checkApp('slow rotation accumulates fractional motion in both directions',
+        +doc.getElementById('splat-rot-h').value === 10 && +doc.getElementById('splat-rot-v').value === 95);
       density.click();
       drag({ shiftKey:true });
       checkApp('Shift-drag on a flat image pans rather than rotating', panIs(120, 60));
@@ -117,6 +128,60 @@
         checkApp('combined scene pans inside its canvas',
           canvas.style.translate === '' && pixels().some((value, i) => value !== beforePan[i]));
         tools.querySelector('button').click();
+        doc.getElementById('tab-sleeve').click();
+        doc.getElementById('fd-off').click();
+        const source = doc.createElement('canvas');
+        source.width = source.height = 64;
+        const ctx = source.getContext('2d');
+        ctx.fillStyle = '#e02020'; ctx.fillRect(0, 0, 64, 64);
+        const blob = await new Promise(resolve => source.toBlob(resolve));
+        const transfer = new win.DataTransfer();
+        transfer.items.add(new win.File([blob], 'navigation-test.png', { type:'image/png' }));
+        const input = doc.getElementById('file-input');
+        input.files = transfer.files;
+        input.dispatchEvent(new win.Event('change', { bubbles:true }));
+        await settle();
+        const redBounds = () => {
+          const data = pixels();
+          let left = canvas.width, right = -1;
+          for(let i = 0; i < data.length; i += 4){
+            if(data[i] > 100 && data[i] > data[i + 1] * 1.5 && data[i] > data[i + 2] * 1.5){
+              const x = (i / 4) % canvas.width;
+              left = Math.min(left, x); right = Math.max(right, x);
+            }
+          }
+          return { left, width:right - left + 1 };
+        };
+        const editDrag = (from, to, extra = {}) => {
+          const rect = canvas.getBoundingClientRect();
+          pointer('pointerdown', rect.left + rect.width * from[0], rect.top + rect.height * from[1], extra);
+          pointer('pointermove', rect.left + rect.width * to[0], rect.top + rect.height * to[1], extra);
+          pointer('pointerup', rect.left + rect.width * to[0], rect.top + rect.height * to[1], extra);
+        };
+        const originalBounds = redBounds();
+        editDrag([0.4, 0.4], [0.5, 0.45]);
+        await settle();
+        const movedBounds = redBounds();
+        checkApp('desktop photo dragging edits the image layer rather than panning',
+          panIs(0, 0) && originalBounds.width > 0 && movedBounds.left > originalBounds.left + 20);
+        editDrag([0.98, 0.98], [0.7, 0.7]);
+        await settle();
+        checkApp('desktop photo handles still resize the image layer',
+          panIs(0, 0) && redBounds().width < movedBounds.width - 50);
+        for(const [type, x, y] of [['pointerdown', 10, 10], ['pointermove', 70, 40], ['pointerup', 70, 40]]){
+          panel.dispatchEvent(new win.PointerEvent(type, {
+            pointerId:41, pointerType:'mouse', button:0, clientX:x, clientY:y, bubbles:true, cancelable:true
+          }));
+        }
+        checkApp('empty preview space still pans with an editable photo loaded', panIs(60, 30));
+        tools.querySelector('button').click();
+        if(!density.classList.contains('active')) density.click();
+        doc.getElementById('splat-rot-reset').click();
+        editDrag([0.4, 0.4], [0.6, 0.5], { shiftKey:true });
+        checkApp('Shift-drag over an editable photo still rotates its point cloud',
+          +doc.getElementById('splat-rot-h').value > 0 && panIs(0, 0));
+        doc.getElementById('tab-combined').click();
+        await settle();
       }
       drag();
       frame.style.width = '390px';

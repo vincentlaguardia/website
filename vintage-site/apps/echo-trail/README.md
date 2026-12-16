@@ -35,6 +35,11 @@ rotation changes the effect and is included in exports. Switch to **TEXT** mode
 to drag text; Record Label Designer's path-drawing mode keeps its editing controls.
 Mobile touch, pinch, and rotation gestures are unchanged.
 
+In Record Label Designer, dragging an imported jacket photo or its resize handles
+keeps the existing image-layer editing behavior and changes exported artwork.
+Drag empty preview space to pan the view instead. Shift-drag still rotates an
+enabled point cloud over an editable photo.
+
 Serve `vintage-site/` and open `desktop-preview-tests.html` in a desktop browser
 to run the navigation regression checks for both apps.
 

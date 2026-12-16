@@ -4653,12 +4653,12 @@
       panel: $('canvas-panel'), canvas: previewCanvas, zoom: $('zoom-slider'), setZoom,
       canPan: () => !document.body.classList.contains('mobile-text-mode'),
       canRotate: () => rowActive('splat-density'),
-      rotate: (dx, dy) => {
-        [['splat-rot-h', dx], ['splat-rot-v', dy]].forEach(([id, delta]) => {
+      rotate: (h, v) => {
+        [['splat-rot-h', h], ['splat-rot-v', v]].forEach(([id, delta]) => {
           if(!delta) return;
           const value = rowVal(id);
           setRowActive(id, true);
-          $(id).value = ((value + delta / 3) % 100 + 100) % 100;
+          $(id).value = ((value + delta) % 100 + 100) % 100;
           $(id).dispatchEvent(new Event('input', { bubbles: true }));
         });
       }

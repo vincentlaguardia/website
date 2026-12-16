@@ -4381,6 +4381,17 @@
     return [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]].map(([dx,dy])=>({
       dx, dy, x: cl(R.cx + dx*(R.r - R.l)/2), y: cl(R.cy + dy*(R.b - R.t)/2) }));
   }
+  function imageEditHit(p){
+    if(!p || !imgLayer || docMode !== 'sleeve') return null;
+    const pw = previewCanvas.width, R = imgRect(pw);
+    if(imgSelected){
+      const hs = Math.max(14, pw * 0.035);
+      const handle = imgHandles(pw).find(h => Math.abs(h.x - p.x) <= hs && Math.abs(h.y - p.y) <= hs);
+      if(handle) return { mode: 'resize', handle };
+    }
+    if(p.x >= R.l && p.x <= R.r && p.y >= R.t && p.y <= R.b) return { mode: 'move', handle: null };
+    return null;
+  }
   function drawImageSelection(ctx){
     if(!imgLayer || !imgSelected || onboardingActive || docMode !== 'sleeve') return;
     const pw = previewCanvas.width, R = imgRect(pw), u = Math.max(1, pw / 500);
@@ -4433,15 +4444,10 @@
         if(touches.size > 1) return;
       }
       if(getTextLayoutHit(p.x, p.y)) return;
+      const hit = imageEditHit(p);
+      if(!hit){ imgSelected = false; scheduleRender(); return; }
+      const { mode, handle } = hit;
       const pw = previewCanvas.width, R = imgRect(pw);
-      let mode = null, handle = null;
-      if(imgSelected){
-        const hs = Math.max(14, pw * 0.035);
-        handle = imgHandles(pw).find(h=>Math.abs(h.x - p.x) <= hs && Math.abs(h.y - p.y) <= hs);
-        if(handle) mode = 'resize';
-      }
-      if(!mode && p.x >= R.l && p.x <= R.r && p.y >= R.t && p.y <= R.b) mode = 'move';
-      if(!mode){ imgSelected = false; scheduleRender(); return; }
       drag = { mode, id: e.pointerId, sx: p.x, sy: p.y, x: imgLayer.x, y: imgLayer.y, s: imgLayer.s,
         handle, w0: R.r - R.l, h0: R.b - R.t, moved: false, wasSelected: imgSelected };
       imgSelected = true;
@@ -5753,14 +5759,20 @@
     initPinchZoom();
     desktopNavigation = initDesktopPreviewNavigation({
       panel: $('canvas-panel'), canvas: previewCanvas, zoom: $('zoom-slider'), setZoom,
-      canPan: () => !followDrawing && !document.body.classList.contains('mobile-text-mode'),
+      canPan: e => {
+        if(followDrawing || document.body.classList.contains('mobile-text-mode')) return false;
+        if(e.shiftKey && rowActive('splat-density')) return true;
+        if(e.target !== previewCanvas || onboardingActive) return true;
+        const p = clientToPreviewCoords(e.clientX, e.clientY);
+        return !imageEditHit(p) && !(p && getTextLayoutHit(p.x, p.y));
+      },
       canRotate: () => rowActive('splat-density'),
-      rotate: (dx, dy) => {
-        [['splat-rot-h', dx], ['splat-rot-v', dy]].forEach(([id, delta]) => {
+      rotate: (h, v) => {
+        [['splat-rot-h', h], ['splat-rot-v', v]].forEach(([id, delta]) => {
           if(!delta) return;
           const value = rowVal(id);
           setRowActive(id, true);
-          $(id).value = ((value + delta / 3) % 100 + 100) % 100;
+          $(id).value = ((value + delta) % 100 + 100) % 100;
           $(id).dispatchEvent(new Event('input', { bubbles: true }));
         });
       },

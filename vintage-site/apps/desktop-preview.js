@@ -2,10 +2,11 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
   const desktop = window.matchMedia('(min-width: 769px) and (hover: hover) and (pointer: fine)');
   const pan = { x: 0, y: 0 };
   let drag = null, suppressClick = false;
+  let preciseZoom = +zoom.value, lastZoom = zoom.value;
   const tools = document.createElement('div');
   tools.className = 'desktop-preview-tools';
   const hint = document.createElement('span');
-  hint.textContent = 'Scroll: zoom | Drag: pan | Shift + drag: rotate 3D';
+  hint.textContent = 'Scroll: zoom | Drag: move | Shift + drag: rotate 3D';
   const reset = document.createElement('button');
   reset.type = 'button';
   reset.className = 'btn95';
@@ -19,9 +20,12 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
   };
   const resetPan = () => { pan.x = pan.y = 0; paintPan(); };
   const applyZoom = value => {
-    zoom.value = Math.round(Math.max(+zoom.min, Math.min(+zoom.max, value)));
+    preciseZoom = Math.max(+zoom.min, Math.min(+zoom.max, value));
+    zoom.value = Math.round(preciseZoom);
+    lastZoom = zoom.value;
     setZoom(+zoom.value);
   };
+  zoom.addEventListener('input', () => { preciseZoom = +zoom.value; lastZoom = zoom.value; });
   const inPreview = e => e.target === canvas || e.target === panel;
   const endDrag = () => {
     if(!drag) return;
@@ -45,12 +49,13 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
     e.preventDefault();
     e.stopImmediatePropagation();
     const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? panel.clientHeight : 1);
-    applyZoom(+zoom.value * Math.exp(-pixels * (e.ctrlKey ? 0.01 : 0.002)));
+    if(zoom.value !== lastZoom) preciseZoom = +zoom.value;
+    applyZoom(preciseZoom * Math.exp(-pixels * (e.ctrlKey ? 0.01 : 0.002)));
   }, { capture: true, passive: false });
   panel.addEventListener('pointerdown', e => {
     suppressClick = false;
-    if(!desktop.matches || e.pointerType !== 'mouse' || e.button !== 0 || !inPreview(e) || !canPan()) return;
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    if(!desktop.matches || e.pointerType !== 'mouse' || e.button !== 0 || !inPreview(e) || !canPan(e)) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, rotationX: 0, rotationY: 0 };
     panel.classList.add('preview-grabbing');
     e.stopImmediatePropagation();
   }, true);
@@ -62,8 +67,13 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
     drag.moved = true;
     suppressClick = true;
     drag.x = e.clientX; drag.y = e.clientY;
-    if(e.shiftKey && canRotate()) rotate(dx, dy);
-    else { pan.x += dx; pan.y += dy; paintPan(); }
+    if(e.shiftKey && canRotate()){
+      // Keep sub-step motion instead of losing it to the integer rotation sliders.
+      drag.rotationX += dx; drag.rotationY += dy;
+      const h = Math.trunc(drag.rotationX / 3), v = Math.trunc(drag.rotationY / 3);
+      drag.rotationX -= h * 3; drag.rotationY -= v * 3;
+      if(h || v) rotate(h, v);
+    } else { pan.x += dx; pan.y += dy; paintPan(); }
     e.preventDefault();
     e.stopImmediatePropagation();
   }, true);

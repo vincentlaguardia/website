@@ -252,6 +252,9 @@
   .fx-group > .control-row:first-child, .fx-title + .control-row{ margin-top:3px; font-weight:bold; }
   .fx-title{ font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:1px; margin:2px 0 3px; }
   .fx-misc > .fx-title + .control-row{ font-weight:normal; }
+  .sub-group[hidden]{ display:none !important; }
+  .fx-collapse{ flex:0 0 auto; width:24px; min-height:0 !important; height:22px; margin-left:4px; padding:0; border:2px solid #222; background:#e8e8e8; font:inherit; font-size:11px; line-height:1; cursor:pointer; }
+  .fx-collapse[hidden]{ display:none !important; }
   .sub-group{ position:relative; margin:3px 0 0 14px; padding-left:12px; border-left:2px solid #222; }
   .sub-group > .control-row{ position:relative; }
   .sub-group > .control-row::before{ content:''; position:absolute; left:-12px; top:50%; width:10px; border-top:2px solid #222; }
@@ -520,15 +523,17 @@
           <div class="control-row" style="--row-color:#1E88C8;">
             <button type="button" class="item-toggle" data-target="technochrome" id="technochrome-toggle">Techno</button>
           </div>
-          <div class="control-row row-active tc-row" hidden style="--row-color:#2AA7D8;">
+          <div class="sub-group" style="--group-color:#2AA7D8;">
+          <div class="control-row row-active tc-row" style="--row-color:#2AA7D8;">
             <label style="width:80px;flex-shrink:0;font-size:11px;">Techno A</label>
             <input type="range" id="tc-a" min="0" max="100" value="60">
             <span id="tc-a-val">60</span>
           </div>
-          <div class="control-row row-active tc-row" hidden style="--row-color:#D8449C;">
+          <div class="control-row row-active tc-row" style="--row-color:#D8449C;">
             <label style="width:80px;flex-shrink:0;font-size:11px;">Techno B</label>
             <input type="range" id="tc-b" min="0" max="180" value="20">
             <span id="tc-b-val">20</span>
+          </div>
           </div>
           <div class="control-row" style="--row-color:#3A7A4A;">
             <button type="button" class="item-toggle" data-target="infrared" id="infrared-toggle">Infrared</button>
@@ -3760,7 +3765,6 @@
     });
   }
   function scheduleRender(){
-    document.querySelectorAll('.tc-row').forEach(row => { row.hidden = !rowActive('technochrome'); });
     updateToggleFills();
     syncPanelTouch();
     syncPointCloudZoom();
@@ -4972,6 +4976,32 @@
     $('file-input').click();
   }
 
+
+  // Sub-effects drop down from their parent effect while it is on; the arrow collapses them once tuned.
+  function initSubGroups(){
+    const groups = [...document.querySelectorAll('.sub-group')].map(sg => ({ sg, parent: sg.previousElementSibling }))
+      .filter(g => g.parent && g.parent.classList.contains('control-row'));
+    groups.forEach(g => {
+      g.wasActive = null;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'fx-collapse'; b.title = 'Show/hide sub-effects';
+      b.addEventListener('click', e => { e.stopPropagation(); g.collapsed = !g.collapsed; sync(); });
+      g.parent.appendChild(b); g.btn = b;
+    });
+    function sync(){
+      groups.forEach(g => {
+        const on = g.parent.classList.contains('row-active');
+        if(on && g.wasActive === false) g.collapsed = false;
+        g.wasActive = on;
+        g.sg.hidden = !on || !!g.collapsed;
+        g.btn.hidden = !on;
+        g.btn.textContent = g.collapsed ? '\u25B8' : '\u25BE';
+      });
+    }
+    new MutationObserver(sync).observe(document.body, { subtree:true, attributes:true, attributeFilter:['class'] });
+    sync();
+  }
+
   function syncRowClasses(){
     document.querySelectorAll('.item-toggle[data-target]').forEach(btn=>{
       const row = btn.closest('.control-row');
@@ -5037,6 +5067,7 @@
     });
     syncRowClasses();
     syncParentOff();
+    initSubGroups();
 
     // Toolbar
     $('btn-randomize').addEventListener('click', randomize);

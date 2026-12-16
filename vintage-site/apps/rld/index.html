@@ -1477,7 +1477,8 @@
     const groupTop = clamp(centerY-groupSpread/2, 0, Math.max(0, height-1-groupSpread));
 
     for(let t=0;t<bandCount;t++){
-      const bandHeight = Math.max(2, Math.round(baseBandHeight*(1+(Math.random()*2-1)*thicknessVariance)));
+      const thicknessVariation = (Math.random()*2-1)*thicknessVariance*0.75;
+      const bandHeight = Math.max(2, Math.round(baseBandHeight*(1+thicknessVariation)));
       const startY = clamp(Math.round(groupTop+t*spacing-bandHeight/2), 0, Math.max(0, height-bandHeight));
       const bandFactor = bandCount === 1 ? 1 : 1+((t/(bandCount-1))*2-1)*variance;
       const shiftPx = Math.round(width*(shiftPercent/100)*bandFactor);

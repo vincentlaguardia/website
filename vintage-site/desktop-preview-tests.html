@@ -64,22 +64,22 @@
       checkApp('desktop controls are enabled', !tools.hidden && panel.classList.contains('desktop-preview-navigation'));
       setZoom(100);
       const scrollTop = panel.scrollTop;
-      checkApp('scroll up zooms without scrolling', wheel(-100).defaultPrevented && +zoom.value > 100 && panel.scrollTop === scrollTop);
+      checkApp('two-finger up zooms in without scrolling', wheel(100).defaultPrevented && +zoom.value > 100 && panel.scrollTop === scrollTop);
       const before = +zoom.value;
-      wheel(100);
-      checkApp('scroll down zooms out', +zoom.value < before);
-      setZoom(100); wheel(-1, 1);
+      wheel(-100);
+      checkApp('two-finger down zooms out', +zoom.value < before);
+      setZoom(100); wheel(1, 1);
       checkApp('line-mode wheels zoom', +zoom.value > 100);
       setZoom(100); wheel(-10, 0, canvas, true);
       checkApp('trackpad pinch still zooms', +zoom.value > 100);
       setZoom(100);
-      for(let i = 0; i < 40; i++) wheel(-0.25);
-      checkApp('fine trackpad zoom accumulates fractional deltas', +zoom.value === 102);
       for(let i = 0; i < 40; i++) wheel(0.25);
+      checkApp('fine trackpad zoom accumulates fractional deltas', +zoom.value === 102);
+      for(let i = 0; i < 40; i++) wheel(-0.25);
       checkApp('fine trackpad zoom reverses without rounding drift', +zoom.value === 100);
-      wheel(-100000);
-      checkApp('zoom stops at maximum', zoom.value === zoom.max);
       wheel(100000);
+      checkApp('zoom stops at maximum', zoom.value === zoom.max);
+      wheel(-100000);
       checkApp('zoom stops at minimum', zoom.value === zoom.min);
       checkApp('view buttons do not capture wheel input', !wheel(100, 0, tools.querySelector('button')).defaultPrevented);
       drag();
@@ -88,19 +88,19 @@
       if(!density.classList.contains('active')) density.click();
       doc.getElementById('splat-rot-reset').click();
       doc.getElementById('splat-rot-h').value = 75;
-      drag();
-      checkApp('plain drag rotates with inverted pitch and unchanged horizontal direction',
+      drag({ shiftKey:true });
+      checkApp('Shift-drag rotates with inverted pitch and unchanged horizontal direction',
         +doc.getElementById('splat-rot-h').value === 20 && +doc.getElementById('splat-rot-v').value === 90 &&
         doc.querySelector('[data-target="splat-rot-h"]').classList.contains('active'));
       checkApp('rotation does not also pan', panIs(60, 30));
-      drag({ shiftKey:true });
-      checkApp('Shift-drag pans a point cloud without changing rotation',
+      drag();
+      checkApp('plain drag pans a point cloud without changing rotation',
         panIs(120, 60) && +doc.getElementById('splat-rot-h').value === 20 &&
         +doc.getElementById('splat-rot-v').value === 90);
       doc.getElementById('splat-rot-reset').click();
-      pointer('pointerdown', 400, 400);
-      for(let i = 1; i <= 30; i++) pointer('pointermove', 400 + i, 400 - i / 2);
-      pointer('pointerup', 430, 385);
+      pointer('pointerdown', 400, 400, { shiftKey:true });
+      for(let i = 1; i <= 30; i++) pointer('pointermove', 400 + i, 400 - i / 2, { shiftKey:true });
+      pointer('pointerup', 430, 385, { shiftKey:true });
       checkApp('slow rotation accumulates fractional motion in both directions',
         +doc.getElementById('splat-rot-h').value === 10 && +doc.getElementById('splat-rot-v').value === 5);
       density.click();
@@ -194,15 +194,19 @@
           +doc.getElementById('splat-rot-h').value === 0 && +doc.getElementById('splat-rot-v').value === 0);
         density.click();
         doc.getElementById('splat-rot-reset').click();
-        editDrag([0.4, 0.4], [0.6, 0.5]);
-        checkApp('plain drag over an editable photo rotates its point cloud',
+        editDrag([0.4, 0.4], [0.6, 0.5], { shiftKey:true });
+        checkApp('Shift-drag over an editable photo rotates its point cloud',
           +doc.getElementById('splat-rot-h').value > 0 && panIs(0, 0));
         const h = doc.getElementById('splat-rot-h').value, v = doc.getElementById('splat-rot-v').value;
-        const photoRect = canvas.getBoundingClientRect();
-        editDrag([0.4, 0.4], [0.6, 0.5], { shiftKey:true });
-        const [panX, panY] = canvas.style.translate.split(' ').map(parseFloat);
-        checkApp('Shift-drag over an editable photo pans instead of editing or rotating it',
-          Math.abs(panX - photoRect.width * 0.2) < 0.01 && Math.abs(panY - photoRect.height * 0.1) < 0.01 &&
+        density.click();
+        await settle();
+        const beforeCloudEdit = redBounds();
+        density.click();
+        editDrag([0.4, 0.4], [0.6, 0.5]);
+        density.click();
+        await settle();
+        checkApp('plain drag over a point-cloud photo still edits it without rotating or panning',
+          panIs(0, 0) && redBounds().left > beforeCloudEdit.left + 20 &&
           doc.getElementById('splat-rot-h').value === h && doc.getElementById('splat-rot-v').value === v);
         doc.getElementById('tab-combined').click();
         await settle();

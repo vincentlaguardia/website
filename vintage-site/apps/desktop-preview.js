@@ -6,7 +6,7 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
   const tools = document.createElement('div');
   tools.className = 'desktop-preview-tools';
   const hint = document.createElement('span');
-  hint.textContent = 'Scroll: zoom | Drag: rotate 3D / move | Shift + drag: pan';
+  hint.textContent = 'Two-finger up: zoom in | Drag: move | Shift + drag: rotate 3D';
   const reset = document.createElement('button');
   reset.type = 'button';
   reset.className = 'btn95';
@@ -50,7 +50,7 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
     e.stopImmediatePropagation();
     const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? panel.clientHeight : 1);
     if(zoom.value !== lastZoom) preciseZoom = +zoom.value;
-    applyZoom(preciseZoom * Math.exp(-pixels * (e.ctrlKey ? 0.01 : 0.002)));
+    applyZoom(preciseZoom * Math.exp(pixels * (e.ctrlKey ? -0.01 : 0.002)));
   }, { capture: true, passive: false });
   panel.addEventListener('pointerdown', e => {
     suppressClick = false;
@@ -67,7 +67,7 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
     drag.moved = true;
     suppressClick = true;
     drag.x = e.clientX; drag.y = e.clientY;
-    if(!e.shiftKey && canRotate()){
+    if(e.shiftKey && canRotate()){
       // Keep sub-step motion instead of losing it to the integer rotation sliders.
       drag.rotationX += dx; drag.rotationY += dy;
       const h = Math.trunc(drag.rotationX / 3), v = Math.trunc(drag.rotationY / 3);

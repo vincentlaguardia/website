@@ -1,6 +1,6 @@
 # Echo Trail
 
-A Windows 95-styled desktop app for applying retro image effects, all rendered client-side in a single HTML file. Drop in an image and layer topographic contours, dither, film grain, VHS scanlines, screen tear, vertical misalignment, motion echo, moire fingerprint texture, distortion glitches, and a text overlay — all with per-effect toggles and real-time preview.
+A Windows 95-styled desktop app for applying retro image effects, all rendered client-side. Drop in an image and layer topographic contours, dither, film grain, VHS scanlines, screen tear, vertical misalignment, motion echo, moire fingerprint texture, distortion glitches, and a text overlay — all with per-effect toggles and real-time preview.
 
 ## Running it
 
@@ -25,11 +25,11 @@ mobile. Desktop controls keep their original layout.
 Echo Trail and Record Label Designer share these controls on desktop layouts
 with a mouse or trackpad:
 
-- Scroll over the preview to zoom in or out (25-300%).
-- In **FX** mode with **Point Cloud** enabled, left-drag to rotate in 3D.
+- Scroll over the preview to zoom (25-300%): two-finger trackpad up zooms in,
+  down zooms out. Trackpad pinch keeps its usual zoom direction.
+- In **FX** mode with **Point Cloud** enabled, **Shift + left-drag** rotates in 3D.
   Vertical rotation (pitch) is inverted; horizontal rotation is unchanged.
-- Hold **Shift** while dragging to pan the view. Without a point cloud,
-  plain dragging also pans.
+- Plain dragging pans the view. Without a point cloud, Shift-drag also pans.
 - Use **Reset view** to recenter and restore the default zoom.
 
 Pan and zoom only change the preview, not exported image framing. Point-cloud
@@ -40,8 +40,8 @@ Mobile touch, pinch, and rotation gestures are unchanged.
 In Record Label Designer, plain dragging an imported jacket photo without Point
 Cloud keeps the existing image-layer move behavior. Its resize handles remain
 editable, including with Point Cloud enabled. These edits change exported artwork.
-With Point Cloud enabled, plain dragging the photo rotates the cloud; Shift-drag
-pans the view instead of editing the photo. Text and path editing keep their own
+With Point Cloud enabled, Shift-drag rotates the cloud instead of editing the
+photo; plain dragging and resize handles still edit the photo. Text and path editing keep their own
 drag controls.
 
 Serve `vintage-site/` and open `desktop-preview-tests.html` in a desktop browser
@@ -53,11 +53,20 @@ to run the navigation regression checks for both apps.
 - **Dither** — ordered (Bayer 4×4) dithering with adjustable levels and grayscale
 - **Film Grain** — smooth, continuous hash-noise grain (no blocky artifacts)
 - **Scanlines / VHS** — chroma aberration, tracking noise, vignette
-- **Screen Tear** — positioned horizontal tear bands with adjustable density, shift, and per-band shift variation
+- **Screen Tear** — positioned horizontal tear bands with adjustable density,
+  shift, per-band shift variation, asymmetry (band thickness and spacing), and
+  seam lineweight (0 removes seams). Off initially and after Reset, with the
+  strength preset to 25% for activation. Randomize enables it 20% of the time;
+  otherwise it is off.
 - **V-Misalign** — glitchy vertical band displacement with occasional channel splitting
 - **Motion Echo** — symmetric zoom-echo trail
 - **Moire** — warped contour-line fingerprint texture
 - **Dr. Pastrami mode** — cranks everything into glitchy, fluorescent chaos in one click (button label in the UI)
+
+Screen Tear rendering and randomization are shared with Record Label Designer
+in `../screen-tear.js`. Future apps should load that script rather than copy
+the renderer. Serve `vintage-site/` and open `screen-tear-tests.html` to check
+the shared effect and both apps' controls.
 
 ### New: Text Overlay
 

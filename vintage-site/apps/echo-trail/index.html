@@ -184,6 +184,10 @@
   #preview-canvas.text-dragging{ cursor:grabbing; }
   html.text-drag-lock, html.text-drag-lock body{ overflow:hidden !important; overscroll-behavior:none; }
   html.text-drag-lock #preview-canvas{ touch-action:none; }
+  .pc-pan{ display:none; position:absolute; z-index:5; margin:0; touch-action:none; opacity:.85; }
+  .pc-pan-x{ left:44px; bottom:6px; width:calc(100% - 88px) !important; height:28px !important; min-height:0 !important; }
+  .pc-pan-y{ left:6px; top:44px; bottom:44px; width:28px !important; height:calc(100% - 88px) !important; min-height:0 !important; writing-mode:vertical-lr; }
+  @media (max-width:768px), (hover:none) and (pointer:coarse){ .canvas-panel.pc-active .pc-pan{ display:block; } }
   .drop-hint{ position:absolute; color:#999; text-align:center; font-size:12px; pointer-events:none; line-height:1.6; }
   .canvas-panel.drag-over{ outline:2px dashed #1084d0; outline-offset:-6px; }
 
@@ -1657,13 +1661,14 @@
     })();
   }
 
+  const pcPanValue = id => { const el = document.getElementById(id); return el ? parseFloat(el.value) || 0 : 0; };
   // ---------- Point Cloud ----------
   // Turns the image into a rotatable 3D point cloud: a regular grid of points is
   // lifted into depth by luminance, rotated, perspective-projected, and drawn as
   // tiny hard-edged dots far-to-near over a black void. Points are jittered and
   // dark areas are sampled more sparsely, like a scanned cloud. Density sets the grid
   // spacing; every dot is 1px.
-  function applyPointCloud(data, width, height, density, rotH, rotV) {
+  function applyPointCloud(data, width, height, density, rotH, rotV, panX = 0, panY = 0) {
     if (density <= 0) return;
     const cell = Math.max(1.2, 10 - (density / 100) * 7.5);
     const yaw = rotH / 100 * Math.PI * 2, pitch = rotV / 100 * Math.PI * 2;
@@ -1767,6 +1772,10 @@
       if (s < 1 || tx || ty) {
         for (const p of pts) { p.x = cx + (p.x - cx) * s + tx; p.y = cy + (p.y - cy) * s + ty; }
       }
+    }
+    if (panX || panY) {
+      const ox = panX / 100 * width * 0.5, oy = panY / 100 * height * 0.5;
+      for (const p of pts) { p.x += ox; p.y += oy; }
     }
     pts.sort((a, b) => a.z - b.z);
     data.fill(0);
@@ -2424,6 +2433,7 @@
   // ---------- File and Layers dropdowns ----------
   function setEditMode(mode) {
     document.body.classList.toggle('mobile-text-mode', mode === 'text');
+    if(typeof syncPanelTouch === 'function') syncPanelTouch();
     $('mode-text-btn').classList.toggle('active', mode === 'text');
     $('mode-fx-btn').classList.toggle('active', mode === 'fx');
   }
@@ -3272,7 +3282,9 @@
       splat:{
         density: rowVal('splat-density'),
         rotH: rowVal('splat-rot-h'),
-        rotV: rowVal('splat-rot-v')
+        rotV: rowVal('splat-rot-v'),
+        panX: pcPanValue('splat-pan-x'),
+        panY: pcPanValue('splat-pan-y')
       },
       distort:{
         stretch: rowVal('fx-stretch'),
@@ -3450,7 +3462,7 @@
     applyMoire(data,w,h,opts.moire.amount,opts.moire.scale);
     // Vending Machine dot-grid overlay applied after all other effects.
     applyVendingMachine(data,w,h,opts.vm.amount,opts.vm.dotSize,opts.vm.spacing,opts.vm.glow,opts.vm.chroma);
-    applyPointCloud(data,w,h,opts.splat.density,opts.splat.rotH,opts.splat.rotV);
+    applyPointCloud(data,w,h,opts.splat.density,opts.splat.rotH,opts.splat.rotV,opts.splat.panX,opts.splat.panY);
     dctx.putImageData(imgData,0,0);
   }
 
@@ -4347,7 +4359,10 @@
   // While Point Cloud is on, the preview captures touches so pinching/rotating never scrolls the page.
   function syncPanelTouch(){
     const panel = $('canvas-panel');
-    if(panel) panel.style.touchAction = rowActive('splat-density') ? 'none' : 'pan-x pan-y';
+    if(!panel) return;
+    const text = document.body.classList.contains('mobile-text-mode');
+    panel.style.touchAction = (!text || rowActive('splat-density')) ? 'none' : 'pan-x pan-y';
+    panel.classList.toggle('pc-active', rowActive('splat-density'));
   }
   function initPinchZoom(){
     const panel = $('canvas-panel'), z = $('zoom-slider');
@@ -4356,9 +4371,20 @@
     syncPanelTouch();
     panel.addEventListener('touchmove', e => { if(e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
     const pts = new Map();
-    // Two fingers down = zoom mode. Once one lifts, the finger left down rotates the 3D point cloud
-    // (no zoom) until a second finger touches again.
-    let mode = 'none', startDist = 0, startZoom = 0, lastPt = null;
+    // One finger drags: rotates the 3D point cloud, or pans the preview otherwise. Two fingers pinch-zoom;
+    // once one lifts, the remaining finger drags again.
+    let mode = 'none', startDist = 0, startZoom = 0;
+    const pan = { x: 0, y: 0 };
+    const mkPan = (id, label, cls) => {
+      const el = document.createElement('input');
+      el.type = 'range'; el.id = id; el.min = -100; el.max = 100; el.value = 0;
+      el.className = 'pc-pan ' + cls; el.setAttribute('aria-label', label);
+      el.addEventListener('input', scheduleRender);
+      el.addEventListener('dblclick', () => { el.value = 0; scheduleRender(); });
+      panel.append(el);
+    };
+    mkPan('splat-pan-y', 'Move model vertically', 'pc-pan-y');
+    mkPan('splat-pan-x', 'Move model horizontally', 'pc-pan-x');
     const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
     const rotate = (id, d) => {
       const sl = $(id);
@@ -4367,8 +4393,10 @@
       sl.dispatchEvent(new Event('input', { bubbles: true }));
     };
     panel.addEventListener('pointerdown', e => {
-      if(e.pointerType !== 'touch') return;
+      if(e.pointerType !== 'touch' || e.target.closest('.pc-pan')) return;
+      if(document.body.classList.contains('mobile-text-mode') && !rowActive('splat-density')) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if(pts.size === 1) mode = 'drag';
       if(pts.size === 2){ mode = 'zoom'; startDist = dist() || 1; startZoom = parseFloat(z.value); }
     }, true);
     panel.addEventListener('pointermove', e => {
@@ -4379,7 +4407,10 @@
       e.stopImmediatePropagation();
       if(mode === 'zoom'){
         if(pts.size === 2) apply(startZoom * dist() / startDist);
-      } else if(mode === 'rotate' && rowActive('splat-density')){
+      } else if(mode === 'drag' && !rowActive('splat-density')){
+        pan.x += dx; pan.y += dy;
+        previewCanvas.style.translate = pan.x + 'px ' + pan.y + 'px';
+      } else if(mode === 'drag'){
         // 300px of drag = one full turn
         const k = 100 / 300;
         if(dx) rotate('splat-rot-h', dx * k);
@@ -4388,7 +4419,7 @@
     }, true);
     const end = e => {
       if(!pts.delete(e.pointerId)) return;
-      if(pts.size === 1 && mode === 'zoom') mode = 'rotate';
+      if(pts.size === 1 && mode === 'zoom') mode = 'drag';
       else if(pts.size === 0) mode = 'none';
     };
     panel.addEventListener('pointerup', end, true);
@@ -4463,6 +4494,7 @@
     $('splat-density').value=60;              setRowActive('splat-density', false);
     $('splat-rot-h').value=0;                 setRowActive('splat-rot-h', false);
     $('splat-rot-v').value=0;                 setRowActive('splat-rot-v', false);
+    ['splat-pan-x','splat-pan-y'].forEach(id => { if($(id)) $(id).value = 0; });
 
     $('fx-stretch').value=50;                 setRowActive('fx-stretch', false);
     $('fx-warp').value=50;                    setRowActive('fx-warp', false);
@@ -4666,6 +4698,7 @@
     // Toolbar
     $('btn-randomize').addEventListener('click', randomize);
     $('splat-rot-reset').addEventListener('click', () => {
+      ['splat-pan-x', 'splat-pan-y'].forEach(id => { $(id).value = 0; });
       ['splat-rot-h', 'splat-rot-v'].forEach(id => {
         $(id).value = 0;
         $(id + '-val').textContent = '0';

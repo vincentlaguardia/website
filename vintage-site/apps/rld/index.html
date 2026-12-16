@@ -658,6 +658,24 @@
               <option value="mono">Mono Lines</option>
             </select>
           </div>
+          <div class="control-row" style="--row-color:#1E88C8;">
+            <button type="button" class="item-toggle" data-target="technochrome" id="technochrome-toggle">Techno</button>
+          </div>
+          <div class="sub-group" style="--group-color:#2AA7D8;">
+          <div class="control-row row-active tc-row" style="--row-color:#2AA7D8;">
+            <label style="width:80px;flex-shrink:0;font-size:11px;">Techno A</label>
+            <input type="range" id="tc-a" min="0" max="100" value="60">
+            <span id="tc-a-val">60</span>
+          </div>
+          <div class="control-row row-active tc-row" style="--row-color:#D8449C;">
+            <label style="width:80px;flex-shrink:0;font-size:11px;">Techno B</label>
+            <input type="range" id="tc-b" min="0" max="180" value="20">
+            <span id="tc-b-val">20</span>
+          </div>
+          </div>
+          <div class="control-row" style="--row-color:#3A7A4A;">
+            <button type="button" class="item-toggle" data-target="infrared" id="infrared-toggle">Infrared</button>
+          </div>
           <div class="control-row topo-setting" style="--row-color:#8C4DCB;">
             <button type="button" class="item-toggle" data-target="topo-strength" data-off="0">Strength</button>
             <input type="range" id="topo-strength" min="0" max="100" value="75">
@@ -912,24 +930,6 @@
             <button type="button" class="item-toggle" data-target="scan-vmisalign" data-off="0">V-Misalign</button>
             <input type="range" id="scan-vmisalign" min="0" max="100" value="55">
             <span id="scan-vmisalign-val">55</span>
-          </div>
-          <div class="control-row" style="--row-color:#1E88C8;">
-            <button type="button" class="item-toggle" data-target="technochrome" id="technochrome-toggle">Techno</button>
-          </div>
-          <div class="sub-group" style="--group-color:#2AA7D8;">
-          <div class="control-row row-active tc-row" style="--row-color:#2AA7D8;">
-            <label style="width:80px;flex-shrink:0;font-size:11px;">Techno A</label>
-            <input type="range" id="tc-a" min="0" max="100" value="60">
-            <span id="tc-a-val">60</span>
-          </div>
-          <div class="control-row row-active tc-row" style="--row-color:#D8449C;">
-            <label style="width:80px;flex-shrink:0;font-size:11px;">Techno B</label>
-            <input type="range" id="tc-b" min="0" max="180" value="20">
-            <span id="tc-b-val">20</span>
-          </div>
-          </div>
-          <div class="control-row" style="--row-color:#3A7A4A;">
-            <button type="button" class="item-toggle" data-target="infrared" id="infrared-toggle">Infrared</button>
           </div>
           </div>
         </div>

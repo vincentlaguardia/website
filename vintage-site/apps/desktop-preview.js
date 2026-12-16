@@ -6,7 +6,7 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
   const tools = document.createElement('div');
   tools.className = 'desktop-preview-tools';
   const hint = document.createElement('span');
-  hint.textContent = 'Scroll: zoom | Drag: move | Shift + drag: rotate 3D';
+  hint.textContent = 'Scroll: zoom | Drag: rotate 3D / move | Shift + drag: pan';
   const reset = document.createElement('button');
   reset.type = 'button';
   reset.className = 'btn95';
@@ -67,12 +67,12 @@ function initDesktopPreviewNavigation({ panel, canvas, zoom, setZoom, canPan, ca
     drag.moved = true;
     suppressClick = true;
     drag.x = e.clientX; drag.y = e.clientY;
-    if(e.shiftKey && canRotate()){
+    if(!e.shiftKey && canRotate()){
       // Keep sub-step motion instead of losing it to the integer rotation sliders.
       drag.rotationX += dx; drag.rotationY += dy;
       const h = Math.trunc(drag.rotationX / 3), v = Math.trunc(drag.rotationY / 3);
       drag.rotationX -= h * 3; drag.rotationY -= v * 3;
-      if(h || v) rotate(h, v);
+      if(h || v) rotate(h, -v);
     } else { pan.x += dx; pan.y += dy; paintPan(); }
     e.preventDefault();
     e.stopImmediatePropagation();

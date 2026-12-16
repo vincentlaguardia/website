@@ -5784,10 +5784,12 @@
       panel: $('canvas-panel'), canvas: previewCanvas, zoom: $('zoom-slider'), setZoom,
       canPan: e => {
         if(followDrawing || document.body.classList.contains('mobile-text-mode')) return false;
-        if(e.shiftKey && rowActive('splat-density')) return true;
+        if(e.shiftKey) return true;
         if(e.target !== previewCanvas || onboardingActive) return true;
         const p = clientToPreviewCoords(e.clientX, e.clientY);
-        return !imageEditHit(p) && !(p && getTextLayoutHit(p.x, p.y));
+        const hit = imageEditHit(p);
+        if(rowActive('splat-density')) return hit?.mode !== 'resize';
+        return !hit && !(p && getTextLayoutHit(p.x, p.y));
       },
       canRotate: () => rowActive('splat-density'),
       rotate: (h, v) => {

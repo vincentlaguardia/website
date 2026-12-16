@@ -118,6 +118,8 @@
     min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
   }
   html[data-mobile-app="echo-trail"] .sub-group { display: contents; }
+  html[data-mobile-app="echo-trail"] .controls-panel .sub-group > .control-row { margin-left: 16px; }
+  html[data-mobile-app="echo-trail"] .controls-panel .sub-group .sub-group > .control-row { margin-left: 32px; }
   html[data-mobile-app="echo-trail"] .text-settings-col { display: none; }
   html[data-mobile-app="echo-trail"] body.mobile-text-mode .controls-col:not(.text-settings-col) { display: none; }
   html[data-mobile-app="echo-trail"] body.mobile-text-mode .text-settings-col { display: block; }

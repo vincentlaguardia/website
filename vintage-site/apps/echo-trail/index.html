@@ -1105,11 +1105,12 @@
   // lightness move) is worked out from a lightly blurred copy so JPEG/compression blocks and noise are not
   // amplified, then applied as a delta to each original pixel, keeping its fine detail.
   // Dark/saturated areas head toward extreme neon and light areas toward soft pastel in saturation only (lightness is
-  // left alone so A never reads as brightness); A sets how far,
-  // B rotates hues by an amount that depends on the area's own hue.
+  // left alone so the sliders never read as brightness). A controls mid/high tones, B controls the lows.
   function applyTechnochrome(data, w, h, aVal, bVal){
-    const t = Math.max(0, Math.min(100, aVal)) / 100;
-    const hueSkew = Math.max(0, Math.min(180, bVal)) * 0.5;
+    // A drives the mid and high tones, B drives the low (shadow) tones; each slider scales both the saturation push
+    // and the hue rotation inside its own tonal range, blended smoothly across the boundary.
+    const tA = Math.max(0, Math.min(100, aVal)) / 100, tB = Math.max(0, Math.min(180, bVal)) / 180;
+    const hueA = tA * 90, hueB = Math.max(0, Math.min(180, bVal)) * 0.5;
     const smooth = (e0, e1, v) => { const u = Math.min(1, Math.max(0, (v - e0) / (e1 - e0))); return u * u * (3 - 2 * u); };
     const hue2 = (p, q, tt) => {
       tt = (tt + 1) % 1;
@@ -1153,6 +1154,8 @@
       const [bh, bs, bl] = toHSL(cur[p*3] / 255, cur[p*3+1] / 255, cur[p*3+2] / 255);
       const pastel = smooth(0.45, 0.7, bl);
       const sw = Math.min(1, bs * 4);
+      const low = 1 - smooth(0.2, 0.55, bl);
+      const t = tA + (tB - tA) * low, hueSkew = hueA + (hueB - hueA) * low;
       const tSat = (0.92 + 0.08 * bs) + ((0.5 + 0.3 * bs) - (0.92 + 0.08 * bs)) * pastel;
       const dHue = sw * hueSkew * Math.sin(bh * Math.PI / 90);
       const newS = Math.max(0, Math.min(1, bs + (tSat - bs) * t * sw));

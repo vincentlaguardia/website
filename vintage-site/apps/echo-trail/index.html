@@ -184,7 +184,7 @@
   #preview-canvas.text-dragging{ cursor:grabbing; }
   html.text-drag-lock, html.text-drag-lock body{ overflow:hidden !important; overscroll-behavior:none; }
   html.text-drag-lock #preview-canvas{ touch-action:none; }
-  .pc-pan, .pc-reset{ --pc-color:#35B6A0; --pc-opacity:.5; opacity:var(--pc-opacity); }
+  .pc-pan, .pc-reset{ --pc-color:var(--scheme-color,#9868c0); --pc-opacity:.5; opacity:var(--pc-opacity); }
   .pc-pan{ display:none; position:absolute; z-index:5; margin:0; touch-action:none; }
   input[type=range].pc-pan::-webkit-slider-runnable-track{ background:var(--pc-color); }
   input[type=range].pc-pan::-moz-range-track{ background:var(--pc-color); }
@@ -4417,6 +4417,15 @@
     panel.classList.toggle('pc-active', rowActive('splat-density'));
   }
   let resetPointCloudView = () => {};
+  // Follows the desktop's Palette (color scheme) choice, including live changes made while this app is open.
+  function syncSchemeColor(){
+    let hex = null;
+    try { hex = localStorage.getItem('site-scheme-hex'); } catch(e) {}
+    document.documentElement.style.setProperty('--scheme-color', /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#9868c0');
+  }
+  syncSchemeColor();
+  window.addEventListener('storage', e => { if(!e.key || e.key === 'site-scheme-hex') syncSchemeColor(); });
+  window.addEventListener('focus', syncSchemeColor);
   function initPinchZoom(){
     const panel = $('canvas-panel'), z = $('zoom-slider');
     const apply = v => { v = Math.round(Math.max(+z.min, Math.min(+z.max, v))); if(String(v) !== z.value){ z.value = v; setZoom(v); } };

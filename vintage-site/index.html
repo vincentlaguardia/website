@@ -1237,7 +1237,7 @@ function getDesktopIconSize(item) {
 const items = {
   // Content-synced root folders are no longer hardcoded here; they are
   // populated at startup by loadDesktopRootsFromManifest() from content/desktop/manifest.json.
-  desktop:      { type: 'folder', name: 'desktop',        iconType: 'folder',  children: ['mycomputershortcut', 'ieshortcut', 'solitaireshortcut', 'paintshortcut', 'chromashortcut', 'echotrailshortcut', 'rldshortcut'], modified: '2026-07-10' },
+  desktop:      { type: 'folder', name: 'desktop',        iconType: 'folder',  children: ['mycomputershortcut', 'ieshortcut', 'paintshortcut', 'chromashortcut', 'echotrailshortcut', 'rldshortcut'], modified: '2026-07-10' },
 
   documents:    { type: 'folder', name: 'Documents',      iconType: 'document', children: ['readme'], modified: '2026-05-14' },
   catscans:     { type: 'folder', name: 'cat scans',      iconType: 'folder',   syncFolder: 'content/desktop/catscans', children: [], modified: '2026-07-08' },
@@ -1308,6 +1308,7 @@ Object.keys(childrenOverrides).forEach(pid => {
   if (children) items[pid].children = children.slice();
   if (!Array.isArray(entry) && entry && entry.modified) items[pid].modified = entry.modified;
 });
+items.desktop.children = items.desktop.children.filter(id => id !== 'solitaireshortcut');
 const FOLDER_ICON_POS_KEY = 'site-folder-icon-positions';
 let folderIconPositions = {};
 try { folderIconPositions = JSON.parse(localStorage.getItem(FOLDER_ICON_POS_KEY) || '{}'); } catch (e) { folderIconPositions = {}; }
@@ -3849,7 +3850,7 @@ async function loadDesktopRootsFromManifest() {
     });
     // Always keep the core shortcuts pinned to the desktop even if a stale
     // localStorage children-override removed them.
-    const PINNED_SHORTCUTS = ['ieshortcut', 'solitaireshortcut', 'paintshortcut', 'chromashortcut', 'mycomputershortcut'];
+    const PINNED_SHORTCUTS = ['ieshortcut', 'paintshortcut', 'chromashortcut', 'mycomputershortcut'];
     const fixedSet = new Set(fixed);
     for (const id of PINNED_SHORTCUTS) {
       if (!fixedSet.has(id)) { fixed.unshift(id); fixedSet.add(id); }
@@ -8589,8 +8590,8 @@ async function openMediaPlayerWindow(trackId) {
 const DESKTOP_LEFT_GRID_JITTER = 0;
 const DESKTOP_DEFAULT_LAYOUT_SEED = 'desktop-default-v3';
 const INTERFACE_DESKTOP_SHORTCUT_ID = 'content__i_n_t_e_r_f_a_c_e_url';
-const DESKTOP_LEFT_REQUIRED_IDS = [INTERFACE_DESKTOP_SHORTCUT_ID, 'chromashortcut', 'solitaireshortcut', 'ieshortcut', 'paintshortcut', 'echotrailshortcut', 'rldshortcut'];
-const DESKTOP_LEFT_REQUIRED_LABELS = new Set(['applications', 'technochrome', 'solitaire', 'internet', 'internet explorer', 'paint']);
+const DESKTOP_LEFT_REQUIRED_IDS = [INTERFACE_DESKTOP_SHORTCUT_ID, 'chromashortcut', 'ieshortcut', 'paintshortcut', 'echotrailshortcut', 'rldshortcut'];
+const DESKTOP_LEFT_REQUIRED_LABELS = new Set(['applications', 'technochrome', 'internet', 'internet explorer', 'paint']);
 
 function hashString32(seed) {
   let h = 2166136261;

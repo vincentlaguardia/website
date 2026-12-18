@@ -3837,8 +3837,10 @@ async function loadDesktopRootsFromManifest() {
     const res = await fetch(toAssetUrl('content/desktop/manifest.json'), { cache: 'no-store' });
     if (!res.ok) throw new Error('manifest fetch failed: ' + res.status);
     const entries = await res.json();
+    const hiddenDesktopFolder = 'interface';
     // Keep any fixed (non-content-synced) items already in desktop.children
     const fixed = items.desktop.children.filter(id => {
+      if (id === hiddenDesktopFolder) return false;
       const item = items[id];
       if (!item) return true;
       if (item.syncFolder && item.syncFolder.startsWith('content/')) return false;
@@ -3853,7 +3855,7 @@ async function loadDesktopRootsFromManifest() {
       if (!fixedSet.has(id)) { fixed.unshift(id); fixedSet.add(id); }
     }
     const contentIds = entries
-      .filter(e => e.type === 'folder')
+      .filter(e => e.type === 'folder' && e.name !== hiddenDesktopFolder)
       .map(e => {
         const expectedSync = 'content/desktop/' + e.name;
         if (items[e.name]) {

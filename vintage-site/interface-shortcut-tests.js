@@ -50,9 +50,15 @@ vm.runInContext(scripts, state);
   assert.equal(folderShortcut.url, expected);
   assert.equal(folderShortcut.action, 'browser-url');
 
+  state.items.interface = {
+    type: 'folder', name: 'I.N.T.E.R.F.A.C.E.', syncFolder: 'content/desktop/interface'
+  };
+  state.items.desktop.children = ['interface'];
   await state.loadDesktopRootsFromManifest();
   const id = 'content__' + state.slugifyPath(name);
   const shortcut = state.items[id];
+  assert(!state.items.desktop.children.includes('interface'), 'Desktop omits the Interface folder');
+  assert(state.items.desktop.children.includes('catscans'), 'Other desktop folders remain visible');
   assert(state.items.desktop.children.includes(id), 'Desktop contains the shortcut');
   assert.equal(shortcut.url, expected);
   assert.equal(shortcut.action, folderShortcut.action);
@@ -61,8 +67,9 @@ vm.runInContext(scripts, state);
   assert(state.getIcon(shortcut, 96).includes(folderShortcut.thumb), 'Desktop uses the original thumbnail');
   assert(calls.includes('content/desktop/' + name), 'Desktop reads the shortcut file');
 
-  state.items.desktop.children = [];
+  state.items.desktop.children = ['interface'];
   await state.loadDesktopRootsFromManifest();
+  assert(!state.items.desktop.children.includes('interface'), 'Existing desktop overrides do not restore the folder');
   assert(state.items.desktop.children.includes(id), 'Existing desktop overrides receive the new shortcut');
   state.trashItems.push({ id, parentId: 'desktop' });
   state.items.desktop.children = state.items.desktop.children.filter(child => child !== id);

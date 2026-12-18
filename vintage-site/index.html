@@ -2219,6 +2219,15 @@ function ieLandingUrl() {
   return WINNER_PAGE_URL;
 }
 
+// On mobile the in-page browser shows only a tiny icon for PDFs, so open the file directly.
+function openBrowserUrlItem(url) {
+  if (window.matchMedia('(max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse)').matches) {
+    window.open(url, '_blank', 'noopener');
+  } else {
+    openBrowserWindow(url);
+  }
+}
+
 function openBrowserWindow(landingUrlOverride) {
   const id = 'browser';
   if (openWindows[id]) {
@@ -3464,7 +3473,7 @@ function openChildItem(childId, child, parentId) {
   else if (child.type === 'shortcut' && child.action === 'rld') openRldWindow();
   else if (child.type === 'shortcut' && child.action === 'colormixer95') openColorMixer95Window();
   else if (child.type === 'shortcut' && child.action === 'mycomputer') openMyComputerWindow();
-  else if (child.type === 'shortcut' && child.action === 'browser-url' && child.url) openBrowserWindow(child.url);
+  else if (child.type === 'shortcut' && child.action === 'browser-url' && child.url) openBrowserUrlItem(child.url);
   else if (child.type === 'shortcut' && child.action === 'external' && child.url) window.open(child.url, '_blank', 'noopener');
   else if (child.type === 'picture') openPictureWindow(childId, parentId);
   else if (child.type === 'folder' && child.syncFolder) openSyncFolder(childId);
@@ -5182,7 +5191,7 @@ document.addEventListener('keydown', e => {
   }
   if (item.type === 'shortcut' && item.action === 'browser-url' && item.url) {
     e.preventDefault();
-    openBrowserWindow(item.url);
+    openBrowserUrlItem(item.url);
     return;
   }
   if (item.type === 'shortcut' && item.action === 'external' && item.url) {

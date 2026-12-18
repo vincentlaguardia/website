@@ -5989,11 +5989,11 @@
   }
 
   function renderOutputCanvas(){
-    if(docMode === 'combined') return combinedCanvas.width ? combinedCanvas : null;
     if(!originalCanvas.width || !originalCanvas.height){
       alert('Load an image first.');
       return null;
     }
+    if(docMode === 'combined') return renderFlatExports().both;
     const temp = document.createElement('canvas');
     if(docMode === 'label') renderLabelStack(originalCanvas, temp, EXPORT_SIZE);
     else renderJacketStack(originalCanvas, temp);
@@ -6113,6 +6113,14 @@
     return { jacket, both };
   }
 
+  function renderFlatExports(){
+    const unified = renderBothSurface(originalCanvas);
+    const sleeve = document.createElement('canvas'), label = document.createElement('canvas');
+    renderJacketStack(originalCanvas, sleeve, unified);
+    renderLabelStack(originalCanvas, label, undefined, unified);
+    return composeFlatExports({ sleeve, label });
+  }
+
   // Export always produces the label, the jacket (with its hole) and the jacket over the label, whatever tab is open.
   function renderAllExports(){
     const start = docMode;
@@ -6122,11 +6130,7 @@
     if(lab) out.push({ name: 'label', canvas: lab });
     switchDoc('combined');
     // Export from the artwork, never the interactive Both preview.
-    const unified = renderBothSurface(originalCanvas);
-    const sleeve = document.createElement('canvas'), label = document.createElement('canvas');
-    renderJacketStack(originalCanvas, sleeve, unified);
-    renderLabelStack(originalCanvas, label, undefined, unified);
-    const f = composeFlatExports({ sleeve, label });
+    const f = renderFlatExports();
     out.push({ name: 'jacket', canvas: f.jacket }, { name: 'both', canvas: f.both });
     switchDoc(start);
     exportLook = null;

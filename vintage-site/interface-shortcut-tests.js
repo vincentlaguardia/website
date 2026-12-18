@@ -71,6 +71,7 @@ vm.runInContext(scripts, state);
   await state.loadDesktopRootsFromManifest();
   assert(!state.items.desktop.children.includes('interface'), 'Existing desktop overrides do not restore the folder');
   assert(state.items.desktop.children.includes(id), 'Existing desktop overrides receive the new shortcut');
+  assert(!state.items.desktop.children.includes('solitaireshortcut'), 'Solitaire is not repinned to the desktop');
   state.trashItems.push({ id, parentId: 'desktop' });
   state.items.desktop.children = state.items.desktop.children.filter(child => child !== id);
   await state.loadDesktopRootsFromManifest();

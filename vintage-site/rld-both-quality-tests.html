@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>RLD Both Preview Quality Tests</title>
+<style>
+  body { font-family:monospace; }
+  .pass { color:green; } .fail { color:red; }
+  iframe { display:block; width:1200px; height:900px; border:0; }
+</style>
+</head>
+<body>
+<h1>RLD Both Preview Quality Tests</h1>
+<div id="results"></div>
+<div id="summary">Running...</div>
+<script>
+(async () => {
+  let passed = 0, failed = 0;
+  const settle = () => new Promise(resolve => setTimeout(resolve, 600));
+  function check(name, condition){
+    const row = document.createElement('div');
+    row.className = condition ? 'pass' : 'fail';
+    row.textContent = (condition ? 'PASS ' : 'FAIL ') + name;
+    document.getElementById('results').append(row);
+    if(condition) passed++; else failed++;
+  }
+  let frame;
+  try{
+    frame = document.createElement('iframe');
+    frame.src = 'apps/rld/';
+    await new Promise((resolve, reject) => {
+      frame.onload = resolve; frame.onerror = reject; document.body.append(frame);
+    });
+    await settle();
+    const win = frame.contentWindow, doc = frame.contentDocument;
+    const artwork = doc.createElement('canvas');
+    artwork.width = artwork.height = 2500;
+    const art = artwork.getContext('2d');
+    art.fillStyle = '#fff'; art.fillRect(0, 0, 2500, 2500);
+    art.fillStyle = '#000';
+    for(let x = 0; x < 2500; x += 6) art.fillRect(x, 0, 3, 2500);
+    const blob = await new Promise(resolve => artwork.toBlob(resolve, 'image/png'));
+    const transfer = new win.DataTransfer();
+    transfer.items.add(new win.File([blob], 'detail.png', { type:'image/png' }));
+    const input = doc.getElementById('file-input');
+    input.files = transfer.files;
+    input.dispatchEvent(new win.Event('change', { bubbles:true }));
+    await settle();
+    doc.getElementById('fd-off').click();
+    await settle();
+    const proto = win.CanvasRenderingContext2D.prototype, drawImage = proto.drawImage;
+    const sample = (surface, x, y, width) => {
+      const cv = doc.createElement('canvas');
+      cv.width = 500; cv.height = 1;
+      const ctx = cv.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      drawImage.call(ctx, surface, x, y, width, 1, 0, 0, 500, 1);
+      return ctx.getImageData(0, 0, 500, 1).data;
+    };
+    const referenceWidth = Math.round(2500 * 4 / 12.375);
+    const reference = sample(artwork, (2500 - referenceWidth) / 2, 1250, referenceWidth);
+    const crops = [];
+    proto.drawImage = function(...args){
+      if(args.length === 9 && args[0] instanceof win.HTMLCanvasElement &&
+         Math.abs(args[3] / args[0].width - 4 / 12.375) < 0.004){
+        const surface = args[0];
+        const pixels = sample(surface, args[1], Math.floor(args[2] + args[4] / 2), args[3]);
+        let error = Infinity;
+        for(let shift = -3; shift <= 3; shift++){
+          let sum = 0;
+          for(let x = 3; x < 497; x++) sum += (pixels[x * 4] - reference[(x + shift) * 4]) ** 2;
+          error = Math.min(error, sum / 494);
+        }
+        crops.push({ source:surface.width, size:this.canvas.width, smoothing:this.imageSmoothingEnabled,
+          error });
+      }
+      return drawImage.apply(this, args);
+    };
+    const slider = doc.getElementById('zoom-slider');
+    const setZoom = async value => {
+      crops.length = 0;
+      slider.value = value;
+      doc.getElementById('preview-canvas').dispatchEvent(new win.WheelEvent('wheel', {
+        bubbles:true, cancelable:true, deltaY:0
+      }));
+      await settle();
+      return crops.slice();
+    };
+    doc.getElementById('tab-combined').click();
+    await settle();
+    let c = await setZoom(90);
+    const normalError = c.find(item => item.source === 700)?.error;
+    check('Normal zoom retains a lightweight 700px Both preview',
+      c.some(item => item.source === 700 && item.size === Math.round(700 * 4 / 12.375)));
+    c = await setZoom(200);
+    check('Zooming renders the Both surface and label from more source detail',
+      c.some(item => item.source >= 1400 && item.size >= 450));
+    c = await setZoom(300);
+    check('Maximum zoom uses the bounded 1600px surface rather than stretching the 700px preview',
+      c.some(item => item.source === 1600 && item.size === Math.round(1600 * 4 / 12.375)));
+    check('Zoomed label preserves fine artwork more accurately (' + normalError?.toFixed(1) + ' to ' +
+      c.find(item => item.source === 1600)?.error.toFixed(1) + ')',
+      c.some(item => item.source === 1600 && item.error < normalError * 0.9));
+    check('Ordinary image resampling remains smooth', c.every(item => item.smoothing));
+    doc.getElementById('slide-slider').value = 100;
+    doc.getElementById('slide-slider').dispatchEvent(new win.Event('input', { bubbles:true }));
+    await settle();
+    check('Zoomed Both mode still renders when the record slides out',
+      doc.getElementById('preview-canvas').width > 0 && doc.getElementById('tab-combined').classList.contains('active'));
+    c = await setZoom(90);
+    check('Zooming back out restores the lightweight preview',
+      c.some(item => item.source === 700));
+    proto.drawImage = drawImage;
+  } catch(err){
+    check(err.stack || err.message, false);
+  } finally{
+    frame?.remove();
+  }
+  document.getElementById('summary').textContent = passed + ' passed, ' + failed + ' failed';
+})();
+</script>
+</body>
+</html>

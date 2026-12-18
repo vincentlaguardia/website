@@ -2221,6 +2221,7 @@ function ieLandingUrl() {
 function openBrowserWindow(landingUrlOverride) {
   const id = 'browser';
   if (openWindows[id]) {
+    if (landingUrlOverride) openWindows[id].navigate(landingUrlOverride);
     if (openWindows[id].minimized) toggleMinimize(id);
     else bringToFront(id);
     return;
@@ -2399,6 +2400,7 @@ function openBrowserWindow(landingUrlOverride) {
       }
       updateNavButtons();
     }
+    openWindows[id].navigate = navigate;
 
     backBtn.addEventListener('click', () => {
       if (historyIndex > 0) { historyIndex--; navigate(history[historyIndex], true); }
@@ -8584,7 +8586,8 @@ async function openMediaPlayerWindow(trackId) {
 /* ---------- desktop icon ---------- */
 const DESKTOP_LEFT_GRID_JITTER = 0;
 const DESKTOP_DEFAULT_LAYOUT_SEED = 'desktop-default-v3';
-const DESKTOP_LEFT_REQUIRED_IDS = ['chromashortcut', 'solitaireshortcut', 'ieshortcut', 'paintshortcut', 'echotrailshortcut', 'rldshortcut'];
+const INTERFACE_DESKTOP_SHORTCUT_ID = 'content__i_n_t_e_r_f_a_c_e_url';
+const DESKTOP_LEFT_REQUIRED_IDS = [INTERFACE_DESKTOP_SHORTCUT_ID, 'chromashortcut', 'solitaireshortcut', 'ieshortcut', 'paintshortcut', 'echotrailshortcut', 'rldshortcut'];
 const DESKTOP_LEFT_REQUIRED_LABELS = new Set(['applications', 'technochrome', 'solitaire', 'internet', 'internet explorer', 'paint']);
 
 function hashString32(seed) {
@@ -9191,7 +9194,10 @@ function buildDesktopIcons() {
   wrap.appendChild(trashEl);
 
   // former "desktop" folder's contents, now placed directly on the desktop
-  items.desktop.children.forEach((itemId, index) => {
+  const desktopChildren = items.desktop.children.slice();
+  const interfaceIndex = desktopChildren.indexOf(INTERFACE_DESKTOP_SHORTCUT_ID);
+  if (interfaceIndex > 0) desktopChildren.unshift(desktopChildren.splice(interfaceIndex, 1)[0]);
+  desktopChildren.forEach((itemId, index) => {
     const item = items[itemId];
     if (!item) return;
     const el = document.createElement('div');
@@ -9201,7 +9207,14 @@ function buildDesktopIcons() {
     el.innerHTML = getIcon(item, getDesktopIconSize(item)) + '<div class="label"></div>';
     const desktopLabel = el.querySelector('.label');
     if (desktopLabel) desktopLabel.textContent = getItemDisplayName(itemId, item);
-    const savedPos = JSON.parse(localStorage.getItem('desktop-icon-pos-' + itemId) || 'null');
+    let savedPos = JSON.parse(localStorage.getItem('desktop-icon-pos-' + itemId) || 'null');
+    if (itemId === INTERFACE_DESKTOP_SHORTCUT_ID && savedPos) {
+      const bounds = desktopIconPlacementBounds(item);
+      savedPos = {
+        left: clampValue(savedPos.left, bounds.minLeft, bounds.maxLeft),
+        top: clampValue(savedPos.top, bounds.minTop, bounds.maxTop)
+      };
+    }
     const defaultPos = defaultLayout.byId[itemId] || desktopDefaultPosition(itemId, item, index + 1);
     el.style.left = (savedPos ? savedPos.left : defaultPos.left) + 'px';
     el.style.top = (savedPos ? savedPos.top : defaultPos.top) + 'px';

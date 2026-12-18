@@ -68,6 +68,65 @@ vm.runInContext(scripts, state);
   state.items.desktop.children = state.items.desktop.children.filter(child => child !== id);
   await state.loadDesktopRootsFromManifest();
   assert(!state.items.desktop.children.includes(id), 'A trashed desktop shortcut stays in the trash');
+
+  const layoutCode = section('const DESKTOP_LEFT_GRID_JITTER', '\nfunction desktopSlotPosition(');
+  const layout = {
+    items: { desktop: { children: ['mycomputershortcut', 'chromashortcut', id] },
+      mycomputershortcut: { type:'shortcut', name:'My Computer' },
+      chromashortcut: { type:'shortcut', name:'technochrome' },
+      [id]: shortcut },
+    window: { innerWidth: 1280, innerHeight: 900 }, IS_NESTED_PAGE: false,
+    DESKTOP_ICON_WIDTH: 190, DESKTOP_ICON_LABEL_HEIGHT: 56,
+    DESKTOP_ICON_MIN_MARGIN: 4, DESKTOP_TASKBAR_HEIGHT: 30, DESKTOP_TASKBAR_GAP: 4,
+    getDesktopIconSize: () => 96,
+    getItemDisplayName: (itemId, item) => item.name
+  };
+  vm.createContext(layout);
+  vm.runInContext(layoutCode, layout);
+  const positions = layout.buildChaoticDesktopDefaultLayout().byId;
+  assert(positions[id].left <= positions.chromashortcut.left, 'Interface shortcut is prioritized in the desktop grid');
+  assert(positions[id].top < 900 - 30 - 56, 'Interface shortcut is within the visible desktop');
+
+  const browserCode = section('function openBrowserWindow(', '\n/* ---------- context menu');
+  function element() {
+    return {
+      style: {}, classList: { toggle() {} }, listeners: {}, clientWidth: 600, clientHeight: 500,
+      appendChild() {}, querySelector: () => element(), querySelectorAll: () => [],
+      addEventListener(type, handler) { this.listeners[type] = handler; }
+    };
+  }
+  const nodes = {};
+  const browser = {
+    window: { innerWidth: 1280, innerHeight: 900, matchMedia: () => ({ matches:false }) },
+    location: { origin:'http://localhost' },
+    document: {
+      createElement: element,
+      getElementById: id => nodes[id] || (nodes[id] = element())
+    },
+    openWindows: {}, cascade: 0, console,
+    ieHomeUrl: () => 'https://example.com/',
+    ieLandingUrl: () => 'https://en.wikipedia.org/wiki/Example',
+    WINNER_PAGE_URL: 'data:image/gif;base64,abc', IE_SHORTCUT_ICON: '',
+    addTaskbarEntry() {}, bringToFront() {}, attachMaximizeHandlers() {}, makeDraggable() {},
+    imgIcon: () => '',
+    toggleMinimize(id) { browser.openWindows[id].minimized = !browser.openWindows[id].minimized; }
+  };
+  vm.createContext(browser);
+  vm.runInContext(browserCode, browser);
+  vm.runInContext(section('function openChildItem(', '\n/* ---------- content/ auto-sync folders'), browser);
+  browser.openBrowserWindow();
+  browser.openWindows.browser.minimized = true;
+  browser.openChildItem('folder-shortcut', folderShortcut, 'issues');
+  assert.equal(nodes['ie-frame'].src, expected, 'Existing browser navigates to the PDF');
+  assert.equal(nodes['ie-address'].value, expected, 'Browser address displays the PDF');
+  assert.equal(browser.openWindows.browser.minimized, false, 'Existing minimized browser is restored');
+  nodes['ie-back'].listeners.click();
+  assert.equal(nodes['ie-frame'].src, 'https://en.wikipedia.org/wiki/Example', 'Back returns to the previous page');
+  browser.openChildItem(id, shortcut, 'desktop');
+  assert.equal(nodes['ie-frame'].src, expected, 'Desktop shortcut opens the same PDF');
+  nodes['ie-back'].listeners.click();
+  browser.openBrowserWindow();
+  assert.equal(nodes['ie-frame'].src, 'https://en.wikipedia.org/wiki/Example', 'Opening browser without URL keeps its current page');
   console.log('Interface folder and desktop shortcut checks passed.');
 })().catch(error => {
   console.error(error);

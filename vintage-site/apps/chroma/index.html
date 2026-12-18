@@ -1020,7 +1020,8 @@
     return { r:linearSrgb(rl), g:linearSrgb(gl), b:linearSrgb(bl) };
   }
   const DOWNLOAD_REVOKE_TIMEOUT = 10000;
-  const EXPORT_JPEG_QUALITY = 0.92;
+  const EXPORT_JPEG_QUALITY = 1;
+  const EXPORT_SIZE = 2500;
   const MIN_ALPHA_THRESHOLD = 24;
   const DEFAULT_LIGHTNESS = 50;
   const DEFAULT_DOT_SIZE_MODE = 'medium';
@@ -1175,7 +1176,7 @@
   function promptForPhotoImport(){
     document.getElementById('cc-photo-import').click();
   }
-  function saveCanvasToVirtualDesktop(canvasEl){
+  function saveCanvasToVirtualDesktop(){
     if(window.self === window.top){
       alert('Save to Desktop is only available inside the virtual desktop.');
       return;
@@ -1186,12 +1187,14 @@
     let name = raw.trim() || defaultName;
     if(!/\.png$/i.test(name)) name = name.replace(/\.[a-zA-Z0-9]+$/, '') + '.png';
     try{
+      const canvasEl = renderExportCanvas();
       window.parent.postMessage({ type: 'chroma-save-to-desktop', name, dataUrl: canvasEl.toDataURL('image/png') }, window.location.origin);
     } catch(err){
       alertSaveFailure('chroma: virtual desktop save failed', err);
     }
   }
-  async function saveCanvasToDesktop(canvasEl){
+  async function saveCanvasToDesktop(){
+    const canvasEl = renderExportCanvas();
     const defaultName = 'technochrome-palette-' + timestampTag() + '.png';
     if(window.isSecureContext && typeof window.showSaveFilePicker === 'function'){
       try{
@@ -1389,12 +1392,12 @@
   document.querySelector('[data-action="save"]').addEventListener('click', e=>{
     e.stopPropagation();
     closeAllMenus();
-    saveCanvasToVirtualDesktop(canvas);
+    saveCanvasToVirtualDesktop();
   });
   document.querySelector('[data-action="save-as"]').addEventListener('click', e=>{
     e.stopPropagation();
     closeAllMenus();
-    saveCanvasToDesktop(canvas);
+    saveCanvasToDesktop();
   });
   const win = document.querySelector('.window');
   const winbody = document.querySelector('.window > .winbody');
@@ -1858,9 +1861,9 @@
     const ratio = (DOT_SIZE_CONFIG[dotSizeMode] || DOT_SIZE_CONFIG[DEFAULT_DOT_SIZE_MODE]).radiusRatio;
     return cellMin * ratio;
   }
-  function drawScene(){
-    const size = canvas.clientWidth;
+  function drawScene(target = ctx, size = canvas.clientWidth){
     if(size === 0) return;
+    const ctx = target;
     if(matchSatActive){ applyMatchSat(); syncMatchSatUI(); }
     syncPastramiButtonGradient();
     ctx.clearRect(0,0,size,size);
@@ -1882,6 +1885,12 @@
         ctx.fill();
       }
     });
+  }
+  function renderExportCanvas(){
+    const out = document.createElement('canvas');
+    out.width = out.height = EXPORT_SIZE;
+    drawScene(out.getContext('2d'), EXPORT_SIZE);
+    return out;
   }
   function closeStyleDropdown(){ styleDropdown.classList.remove('show'); }
   function closePaletteLimitDropdown(){ paletteLimitDropdown.classList.remove('show'); }

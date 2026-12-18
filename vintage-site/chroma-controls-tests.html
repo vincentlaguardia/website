@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Technochrome Controls Tests</title>
+<style>
+  body { font-family:monospace; }
+  .pass { color:green; } .fail { color:red; }
+  iframe { display:block; border:0; }
+</style>
+</head>
+<body>
+<h1>Technochrome Controls Tests</h1>
+<div id="results"></div>
+<div id="summary">Running...</div>
+<script>
+(async () => {
+  let passed = 0, failed = 0;
+  const settle = () => new Promise(resolve => setTimeout(resolve, 300));
+  function check(name, condition){
+    const row = document.createElement('div');
+    row.className = condition ? 'pass' : 'fail';
+    row.textContent = (condition ? 'PASS ' : 'FAIL ') + name;
+    document.getElementById('results').append(row);
+    if(condition) passed++; else failed++;
+  }
+  let frame;
+  try{
+    for(const [name, width, height] of [['desktop', 1200, 900], ['mobile', 390, 844], ['small mobile', 320, 568]]){
+      frame = document.createElement('iframe');
+      frame.style.width = width + 'px'; frame.style.height = height + 'px';
+      frame.src = 'apps/chroma/';
+      await new Promise((resolve, reject) => {
+        frame.onload = resolve; frame.onerror = reject; document.body.append(frame);
+      });
+      await settle();
+      const doc = frame.contentDocument, win = frame.contentWindow;
+      const get = id => doc.getElementById(id);
+      const visible = el => el.getClientRects().length > 0;
+      const btn = get('cc-palette-limit-btn'), menu = get('cc-palette-limit-dropdown');
+      const file = doc.querySelector('[data-menu="file"]'), fileMenu = get('dropdown-file');
+      check(name + ': Color Limit is in File, not the toolbar',
+        fileMenu.contains(btn) && !doc.querySelector('.ctrlbar').contains(btn) && !visible(btn));
+      file.click();
+      check(name + ': opening File reveals Color Limit', visible(btn));
+      btn.click(); await settle();
+      const bounds = menu.getBoundingClientRect();
+      check(name + ': submenu stays open inside viewport',
+        visible(menu) && fileMenu.classList.contains('show') && btn.getAttribute('aria-expanded') === 'true' &&
+        bounds.left >= 0 && bounds.top >= 0 && bounds.right <= width && bounds.bottom <= height);
+      const option = menu.querySelector('[data-limit="3"]');
+      option.dispatchEvent(new win.KeyboardEvent('keydown', { key:'Enter', bubbles:true }));
+      check(name + ': keyboard selection updates limit and closes File',
+        btn.textContent.includes('3') && option.classList.contains('active') &&
+        !fileMenu.classList.contains('show') && btn.getAttribute('aria-expanded') === 'false');
+      file.click(); btn.click(); btn.click();
+      check(name + ': submenu can be closed without closing File',
+        !menu.classList.contains('show') && fileMenu.classList.contains('show'));
+      doc.body.click();
+      check(name + ': outside click closes File', !fileMenu.classList.contains('show'));
+      const slider = get('cc-weird'), canvas = get('cc-canvas');
+      const before = canvas.toDataURL(), previous = slider.value;
+      slider.value = slider.max;
+      slider.dispatchEvent(new win.Event('input', { bubbles:true }));
+      check(name + ': Technochrome slider still changes the palette', canvas.toDataURL() !== before);
+      slider.value = previous;
+      slider.dispatchEvent(new win.Event('input', { bubbles:true }));
+      if(name === 'desktop'){
+        const ordered = ['pastrami-btn', 'cc-weird', 'cc-style-btn', 'cc-skew-btn', 'cc-focus-btn',
+          'cc-dots-color-btn', 'cc-hexbox', 'cc-reroll-hue'].map(id => get(id).getBoundingClientRect());
+        check('desktop: controls follow the requested order', ordered.every((r, i) =>
+          !i || r.top > ordered[i-1].top || (Math.abs(r.top - ordered[i-1].top) < 1 && r.left >= ordered[i-1].right)));
+        check('desktop: Shuffle and Chroma Match are removed', !visible(get('cc-shuffle')) && !visible(get('cc-match-source-btn')));
+        check('desktop: sliders and buttons share the same height',
+          ['pastrami-btn', 'cc-weird', 'cc-style-btn', 'cc-skew-btn', 'cc-hue', 'cc-sat'].every(id =>
+            Math.abs(get(id).getBoundingClientRect().height - 28) < 1));
+        check('desktop: slider label overlaps the interactive range',
+          slider.parentElement.querySelector('span').getBoundingClientRect().top < slider.getBoundingClientRect().bottom);
+        const toggle = get('pastrami-btn');
+        toggle.click();
+        check('desktop: switching Technochrome off hides its slider', !visible(slider));
+        toggle.click();
+        check('desktop: switching Technochrome on restores the slider value', visible(slider) && slider.value === previous);
+      } else {
+        const controls = doc.querySelector('.mobile-controls'), bar = doc.querySelector('.ctrlbar');
+        const range = get('cc-hue').getBoundingClientRect();
+        check(name + ': mobile controls keep their grid and full-height sliders',
+          win.getComputedStyle(controls).display === 'grid' && win.getComputedStyle(bar).display === 'contents' && range.height >= 40);
+        check(name + ': canvas remains before the controls',
+          canvas.getBoundingClientRect().bottom <= controls.getBoundingClientRect().top);
+      }
+      frame.remove(); frame = null;
+    }
+  } catch(err){
+    check(err.stack || err.message, false);
+  } finally{
+    frame?.remove();
+  }
+  document.getElementById('summary').textContent = passed + ' passed, ' + failed + ' failed';
+})();
+</script>
+</body>
+</html>

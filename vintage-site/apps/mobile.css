@@ -80,6 +80,11 @@
     max-height: 60dvh;
     overflow-y: auto;
   }
+  html[data-mobile-app="chroma"] #cc-palette-limit-dropdown {
+    position: fixed;
+    max-height: 60dvh;
+    overflow-y: auto;
+  }
   html[data-mobile-app="chroma"] .cc-copybox { min-height: 44px; display: flex; align-items: center; }
   html[data-mobile-app="chroma"] input[type="color"]:not(.color-swatch-wrap input) { width: 44px; height: 44px; }
   html[data-mobile-app="chroma"] .style-dropdown,

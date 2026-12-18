@@ -161,6 +161,12 @@
   }
   .style-dropdown.show{ display:block; }
   .style-dropdown .menu-option.active{ background:var(--navy); color:#fff; }
+  #cc-palette-limit-btn{
+    display:block; width:100%; border:0; background:transparent;
+    color:inherit; font:inherit; text-align:left;
+  }
+  #cc-palette-limit-btn:hover, #cc-palette-limit-btn[aria-expanded="true"]{ background:var(--navy); color:#fff; }
+  #cc-palette-limit-dropdown{ top:0; left:100%; margin:0; min-width:90px; }
   input[type=color]{
     width:38px; height:24px; padding:0; cursor:pointer;
     border:2px solid var(--shadow);
@@ -527,6 +533,31 @@
     pointer-events:none;
   }
   @media (min-width: 769px) and (min-height: 501px), (min-width: 1025px), (min-width: 769px) and (pointer: fine), (min-width: 769px) and (pointer: none) {
+    .ctrlbar{ gap:6px; padding:6px; }
+    .ctrlbar > #pastrami-btn{ order:1; }
+    .ctrlbar > .techno-sliders{ order:2; }
+    .ctrlbar > #mode-field{ order:3; }
+    .ctrlbar > .effect-controls{ display:contents; }
+    .skew-control{ order:4; }
+    .focus-control{ order:5; }
+    .dots-color-control{ order:6; }
+    .ctrlbar > .lastcolor-field{ order:7; }
+    .ctrlbar > #cc-reroll-hue{ order:8; }
+    .ctrlbar > .mobile-slider{ order:9; }
+    .ctrlbar > #cc-shuffle, .match-sat-control{ display:none; }
+    .ctrlbar .ctrl-btn, .ctrlbar .cc-copybox{ height:28px; padding:0 10px; }
+    .ctrlbar .field.mobile-slider{ position:relative; display:block; height:28px; width:110px; }
+    .ctrlbar .field.mobile-slider > span{ position:absolute; left:4px; bottom:4px; pointer-events:none; }
+    .ctrlbar .field.mobile-slider input[type=range]{
+      position:absolute; inset:0; width:100%; height:28px; margin:0;
+    }
+    .ctrlbar input[type=range]::-webkit-slider-runnable-track{ height:3px; margin-top:23px; }
+    .ctrlbar input[type=range]::-webkit-slider-thumb{ width:12px; height:21px; margin-top:-20px; }
+    .ctrlbar input[type=range]::-moz-range-track{ height:3px; background:transparent; }
+    .ctrlbar input[type=range]{
+      background:linear-gradient(var(--shadow), var(--shadow)) left bottom 2px / 100% 3px no-repeat;
+    }
+    .ctrlbar input[type=range]::-moz-range-thumb{ width:12px; height:21px; transform:translateY(-3px); }
     #cc-diary-add, #cc-lastswatch,
     #cc-match-sat, .match-sat-control > .color-swatch-wrap{ display:none; }
     .lastcolor-field{ max-width:100%; min-width:0; }
@@ -575,6 +606,21 @@
       <div class="menu-dropdown raised" id="dropdown-file">
         <div class="menu-option" data-action="import-photo">Import Photo...</div>
         <div class="menu-option" data-action="export-palette">Export Palette (.txt)...</div>
+        <div class="cc-style-wrap">
+          <button class="menu-option" id="cc-palette-limit-btn" type="button" aria-haspopup="menu" aria-expanded="false">Color Limit: Off &#9656;</button>
+          <div class="style-dropdown raised" id="cc-palette-limit-dropdown" role="menu">
+            <div class="menu-option active" data-limit="0" role="menuitem" tabindex="0">Off</div>
+            <div class="menu-option" data-limit="1" role="menuitem" tabindex="0">1</div>
+            <div class="menu-option" data-limit="2" role="menuitem" tabindex="0">2</div>
+            <div class="menu-option" data-limit="3" role="menuitem" tabindex="0">3</div>
+            <div class="menu-option" data-limit="4" role="menuitem" tabindex="0">4</div>
+            <div class="menu-option" data-limit="5" role="menuitem" tabindex="0">5</div>
+            <div class="menu-option" data-limit="6" role="menuitem" tabindex="0">6</div>
+            <div class="menu-option" data-limit="7" role="menuitem" tabindex="0">7</div>
+            <div class="menu-option" data-limit="8" role="menuitem" tabindex="0">8</div>
+            <div class="menu-option" data-limit="9" role="menuitem" tabindex="0">9</div>
+          </div>
+        </div>
         <div class="menu-sep"></div>
         <div class="menu-option" data-action="save">Save to Desktop...</div>
         <div class="menu-option" data-action="save-as">Save to Your IRL Desktop...</div>
@@ -594,28 +640,11 @@
     </div>
     <div class="mobile-controls" role="region" aria-label="Color controls" tabindex="0">
     <div class="ctrlbar sunken">
-      <div class="field">
-        <div class="cc-style-wrap">
-          <button class="ctrl-btn" id="cc-palette-limit-btn" type="button">Color Limit: Off &#9662;</button>
-          <div class="style-dropdown raised" id="cc-palette-limit-dropdown">
-            <div class="menu-option active" data-limit="0">Off</div>
-            <div class="menu-option" data-limit="1">1</div>
-            <div class="menu-option" data-limit="2">2</div>
-            <div class="menu-option" data-limit="3">3</div>
-            <div class="menu-option" data-limit="4">4</div>
-            <div class="menu-option" data-limit="5">5</div>
-            <div class="menu-option" data-limit="6">6</div>
-            <div class="menu-option" data-limit="7">7</div>
-            <div class="menu-option" data-limit="8">8</div>
-            <div class="menu-option" data-limit="9">9</div>
-          </div>
-        </div>
-      </div>
       <button class="ctrl-btn" id="cc-toggle-dots" style="display:none">Dots Off</button>
       <button class="ctrl-btn" id="cc-reroll-hue">&#127922; Reroll Hue</button>
       <button class="ctrl-btn" id="cc-shuffle" type="button" title="Shuffle swatch arrangement" aria-label="Shuffle swatch arrangement">Shuffle</button>
-      <div class="field mobile-slider">Hue <input type="range" id="cc-hue" min="0" max="360" value="205"></div>
-      <div class="field mobile-slider">Saturation <input type="range" id="cc-sat" min="0" max="150" value="100"></div>
+      <label class="field mobile-slider"><span>Hue</span> <input type="range" id="cc-hue" min="0" max="360" value="205"></label>
+      <label class="field mobile-slider"><span>Saturation</span> <input type="range" id="cc-sat" min="0" max="150" value="100"></label>
       <button class="ctrl-btn mobile-action" id="pastrami-btn" type="button" title="???" aria-pressed="false">Technochrome</button>
       <div class="field mobile-action" id="mode-field">
         <div class="cc-style-wrap">
@@ -1232,6 +1261,7 @@
     menuItems.forEach(m=>m.classList.remove('open'));
     document.getElementById('cc-style-dropdown').classList.remove('show');
     document.getElementById('cc-palette-limit-dropdown').classList.remove('show');
+    document.getElementById('cc-palette-limit-btn').setAttribute('aria-expanded', 'false');
     document.getElementById('cc-match-source-dropdown').classList.remove('show');
     document.getElementById('cc-match-source-btn').setAttribute('aria-expanded', 'false');
   }
@@ -1287,7 +1317,7 @@
       item.click();
     });
   }
-  [...menuItems, document.getElementById('menu-about'), ...document.querySelectorAll('#dropdown-diary .menu-option, #cc-match-source-dropdown .menu-option')].forEach(activateMenuItemWithKeyboard);
+  [...menuItems, document.getElementById('menu-about'), ...document.querySelectorAll('#dropdown-diary .menu-option, #cc-match-source-dropdown .menu-option, #cc-palette-limit-dropdown .menu-option')].forEach(activateMenuItemWithKeyboard);
   document.querySelectorAll('#dropdown-dots .menu-option[data-dot-size]').forEach(opt=>{
     opt.addEventListener('click', e=>{
       e.stopPropagation();
@@ -1893,10 +1923,13 @@
     return out;
   }
   function closeStyleDropdown(){ styleDropdown.classList.remove('show'); }
-  function closePaletteLimitDropdown(){ paletteLimitDropdown.classList.remove('show'); }
+  function closePaletteLimitDropdown(){
+    paletteLimitDropdown.classList.remove('show');
+    paletteLimitBtn.setAttribute('aria-expanded', 'false');
+  }
   function syncPaletteLimitUI(){
     const label = paletteLimit <= 0 ? 'Off' : String(paletteLimit);
-    paletteLimitBtn.innerHTML = 'Color Limit: ' + label + ' &#9662;';
+    paletteLimitBtn.innerHTML = 'Color Limit: ' + label + ' &#9656;';
     paletteLimitOptions.forEach(option=>{
       option.classList.toggle('active', Number(option.dataset.limit) === paletteLimit);
     });
@@ -1912,17 +1945,18 @@
   paletteLimitBtn.addEventListener('click', e=>{
     e.stopPropagation();
     const isOpen = paletteLimitDropdown.classList.contains('show');
-    closeAllMenus();
-    closeStyleDropdown();
     closePaletteLimitDropdown();
-    if(!isOpen) paletteLimitDropdown.classList.add('show');
+    if(!isOpen){
+      paletteLimitDropdown.classList.add('show');
+      paletteLimitBtn.setAttribute('aria-expanded', 'true');
+    }
   });
   paletteLimitOptions.forEach(option=>{
     option.addEventListener('click', e=>{
       e.stopPropagation();
       paletteLimit = Number(option.dataset.limit) || 0;
       syncPaletteLimitUI();
-      closePaletteLimitDropdown();
+      closeAllMenus();
       drawScene();
     });
   });

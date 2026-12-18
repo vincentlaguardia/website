@@ -180,6 +180,7 @@
   }
   .sunken{ box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff, inset 2px 2px 0 #808080, inset -2px -2px 0 #dfdfdf; }
   #preview-canvas{ max-width:100%; max-height:100%; image-rendering:auto; transform-origin:center center; flex-shrink:0; }
+  #preview-canvas.pixel-preview{ image-rendering:pixelated; }
   #preview-canvas.text-drag-ready{ cursor:move; }
   #preview-canvas.text-dragging{ cursor:grabbing; }
   html.text-drag-lock, html.text-drag-lock body{ overflow:hidden !important; overscroll-behavior:none; }
@@ -3045,7 +3046,7 @@
       const img = new Image();
       img.onload = () => {
         const c = document.createElement('canvas');
-        const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+        const k = Math.min(1, 2500 / Math.max(img.naturalWidth, img.naturalHeight));
         c.width = Math.max(1, Math.round(img.naturalWidth * k));
         c.height = Math.max(1, Math.round(img.naturalHeight * k));
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -3709,14 +3710,17 @@
     const w=srcCanvas.width, h=srcCanvas.height;
     if(w===0||h===0) return;
     let cur = drawPhotoLayers(srcCanvas);
+    let pointCloud = false;
     fxLayers.filter(l => l.enabled).forEach(l => {
       const o = l.id === selectedFxId ? liveOpts : l.opts;
       if(!o) return;
+      if(l.opacity > 0 && o.splat.density > 0) pointCloud = true;
       const out = document.createElement('canvas');
       applyFxPass(cur, out, o);
       cur = mixLayer(cur, out, l.opacity, l.blendMode);
     });
     destCanvas.width=w; destCanvas.height=h;
+    destCanvas.classList.toggle('pixel-preview', pointCloud);
     const dctx = destCanvas.getContext('2d');
     dctx.drawImage(cur, 0, 0);
     // Text overlays render after the image stack so each layer can keep its own settings.
@@ -3803,8 +3807,8 @@
     const opts = options || {};
     const w0 = source.naturalWidth || source.width;
     const h0 = source.naturalHeight || source.height;
-    const MAX_DIM = 2400;
-    const scale = Math.min(1, MAX_DIM/Math.max(w0,h0));
+    const MAX_DIM = 2500;
+    const scale = MAX_DIM/Math.max(w0,h0);
     const w = Math.max(1,Math.round(w0*scale));
     const h = Math.max(1,Math.round(h0*scale));
     originalCanvas.width=w; originalCanvas.height=h;

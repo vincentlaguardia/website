@@ -244,6 +244,7 @@
     mask:radial-gradient(circle closest-side, transparent 0, transparent 40.5%, #000 41%, #000 95.5%, transparent 96%);
   }
   #preview-canvas{ position:relative; z-index:1; max-width:100%; max-height:100%; image-rendering:auto; transform-origin:center center; flex-shrink:0; }
+  #preview-canvas.pixel-preview{ image-rendering:pixelated; }
   #preview-canvas.text-drag-ready{ cursor:move; }
   #preview-canvas.follow-drawing{ cursor:crosshair; touch-action:none; }
   #preview-canvas.text-dragging{ cursor:grabbing; }
@@ -4532,7 +4533,9 @@
     const prev = docMode, base = document.createElement('canvas');
     const L = Math.round(surface.width * LABEL_SPAN), out = outSize || L;
     base.width = base.height = out;
-    base.getContext('2d').drawImage(surface, (surface.width - L)/2, (surface.height - L)/2, L, L, 0, 0, out, out);
+    const cbase = base.getContext('2d');
+    cbase.imageSmoothingEnabled = !stagesOf('both').some(o => o.splat?.density > 0 && o.fxOpacity > 0);
+    cbase.drawImage(surface, (surface.width - L)/2, (surface.height - L)/2, L, L, 0, 0, out, out);
     docMode = 'sleeve';
     try{
       runChain(base, dest, stagesOf('label'), { labelText: true });
@@ -4624,7 +4627,7 @@
     ctx.restore();
   }
 
-  const EXPORT_SIZE = 1600;
+  const EXPORT_SIZE = 2500;
   let imgLayer = null, imgSelected = false;
   let renderPending=false;
   let grainSeed=0;
@@ -4814,6 +4817,9 @@
   }
   function doRender(){
     ensurePointCloudDepth();
+    const pages = docMode === 'combined' ? ['both', 'sleeve', 'label'] : ['both', docMode];
+    previewCanvas.classList.toggle('pixel-preview',
+      pages.some(key => stagesOf(key).some(o => o.splat?.density > 0 && o.fxOpacity > 0)));
     if(docMode === 'combined'){
       renderUnitLive();
       paintCombinedPreview();
@@ -5693,6 +5699,7 @@
     const scene = document.createElement('canvas');
     scene.width = W; scene.height = S;
     const c = scene.getContext('2d');
+    c.imageSmoothingEnabled = !previewCanvas.classList.contains('pixel-preview');
     c.fillStyle = '#0c0c0c';
     c.beginPath(); c.arc(cx,cy,vr,0,Math.PI*2); c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = Math.max(1, S*0.002);
@@ -5898,6 +5905,7 @@
     ctx.shadowColor = 'rgba(0,0,0,0.55)';
     ctx.shadowBlur = unit*0.05;
     ctx.shadowOffsetX = unit*WALL_SHADOW_DX; ctx.shadowOffsetY = unit*WALL_SHADOW_DY;
+    ctx.imageSmoothingEnabled = !previewCanvas.classList.contains('pixel-preview');
     ctx.drawImage(scene, x0, shelfTop - unit, scene.width*k, unit);
     ctx.restore();
   }
@@ -5966,7 +5974,7 @@
       return null;
     }
     const temp = document.createElement('canvas');
-    if(docMode === 'label') renderLabelStack(originalCanvas, temp);
+    if(docMode === 'label') renderLabelStack(originalCanvas, temp, EXPORT_SIZE);
     else renderJacketStack(originalCanvas, temp);
     return temp;
   }
@@ -6092,10 +6100,13 @@
     const lab = renderExportCanvas();
     if(lab) out.push({ name: 'label', canvas: lab });
     switchDoc('combined');
-    if(combinedParts){
-      const f = composeFlatExports(combinedParts);
-      out.push({ name: 'jacket', canvas: f.jacket }, { name: 'both', canvas: f.both });
-    }
+    // Export from the artwork, never the interactive Both preview.
+    const unified = renderBothSurface(originalCanvas);
+    const sleeve = document.createElement('canvas'), label = document.createElement('canvas');
+    renderJacketStack(originalCanvas, sleeve, unified);
+    renderLabelStack(originalCanvas, label, undefined, unified);
+    const f = composeFlatExports({ sleeve, label });
+    out.push({ name: 'jacket', canvas: f.jacket }, { name: 'both', canvas: f.both });
     switchDoc(start);
     exportLook = null;
     scheduleRender();

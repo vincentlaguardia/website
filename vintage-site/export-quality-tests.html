@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Image Export Quality Tests</title>
+<style>
+  body { font-family:monospace; }
+  .pass { color:green; } .fail { color:red; }
+  iframe { display:block; width:1000px; height:800px; border:0; }
+</style>
+</head>
+<body>
+<h1>Image Export Quality Tests</h1>
+<p>Still artwork exports at 2500 pixels on its longest edge, preserving aspect ratio.
+Square artwork exports at 2500 x 2500. PNG stays lossless; diary JPEGs use maximum quality.
+Point Cloud previews use nearest-neighbor scaling, including the RLD label crop.
+Animation exports retain their existing sizes for playback performance.</p>
+<div id="results"></div>
+<div id="summary">Running...</div>
+<script>
+(async () => {
+  let passed = 0, failed = 0;
+  const settle = () => new Promise(resolve => setTimeout(resolve, 400));
+  function check(name, condition){
+    const row = document.createElement('div');
+    row.className = condition ? 'pass' : 'fail';
+    row.textContent = (condition ? 'PASS ' : 'FAIL ') + name;
+    document.getElementById('results').append(row);
+    if(condition) passed++; else failed++;
+  }
+  async function load(path){
+    const frame = document.createElement('iframe');
+    frame.src = path;
+    await new Promise((resolve, reject) => {
+      frame.onload = resolve; frame.onerror = reject; document.body.append(frame);
+    });
+    await settle();
+    const win = frame.contentWindow, doc = frame.contentDocument, captures = [];
+    // Keep the optional depth-model download out of this rendering test.
+    const csp = doc.createElement('meta');
+    csp.httpEquiv = 'Content-Security-Policy';
+    csp.content = "script-src 'self' 'unsafe-inline'";
+    doc.head.append(csp);
+    win.prompt = (message, value) => value;
+    win.alert = message => check(path + ': no export error (' + message + ')', false);
+    win.showSaveFilePicker = undefined;
+    win.HTMLAnchorElement.prototype.click = function(){};
+    const proto = win.HTMLCanvasElement.prototype;
+    const toDataURL = proto.toDataURL, toBlob = proto.toBlob;
+    const record = async (blob, type, quality) => {
+      const image = await createImageBitmap(blob);
+      const result = { width:image.width, height:image.height, type, quality };
+      image.close();
+      return result;
+    };
+    proto.toDataURL = function(type, quality){
+      const url = toDataURL.call(this, type, quality);
+      captures.push(fetch(url).then(r => r.blob()).then(blob => record(blob, type, quality)));
+      return url;
+    };
+    proto.toBlob = function(callback, type, quality){
+      toBlob.call(this, blob => {
+        captures.push(record(blob, type, quality));
+        callback(blob);
+      }, type, quality);
+    };
+    return { frame, win, doc, captures };
+  }
+  async function importImage(app, w, h){
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ff8000'; ctx.fillRect(0, 0, w, h);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve));
+    const transfer = new app.win.DataTransfer();
+    transfer.items.add(new app.win.File([blob], 'quality.png', { type:'image/png' }));
+    const input = app.doc.getElementById('file-input');
+    input.files = transfer.files;
+    input.dispatchEvent(new app.win.Event('change'));
+    await settle();
+  }
+  async function exportsAfter(app, selector){
+    app.captures.length = 0;
+    app.doc.querySelector(selector).click();
+    await settle();
+    return Promise.all(app.captures);
+  }
+  const keys = ['desktop.diary', 'chroma.diary'];
+  const stored = keys.map(key => localStorage.getItem(key));
+  let app;
+  try{
+    const swatches = [{ hex:'#ff8000', r:255, g:128, b:0 }];
+    keys.forEach(key => localStorage.setItem(key, JSON.stringify(swatches)));
+    for(const name of ['echo-trail', 'rld']){
+      app = await load('apps/' + name + '/');
+      if(name === 'rld') app.doc.getElementById('tab-sleeve').click();
+      await settle();
+      const canvas = app.doc.getElementById('preview-canvas');
+      check(name + ': ordinary photos retain smooth scaling',
+        app.win.getComputedStyle(canvas).imageRendering === 'auto');
+      const toggle = app.doc.querySelector('[data-target="splat-density"]');
+      toggle.click(); await settle();
+      const zoom = app.doc.getElementById('zoom-slider');
+      zoom.value = 300; zoom.dispatchEvent(new app.win.Event('input'));
+      check(name + ': zoomed point cloud uses crisp pixel scaling',
+        app.win.getComputedStyle(canvas).imageRendering === 'pixelated');
+      toggle.click(); await settle();
+      check(name + ': disabling point cloud restores photo smoothing',
+        app.win.getComputedStyle(canvas).imageRendering === 'auto');
+      check(name + ': interactive preview stays smaller than export', canvas.width < 2500);
+      if(name === 'echo-trail'){
+        for(const [w, h] of [[64, 64], [3000, 1500]]){
+          await importImage(app, w, h);
+          const files = await exportsAfter(app, '#mi-export');
+          const file = files.find(f => f.type === 'image/png');
+          check(name + ': ' + w + ' x ' + h + ' source exports with preserved aspect ratio',
+            file?.width === 2500 && file?.height === Math.round(2500 * h / w));
+        }
+      } else {
+        const proto = app.win.CanvasRenderingContext2D.prototype, drawImage = proto.drawImage;
+        const crops = [];
+        proto.drawImage = function(...args){
+          if(args.length === 9 && args[7] === 640 && args[3] < args[0].width){
+            crops.push(this.imageSmoothingEnabled);
+          }
+          return drawImage.apply(this, args);
+        };
+        app.doc.getElementById('tab-combined').click();
+        toggle.click(); await settle();
+        app.doc.getElementById('tab-label').click(); await settle();
+        check('rld: inherited point cloud label crop does not blend neighboring pixels',
+          crops.length > 0 && crops.every(value => value === false) &&
+          app.win.getComputedStyle(canvas).imageRendering === 'pixelated');
+        crops.length = 0;
+        app.doc.getElementById('tab-combined').click();
+        toggle.click(); await settle();
+        app.doc.getElementById('tab-label').click(); await settle();
+        check('rld: photo label crop retains smooth resampling',
+          crops.length > 0 && crops.every(value => value === true));
+        proto.drawImage = drawImage;
+        app.doc.getElementById('tab-sleeve').click(); await settle();
+        const files = await exportsAfter(app, '#mi-export');
+        check('rld: label, jacket and both export at 2500 x 2500',
+          files.length === 3 && files.every(f => f.width === 2500 && f.height === 2500 && f.type === 'image/png'));
+        check('rld: export restores the selected tab', app.doc.getElementById('tab-sleeve').classList.contains('active'));
+      }
+      app.frame.remove(); app = null;
+    }
+    app = await load('apps/chroma/');
+    const before = app.doc.getElementById('cc-canvas').width;
+    for(const selector of ['[data-action="save"]', '[data-action="save-as"]']){
+      const files = await exportsAfter(app, selector);
+      check('chroma: ' + selector + ' renders 2500 x 2500',
+        files.length === 1 && files[0].width === 2500 && files[0].height === 2500);
+    }
+    check('chroma: exporting does not resize the preview', app.doc.getElementById('cc-canvas').width === before);
+    app.frame.remove(); app = null;
+    app = await load('apps/colormixer95/colormixer95.html');
+    let files = await exportsAfter(app, '#menuSaveAs');
+    check('color mixer: composite exports at 2500 pixels without stretching',
+      files.length === 1 && files[0].width === 2500 && Math.abs(files[0].height / files[0].width - 150/180) < 0.001);
+    files = await exportsAfter(app, '#diaryExportBtn');
+    check('color mixer: diary exports at 2500 pixels with maximum JPEG quality',
+      files.length === 1 && Math.max(files[0].width, files[0].height) === 2500 && files[0].quality === 1);
+    app.frame.remove(); app = null;
+    app = await load('apps/macro-diary/?tab=desktop');
+    files = await exportsAfter(app, '#export-btn');
+    check('shared diary: exports at 2500 pixels with maximum JPEG quality',
+      files.length === 1 && Math.max(files[0].width, files[0].height) === 2500 && files[0].quality === 1);
+  } catch(err){
+    check(err.stack || err.message, false);
+  } finally{
+    app?.frame.remove();
+    keys.forEach((key, i) => {
+      if(stored[i] === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, stored[i]);
+    });
+  }
+  document.getElementById('summary').textContent = passed + ' passed, ' + failed + ' failed';
+})();
+</script>
+</body>
+</html>

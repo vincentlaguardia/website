@@ -398,8 +398,10 @@
     const cw = COLS*SW + (COLS-1)*GAP + PAD*2;
     const ch = ROWS*SH + (ROWS-1)*GAP + PAD*2 + HEADER;
     const c = document.createElement('canvas');
-    c.width = cw; c.height = ch;
+    const scale = 2500 / Math.max(cw, ch);
+    c.width = Math.round(cw * scale); c.height = Math.round(ch * scale);
     const cx = c.getContext('2d');
+    cx.scale(scale, scale);
     cx.fillStyle = '#c0c0c0'; cx.fillRect(0, 0, cw, ch);
     cx.fillStyle = '#000'; cx.font = 'bold 14px Tahoma,Arial,sans-serif'; cx.textAlign = 'left';
     cx.fillText('Color Diary — ' + label, PAD, PAD + 14);
@@ -414,7 +416,7 @@
     });
     const link = document.createElement('a');
     link.download = 'color-diary-' + current + '-' + timestampTag() + '.jpg';
-    link.href = c.toDataURL('image/jpeg', 0.92);
+    link.href = c.toDataURL('image/jpeg', 1);
     link.click();
   }
 

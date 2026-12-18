@@ -551,31 +551,32 @@ const BASE_CIRCLES = [
   {x:75, y:89, r:52},
 ];
 const CANVAS_W = 180*SCALE, CANVAS_H = 150*SCALE;
-const CIRCLES = BASE_CIRCLES.map(c=>({x:c.x*SCALE, y:c.y*SCALE, r:c.r*SCALE}));
 
 function drawVenn(canvas, layerColors, background, blendFn){
   const ctx = canvas.getContext('2d');
-  const img = ctx.createImageData(CANVAS_W, CANVAS_H);
+  const w = canvas.width, h = canvas.height, scale = w / 180;
+  const circles = BASE_CIRCLES.map(c=>({x:c.x*scale, y:c.y*scale, r:c.r*scale}));
+  const img = ctx.createImageData(w, h);
   const data = img.data;
-  for(let y=0;y<CANVAS_H;y++){
-    for(let x=0;x<CANVAS_W;x++){
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
       const subset = [];
       for(let i=0;i<3;i++){
-        const c = CIRCLES[i];
+        const c = circles[i];
         const dx = x-c.x, dy = y-c.y;
         if(dx*dx+dy*dy <= c.r*c.r) subset.push(i);
       }
       const rgb = chainBlend(background, layerColors, subset, blendFn);
-      const idx = (y*CANVAS_W+x)*4;
+      const idx = (y*w+x)*4;
       data[idx]=rgb[0]; data[idx+1]=rgb[1]; data[idx+2]=rgb[2]; data[idx+3]=255;
     }
   }
   ctx.putImageData(img,0,0);
-  CIRCLES.forEach(c=>{
+  circles.forEach(c=>{
     ctx.beginPath();
     ctx.arc(c.x,c.y,c.r,0,Math.PI*2);
     ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-    ctx.lineWidth = 1*SCALE;
+    ctx.lineWidth = scale;
     ctx.stroke();
   });
 }
@@ -1027,14 +1028,16 @@ document.getElementById('aboutMenuBtn').addEventListener('click', ()=>{
 // Build a 2×2 composite PNG of all four venn canvases and return a data URL.
 function buildCompositeDataURL(){
   const cols = 2, rows = 2;
-  const src = document.getElementById('venn_' + MODE_ORDER[0]);
-  const cw = src.width, ch = src.height;
+  const cw = 1250, ch = Math.round(cw * 150 / 180);
   const out = document.createElement('canvas');
   out.width = cw * cols;
   out.height = ch * rows;
   const ctx = out.getContext('2d');
   MODE_ORDER.forEach((key, i)=>{
-    const c = document.getElementById('venn_' + key);
+    const c = document.createElement('canvas');
+    c.width = cw; c.height = ch;
+    const def = MODES[key];
+    drawVenn(c, def.layerColors(state[key]), def.base, def.blend);
     ctx.drawImage(c, (i % cols) * cw, Math.floor(i / cols) * ch);
   });
   return out.toDataURL('image/png');
@@ -1107,7 +1110,7 @@ const DIARY_KEY = 'chroma.diary';
 const DIARY_MAX = 36;
 const DIARY_EXPORT_COLS = 6;
 const DIARY_SW = 110, DIARY_SH = 110, DIARY_GAP = 6, DIARY_PAD = 16, DIARY_HEADER = 36;
-const DIARY_JPEG_QUALITY = 0.92;
+const DIARY_JPEG_QUALITY = 1;
 const LUM_R = 0.299, LUM_G = 0.587, LUM_B = 0.114, LUM_THRESH = 0.55;
 
 let diaryColors;
@@ -1321,8 +1324,10 @@ document.getElementById('diaryExportBtn').addEventListener('click', ()=>{
   const rows = Math.ceil(diaryColors.length / DIARY_EXPORT_COLS);
   const cw = DIARY_EXPORT_COLS * DIARY_SW + (DIARY_EXPORT_COLS - 1) * DIARY_GAP + DIARY_PAD * 2;
   const ch = rows * DIARY_SH + (rows - 1) * DIARY_GAP + DIARY_PAD * 2 + DIARY_HEADER;
-  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const c = document.createElement('canvas'), scale = 2500 / Math.max(cw, ch);
+  c.width = Math.round(cw * scale); c.height = Math.round(ch * scale);
   const ctx = c.getContext('2d');
+  ctx.scale(scale, scale);
   ctx.fillStyle = '#c0c0c0'; ctx.fillRect(0, 0, cw, ch);
   ctx.fillStyle = '#000'; ctx.font = window.SiteFontManager?.getCanvasFont(13, 'Tahoma,Arial,sans-serif', { weight: 'bold' }) || 'bold 13px Tahoma,Arial,sans-serif';
   ctx.textAlign = 'left'; ctx.fillText('colormixer95 — Color Diary', DIARY_PAD, DIARY_PAD + 14);

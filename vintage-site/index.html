@@ -964,12 +964,16 @@
   .face-play-pause-mark.playing { display: flex; }
   .face-viz-wrap {
     position: absolute; left: 213px; top: 159px; width: 115px; height: 115px; z-index: 4;
+    padding: 0; border: 0; background: transparent;
   }
+  .face-viz-wrap:not(:disabled) { cursor: pointer; }
   .face-record-art {
     position: absolute; inset: 0; width: 100%; height: 100%;
     border-radius: 50%; object-fit: cover; pointer-events: none;
     animation: face-record-spin calc(60s / 33) linear infinite;
+    animation-play-state: paused;
   }
+  .face-record-art.playing { animation-play-state: running; }
   .face-viz-wrap.has-art svg { visibility: hidden; }
   @keyframes face-record-spin {
     from { transform: rotate(0deg); }
@@ -4652,13 +4656,15 @@ function pvApplyQuickPreviewLayout(win, item) {
 
   let targetContentWidth = naturalWidth;
   let targetContentHeight = naturalHeight;
-  if (!fitsOnScreen) {
+  if (pvState.albumArtPreview) {
+    targetContentWidth = targetContentHeight = Math.min(1200, maxContentWidth, maxContentHeight);
+  } else if (!fitsOnScreen) {
     const scale = Math.min(maxContentWidth / naturalWidth, maxContentHeight / naturalHeight);
     targetContentWidth = Math.max(120, Math.floor(naturalWidth * scale));
     targetContentHeight = Math.max(120, Math.floor(naturalHeight * scale));
   }
 
-  pvState.pictureViewMode = fitsOnScreen ? 'actual' : 'fit';
+  pvState.pictureViewMode = fitsOnScreen && !pvState.albumArtPreview ? 'actual' : 'fit';
   pvState.pictureZoom = 1;
 
   const targetWidth = Math.min(maxWindowWidth, targetContentWidth + chromeWidth);
@@ -4679,7 +4685,7 @@ function pvApplyQuickPreviewLayout(win, item) {
 function pvSyncViewOptions() {
   const pvWin = openWindows['picviewer'];
   if (!pvWin || !pvState) return;
-  const item = items[pvState.ids[pvState.index]];
+  const item = pvState.previewItem || items[pvState.ids[pvState.index]];
   const isPicture = !!item && item.type === 'picture';
   const isAudio = !!item && item.type === 'audio';
   const isVideo = !!item && item.type === 'video';
@@ -4720,7 +4726,7 @@ function pvSyncViewOptions() {
 function openPictureWindow(childId, parentId, options = {}) {
   const id = 'picviewer';
   const parent = items[parentId];
-  const ids = (parent && parent.children ? parent.children : [childId])
+  const ids = options.previewItem ? [childId] : (parent && parent.children ? parent.children : [childId])
     .filter(cid => items[cid] && ['picture', 'video', 'audio'].includes(items[cid].type));
   const index = Math.max(0, ids.indexOf(childId));
   const quickPreview = !!options.quickPreview;
@@ -4730,6 +4736,8 @@ function openPictureWindow(childId, parentId, options = {}) {
     ids,
     index,
     quickPreview,
+    previewItem: options.previewItem || null,
+    albumArtPreview: !!options.albumArtPreview,
     pictureViewMode: 'fit',
     pictureZoom: 1,
     pictureRotation: 0,
@@ -4838,7 +4846,7 @@ function openPictureWindow(childId, parentId, options = {}) {
 
 function pvRenderCurrent() {
   if (!pvState || !pvState.ids.length) return;
-  const item = items[pvState.ids[pvState.index]];
+  const item = pvState.previewItem || items[pvState.ids[pvState.index]];
   if (!item) return;
   const pvWin = openWindows['picviewer'];
   if (!pvWin) return;
@@ -5186,6 +5194,10 @@ function pvRenderCurrent() {
     const img = document.createElement('img');
     img.setAttribute('src', item.image || item.file || '');
     img.alt = item.name;
+    if (pvState.albumArtPreview) {
+      img.style.width = '100%';
+      img.style.height = '100%';
+    }
     viewer.appendChild(img);
     pvEnablePinchZoom(viewer);
     img.addEventListener('load', () => {
@@ -5231,7 +5243,7 @@ document.addEventListener('keydown', e => {
   if (!win || win.minimized) return;
   if (win.titlebarEl.classList.contains('inactive')) return;
   if (!pvState) return;
-  const item = items[pvState.ids[pvState.index]];
+  const item = pvState.previewItem || items[pvState.ids[pvState.index]];
   if (!item || item.type !== 'picture') return;
   e.preventDefault();
   pvRotate();
@@ -8280,16 +8292,20 @@ function mpGetTrackArt(item) {
 function mpUpdateTrackArt() {
   const image = document.getElementById('mp-record-art');
   if (!image) return;
+  const preview = document.getElementById('mp-art-preview');
   const item = items[mpPlaylist[mpIndex]];
   const src = mpGetTrackArt(item);
   image.hidden = true;
+  preview.disabled = true;
   image.parentElement.classList.remove('has-art');
   image.onload = () => {
     image.hidden = false;
+    preview.disabled = false;
     image.parentElement.classList.add('has-art');
   };
   image.onerror = () => {
     image.hidden = true;
+    preview.disabled = true;
     image.parentElement.classList.remove('has-art');
     console.error('Media Player could not load album art:', image.src);
   };
@@ -8305,6 +8321,27 @@ function mpUpdateTrackArt() {
 ['timeupdate', 'durationchange', 'loadedmetadata', 'seeking', 'emptied', 'error'].forEach(event => {
   mpAudio.addEventListener(event, mpUpdateProgress);
 });
+
+let mpIsPlaying = false;
+function mpSetRecordPlaying(playing) {
+  mpIsPlaying = playing;
+  const image = document.getElementById('mp-record-art');
+  if (image) image.classList.toggle('playing', playing);
+}
+mpAudio.addEventListener('playing', () => mpSetRecordPlaying(true));
+['pause', 'waiting', 'ended', 'emptied', 'error'].forEach(event => {
+  mpAudio.addEventListener(event, () => mpSetRecordPlaying(false));
+});
+
+function mpOpenArtPreview() {
+  const image = document.getElementById('mp-record-art');
+  if (!image || image.hidden || !image.getAttribute('src')) return;
+  openPictureWindow(null, null, {
+    quickPreview: true,
+    albumArtPreview: true,
+    previewItem: { type: 'picture', name: image.alt, file: image.getAttribute('src') }
+  });
+}
 
 // Formats a band's cutoff/center frequency for display inside its knob,
 // e.g. 180 -> "180hz", 1100 -> "1.1khz".
@@ -8439,6 +8476,7 @@ function mpLoadTrack(trackId, autoplay) {
   if (idx === -1) return;
   mpIndex = idx;
   const item = items[trackId];
+  mpSetRecordPlaying(false);
   mpAudio.src = item.file;
   mpUpdateProgress();
   mpSetNowPlaying(item.name);
@@ -8645,7 +8683,7 @@ async function openMediaPlayerWindow(trackId) {
           <div class="wmp-eq-reset" id="face-eq-reset-link">Reset</div>
         </div>
       </div>
-      <div class="face-viz-wrap">
+      <button class="face-viz-wrap" id="mp-art-preview" type="button" aria-label="Preview album art" title="Preview album art" disabled>
         <img class="face-record-art" id="mp-record-art" alt="" draggable="false" hidden>
         <svg viewBox="0 0 115 115" width="115" height="115">
           <defs>
@@ -8657,13 +8695,15 @@ async function openMediaPlayerWindow(trackId) {
           </defs>
           <circle id="eye-viz-core" cx="57.5" cy="57.5" r="9" fill="url(#vizCoreGrad)"></circle>
         </svg>
-      </div>
+      </button>
       <div class="face-mouth-panel">
         <div class="face-mouth-playlist wmp-playlist" id="mp-playlist"></div>
       </div>
     `;
 
     document.getElementById('desktop').appendChild(win);
+    document.getElementById('mp-art-preview').addEventListener('click', mpOpenArtPreview);
+    mpSetRecordPlaying(mpIsPlaying);
 
     const dragHandle = win.querySelector('.face-drag-handle');
 

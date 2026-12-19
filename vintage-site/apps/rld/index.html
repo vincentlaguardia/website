@@ -4645,7 +4645,7 @@
   const EXPORT_SIZE = 2500;
   let imgLayer = null, imgSelected = false;
   let renderPending=false;
-  let combinedZooming = false, combinedZoomTimer = null;
+  let combinedPreviewPending = false;
   let combinedRefined = false, combinedRefineTimer = null;
   let grainSeed=0;
   // Point Cloud frames better slightly zoomed out; the previous zoom returns when it is turned off.
@@ -4691,6 +4691,14 @@
     if(renderPending) return;
     renderPending=true;
     requestAnimationFrame(()=>{ renderPending=false; doRender(); });
+  }
+  function scheduleCombinedPreview(){
+    if(combinedPreviewPending) return;
+    combinedPreviewPending = true;
+    requestAnimationFrame(()=>{
+      combinedPreviewPending = false;
+      if(docMode === 'combined') paintCombinedPreview();
+    });
   }
   // Uploaded photos stay editable: select, drag to move, drag a corner (or scroll) to resize.
   function imgRect(pw){
@@ -5420,19 +5428,13 @@
   }
 
   function setZoom(pct){
-    previewCanvas.style.transform = 'scale(' + (pct/100) + ')';
-    const rb = $('record-backdrop');
-    rb.style.transform = 'scale(' + (pct/100) + ')';
     $('zoom-val').textContent = pct + '%';
     if(docMode === 'combined'){
-      combinedZooming = true;
-      clearTimeout(combinedZoomTimer);
-      combinedZoomTimer = setTimeout(()=>{
-        combinedZooming = false;
-        if(docMode === 'combined') scheduleRender();
-      }, 200);
-      scheduleRender();
+      scheduleCombinedPreview();
+      return;
     }
+    previewCanvas.style.transform = 'scale(' + (pct/100) + ')';
+    $('record-backdrop').style.transform = 'scale(' + (pct/100) + ')';
   }
 
   // Pinch (two touches) or trackpad pinch (ctrl+wheel) zooms the preview; the hidden slider keeps the value.
@@ -5723,12 +5725,11 @@
   const combinedSourceCanvas = document.createElement('canvas');
   // Rolling angle at a slide fraction: distance travelled (1.1 sleeve widths) over the vinyl radius.
   const rollAngle = slide => slide * 1.1 / (12 / 12.375 / 2);
-  // Increase the source detail as the Both view is enlarged, while keeping normal editing lightweight.
+  // Refine artwork after edits, never in response to preview zoom.
   function renderUnitLive(){
     if(!workingCanvas.width) return;
-    const zoom = parseInt($('zoom-slider').value, 10) / 90;
-    const size = !combinedRefined || combinedZooming || previewCanvas.classList.contains('pixel-preview') ? workingCanvas.width :
-      Math.min(1600, Math.ceil(workingCanvas.width * Math.max(2, zoom) / 200) * 200);
+    const size = !combinedRefined || previewCanvas.classList.contains('pixel-preview') ? workingCanvas.width :
+      Math.min(1600, Math.ceil(workingCanvas.width * 2 / 200) * 200);
     let source = workingCanvas;
     if(size > workingCanvas.width){
       combinedSourceCanvas.width = combinedSourceCanvas.height = size;
@@ -5809,7 +5810,11 @@
     const panel = $('canvas-panel');
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const pw = Math.max(200, Math.round(panel.clientWidth*dpr)), ph = Math.max(200, Math.round(panel.clientHeight*dpr));
-    previewCanvas.width = pw; previewCanvas.height = ph;
+    if(previewCanvas.width !== pw || previewCanvas.height !== ph){
+      previewCanvas.width = pw; previewCanvas.height = ph;
+    } else {
+      previewCanvas.getContext('2d').clearRect(0, 0, pw, ph);
+    }
     if(!lastScene) return;
     const S = lastSceneS, layoutW = S*1.65;
     const zoom = parseInt($('zoom-slider').value,10) / 90;
@@ -6127,7 +6132,7 @@
         const translate = docMode === 'combined' ? '' : x + 'px ' + y + 'px';
         previewCanvas.style.translate = translate;
         $('record-backdrop').style.translate = translate;
-        if(docMode === 'combined') scheduleRender();
+        if(docMode === 'combined') scheduleCombinedPreview();
       }
     });
 
@@ -6224,7 +6229,7 @@
     document.addEventListener('click', e=>{
       if(e.target.closest('#btn-randomize, #fd-reset, #fd-off')) setTimeout(renderLayerMenus, 0);
     });
-    window.addEventListener('resize', ()=>{ if(docMode === 'combined') scheduleRender(); });
+    window.addEventListener('resize', ()=>{ if(docMode === 'combined') scheduleCombinedPreview(); });
     $('spin-btn').addEventListener('click', ()=>{
       spinOffset += (30 + Math.random() * 300) * Math.PI / 180;
       if(docMode === 'combined'){ buildCombined(true); scheduleRender(); }

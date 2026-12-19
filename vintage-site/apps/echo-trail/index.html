@@ -3062,7 +3062,10 @@
       img.onerror = () => URL.revokeObjectURL(url);
       img.src = url;
     });
-    $('fd-save').addEventListener('click', () => { closeFileMenu(); savePNGToDisk(); });
+    $('fd-save').addEventListener('click', () => {
+      closeFileMenu();
+      savePNGToDisk().catch(error => { console.error('Echo Trail export failed', error); alert('Export failed: ' + error.message); });
+    });
     $('fd-export').addEventListener('click', () => { closeFileMenu(); exportToVirtualDesktop(); });
     $('fd-reset').addEventListener('click', () => { closeFileMenu(); resetAll(); });
     $('fd-off').addEventListener('click', () => { closeFileMenu(); turnAllOff(); });
@@ -4902,6 +4905,15 @@
       return null;
     }
     const temp = document.createElement('canvas');
+    if(renderPending && (view3d() || previewCanvas.classList.contains('pixel-preview'))) doRender();
+    if(view3d() || previewCanvas.classList.contains('pixel-preview')){
+      // Flatten the visible 3D pose without rebuilding a much denser cloud at export resolution.
+      temp.width = originalCanvas.width; temp.height = originalCanvas.height;
+      const ctx = temp.getContext('2d');
+      ctx.imageSmoothingEnabled = !previewCanvas.classList.contains('pixel-preview');
+      ctx.drawImage(previewCanvas, 0, 0, temp.width, temp.height);
+      return temp;
+    }
     renderToCanvas(originalCanvas, temp, getOpts());
     return temp;
   }
@@ -4911,30 +4923,29 @@
   }
 
   async function savePNGToDisk(){
-    // With a recorded loop, Save exports the animation; Clear Loop returns Save to still images.
-    if(LOOP.stored && (LOOP.mode === 'idle' || LOOP.mode === 'play')){ loopExport('gif'); return; }
+    const defaultName = 'echo-trail-' + timestampTag() + '.png';
+    let handle;
+    if(typeof window.showSaveFilePicker === 'function' && window.isSecureContext){
+      try{
+        handle = await window.showSaveFilePicker({
+          suggestedName: defaultName,
+          startIn: 'desktop',
+          types: [{ description: 'PNG image', accept: { 'image/png': ['.png'] } }]
+        });
+      } catch(error){
+        if(error.name === 'AbortError') return;
+        throw error;
+      }
+    }
     const temp = renderOutputCanvas();
     if(!temp) return;
     const blob = await canvasToBlob(temp, 'image/png');
-    if(!blob){
-      alert('Export failed.');
+    if(!blob) throw new Error('Could not encode the PNG image.');
+    if(handle){
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
       return;
-    }
-    const defaultName = 'echo-trail-' + timestampTag() + '.png';
-    if(window.showSaveFilePicker && window.isSecureContext){
-      try{
-        const handle = await window.showSaveFilePicker({
-          suggestedName: defaultName,
-          types: [{ description: 'PNG image', accept: { 'image/png': ['.png'] } }]
-        });
-        const writable = await handle.createWritable();
-        await writable.write(blob);
-        await writable.close();
-        return;
-      } catch(err){
-        if(err && err.name === 'AbortError') return;
-        console.warn('showSaveFilePicker failed, falling back to download.', err);
-      }
     }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -4943,7 +4954,7 @@
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(()=>URL.revokeObjectURL(url), 10000);
   }
 
   async function exportToVirtualDesktop(){

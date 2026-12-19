@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Picture Viewer Layout Tests</title>
+<style>
+  body { font-family: monospace; }
+  .pass { color: green; } .fail { color: red; }
+  iframe { display: block; width: 1000px; height: 800px; border: 0; }
+</style>
+</head>
+<body>
+<h1>Picture Viewer Layout Tests</h1>
+<div id="results"></div>
+<div id="summary">Running...</div>
+<script>
+(async () => {
+  let passed = 0, failed = 0;
+  function check(name, condition) {
+    const row = document.createElement('div');
+    row.className = condition ? 'pass' : 'fail';
+    row.textContent = (condition ? 'PASS ' : 'FAIL ') + name;
+    document.getElementById('results').append(row);
+    if (condition) passed++; else failed++;
+  }
+  try {
+    const frame = document.createElement('iframe');
+    frame.src = 'index.html';
+    await new Promise((resolve, reject) => {
+      frame.onload = resolve; frame.onerror = reject; document.body.append(frame);
+    });
+    const doc = frame.contentDocument;
+    const viewer = doc.createElement('div');
+    viewer.className = 'picture-viewer actual-size';
+    viewer.style.cssText = 'position:fixed;left:0;top:0;width:600px;height:400px;z-index:99999';
+    const img = doc.createElement('img');
+    viewer.append(img);
+    doc.body.append(viewer);
+    async function setImage(width, height, mode) {
+      viewer.className = 'picture-viewer' + (mode === 'actual' ? ' actual-size' : '');
+      img.src = 'data:image/svg+xml,' + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="red"/></svg>`);
+      await img.decode();
+      viewer.scrollTo(0, 0);
+    }
+    function margins() {
+      const box = viewer.getBoundingClientRect(), image = img.getBoundingClientRect();
+      return { left: image.left - box.left, right: box.right - image.right,
+        top: image.top - box.top, bottom: box.bottom - image.bottom };
+    }
+    const equal = (a, b) => Math.abs(a - b) < 1;
+    await setImage(180, 120, 'actual');
+    let m = margins();
+    check('Actual-size images have equal opposing borders', equal(m.left, m.right) && equal(m.top, m.bottom));
+    viewer.style.width = '800px'; viewer.style.height = '500px';
+    m = margins();
+    check('Actual-size images remain centered after resizing', equal(m.left, m.right) && equal(m.top, m.bottom));
+    img.style.transform = 'rotate(90deg) scale(1.2)';
+    m = margins();
+    check('Rotation and zoom retain the center', equal(m.left, m.right) && equal(m.top, m.bottom));
+    img.style.transform = '';
+    viewer.style.width = '600px'; viewer.style.height = '400px';
+    await setImage(900, 120, 'actual');
+    m = margins();
+    viewer.scrollLeft = 10000;
+    check('Wide images scroll fully and stay vertically centered', m.left === 0 && equal(m.top, m.bottom) && viewer.scrollLeft === 300);
+    await setImage(180, 900, 'actual');
+    m = margins();
+    viewer.scrollTop = 10000;
+    check('Tall images scroll fully and stay horizontally centered', m.top === 0 && equal(m.left, m.right) && viewer.scrollTop === 500);
+    await setImage(900, 450, 'fit');
+    m = margins();
+    check('Fit-to-screen images stay centered', equal(m.left, m.right) && equal(m.top, m.bottom));
+    const icon = new Image();
+    icon.src = 'content/_assets/private/rld-icon.svg';
+    await icon.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(icon, 0, 0, 96, 96);
+    const alpha = (x, y) => ctx.getImageData(x, y, 1, 1).data[3];
+    check('RLD jacket is square with a clear label and spindle hole',
+      alpha(5, 5) === 255 && alpha(90, 90) === 255 &&
+      alpha(39, 41) === 0 && alpha(37, 57) === 0 && alpha(48, 48) === 255);
+    frame.remove();
+  } catch (error) {
+    check('Unexpected error: ' + error.message, false);
+  }
+  document.getElementById('summary').textContent = `${passed} passed, ${failed} failed`;
+})();
+</script>
+</body>
+</html>

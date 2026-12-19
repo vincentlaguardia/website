@@ -5941,24 +5941,34 @@
     return cv;
   }
   // Lay out wall, shelf and the sleeve/record scene on ctx. k scales the scene; its bottom edge rests on shelfTop.
-  function paintShelfScene(ctx, outW, outH, scene, S, k, x0, shelfTop, wallMinW){
+  function paintShelfScene(ctx, outW, outH, scene, S, k, x0, shelfTop, wallMinW, bounds){
     const unit = S*k, slabH = Math.round(unit*0.07);
     // Wall is generated at least wallMinW wide so sliding the record never re-rolls the texture.
     const wall = getConcreteWall(Math.max(outW, wallMinW || 0), outH, unit);
-    ctx.drawImage(wall, 0, 0, outW, outH, 0, 0, outW, outH);
-    const below = Math.max(0, outH - shelfTop - slabH), edge = Math.max(1, unit*0.003);
+    const left = bounds ? bounds.left : 0, top = bounds ? bounds.top : 0;
+    const right = bounds ? bounds.right : outW, bottom = bounds ? bounds.bottom : outH;
+    const width = right - left, height = bottom - top;
+    const pattern = bounds ? ctx.createPattern(wall, 'repeat') : null;
+    if(pattern){ ctx.fillStyle = pattern; ctx.fillRect(left, top, width, height); }
+    else ctx.drawImage(wall, 0, 0, outW, outH, 0, 0, outW, outH);
+    const below = Math.max(0, bottom - shelfTop - slabH), edge = Math.max(1, unit*0.003);
     let g = ctx.createLinearGradient(0, shelfTop + slabH, 0, shelfTop + slabH + Math.min(below, unit*0.14));
     g.addColorStop(0,'rgba(0,0,0,0.55)'); g.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, shelfTop + slabH, outW, below);
+    ctx.fillStyle = g; ctx.fillRect(left, shelfTop + slabH, width, below);
     ctx.save();
-    ctx.beginPath(); ctx.rect(0, shelfTop, outW, slabH); ctx.clip();
-    ctx.drawImage(wall, 0, Math.max(0, shelfTop - unit*0.2), outW, slabH, 0, shelfTop, outW, slabH);
+    ctx.beginPath(); ctx.rect(left, shelfTop, width, slabH); ctx.clip();
+    if(pattern){
+      const shift = shelfTop - Math.max(0, shelfTop - unit*0.2);
+      ctx.translate(0, shift);
+      ctx.fillStyle = pattern; ctx.fillRect(left, shelfTop - shift, width, slabH);
+      ctx.translate(0, -shift);
+    } else ctx.drawImage(wall, 0, Math.max(0, shelfTop - unit*0.2), outW, slabH, 0, shelfTop, outW, slabH);
     g = ctx.createLinearGradient(0, shelfTop, 0, shelfTop + slabH);
     g.addColorStop(0,'rgba(255,255,255,0.28)'); g.addColorStop(0.12,'rgba(255,255,255,0.06)'); g.addColorStop(1,'rgba(0,0,0,0.35)');
-    ctx.fillStyle = g; ctx.fillRect(0, shelfTop, outW, slabH);
+    ctx.fillStyle = g; ctx.fillRect(left, shelfTop, width, slabH);
     ctx.restore();
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(0, shelfTop, outW, edge);
-    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, shelfTop + slabH - edge, outW, edge);
+    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(left, shelfTop, width, edge);
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(left, shelfTop + slabH - edge, width, edge);
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.55)';
     ctx.shadowBlur = unit*0.05;
@@ -6002,10 +6012,15 @@
     const ctx = previewCanvas.getContext('2d');
     const worldW = Math.ceil(pw / Math.min(1, zoom)), worldH = Math.ceil(ph / Math.min(1, zoom));
     const offsetX = (worldW - pw) / 2, offsetY = (worldH - ph) / 2;
+    const left = Math.min(0, Math.floor(offsetX - cameraX / zoom));
+    const top = Math.min(0, Math.floor(offsetY - cameraY / zoom));
+    const right = Math.max(worldW, Math.ceil(offsetX + (pw - cameraX) / zoom));
+    const bottom = Math.max(worldH, Math.ceil(offsetY + (ph - cameraY) / zoom));
+    const bounds = left < 0 || top < 0 || right > worldW || bottom > worldH ? { left, top, right, bottom } : null;
     ctx.save();
     ctx.translate(cameraX - offsetX * zoom, cameraY - offsetY * zoom);
     ctx.scale(zoom, zoom);
-    paintShelfScene(ctx, worldW, worldH, lastScene, S, k, x0 + offsetX, shelfTop + offsetY, 0);
+    paintShelfScene(ctx, worldW, worldH, lastScene, S, k, x0 + offsetX, shelfTop + offsetY, 0, bounds);
     ctx.restore();
   }
   function switchDoc(mode){

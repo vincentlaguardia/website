@@ -442,6 +442,14 @@
     </div>
 
     <div class="toolbar">
+      <div class="tb-dd" id="layers-dd">
+        <button type="button" class="btn95" id="btn-layers" aria-haspopup="true" aria-expanded="false">Layers &#9662;</button>
+        <div class="layer-dd-menu" id="layers-menu" hidden></div>
+      </div>
+      <button class="btn95 mode-btn" id="mode-text-btn">TEXT</button>
+      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
+      <button type="button" class="btn95" id="btn-photo" title="Load a photo">Photo</button>
+      <button class="btn95" id="btn-randomize">Randomize</button>
       <div class="tb-dd" id="file-dd">
         <button type="button" class="btn95" id="btn-file" aria-haspopup="true" aria-expanded="false">File &#9662;</button>
         <div class="file-dd-menu" id="file-dd-menu" hidden>
@@ -452,13 +460,6 @@
           <div class="dropdown-item" id="fd-load">Load image</div>
         </div>
       </div>
-      <button type="button" class="btn95" id="btn-photo" title="Load a photo">Photo</button>
-      <div class="tb-dd" id="layers-dd">
-        <button type="button" class="btn95" id="btn-layers" aria-haspopup="true" aria-expanded="false">Layers &#9662;</button>
-        <div class="layer-dd-menu" id="layers-menu" hidden></div>
-      </div>
-      <button class="btn95 mode-btn" id="mode-text-btn">TEXT</button>
-      <button class="btn95 mode-btn active" id="mode-fx-btn">FX</button>
       <button class="btn95" id="btn-rec" title="Record an 8s loop of your changes (3s countdown)">&#9679; Rec GIF</button>
       <button class="btn95" id="btn-loop-mode" title="Loop mode" aria-haspopup="true" aria-expanded="false">Rec Mode &#9662;</button>
       <select id="loop-mode" title="Loop mode" hidden>
@@ -468,7 +469,6 @@
       <button class="btn95" id="btn-rec-stop" title="Stop recording or looping" disabled>&#9632; Stop</button>
       <button class="btn95" id="btn-loop" title="Play the stored loop" disabled>Play Loop</button>
       <button class="btn95" id="btn-loop-clear" title="Discard the stored loop so Save exports a still image again" disabled>Clear Loop</button>
-      <button class="btn95" id="btn-randomize">Randomize</button>
       <div hidden>
         <input type="range" id="zoom-slider" min="25" max="300" step="1" value="95">
         <span id="zoom-val">95%</span>

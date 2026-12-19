@@ -27,14 +27,14 @@ with a mouse or trackpad:
 
 - Scroll over the preview to zoom (25-300%): two-finger trackpad up zooms in,
   down zooms out. Trackpad pinch keeps its usual zoom direction.
-- In **FX** mode with **Point Cloud** enabled, **Shift + left-drag** rotates in 3D.
-  Vertical rotation (pitch) is inverted; horizontal rotation is unchanged.
-- Plain dragging pans the view. Without a point cloud, Shift-drag also pans.
+- In **FX** mode with **Point Cloud** or **Moire Rodeo** enabled, left-drag
+  rotates in 3D. Vertical rotation (pitch) is inverted; horizontal rotation is unchanged.
+- Shift-drag pans the view. Without a 3D effect, plain dragging also pans.
 - Use **Reset view** to recenter and restore the default zoom.
 
-The bottom-left controls appear when Point Cloud is enabled. The Shift-drag
-hint disappears after the first rotation; Reset view remains available while
-Point Cloud is enabled.
+The bottom-left controls appear when a 3D effect is enabled. The drag hint
+disappears after the first rotation; Reset view remains available while
+the effect is enabled.
 
 Pan and zoom only change the preview, not exported image framing. Point-cloud
 rotation changes the effect and is included in exports. Switch to **TEXT** mode
@@ -44,9 +44,9 @@ Mobile touch, pinch, and rotation gestures are unchanged.
 In Record Label Designer, plain dragging an imported jacket photo without Point
 Cloud keeps the existing image-layer move behavior. Its resize handles remain
 editable, including with Point Cloud enabled. These edits change exported artwork.
-With Point Cloud enabled, Shift-drag rotates the cloud instead of editing the
-photo; plain dragging and resize handles still edit the photo. Text and path editing keep their own
-drag controls.
+With a 3D effect enabled, plain dragging rotates instead of moving the photo,
+Shift-drag pans the preview, and resize handles still edit the photo. Text and
+path editing keep their own drag controls.
 
 Serve `vintage-site/` and open `desktop-preview-tests.html` in a desktop browser
 to run the navigation regression checks for both apps.

@@ -35,6 +35,42 @@
       });
       await settle();
       const win = frame.contentWindow, doc = frame.contentDocument;
+      check(app + ': redundant top menu row is removed', !doc.querySelector('.menu-bar') && !doc.getElementById('menu-about'));
+      doc.getElementById('btn-file').click();
+      check(app + ': lower File retains recent files and help',
+        !doc.getElementById('file-dd-menu').hidden &&
+        doc.getElementById('file-dd-menu').contains(doc.getElementById('recent-list')) &&
+        !!doc.getElementById('fd-about') && !!doc.getElementById('fd-quit'));
+      doc.getElementById('fd-about').click();
+      check(app + ': lower File opens About without leaving a menu open',
+        doc.getElementById('about-overlay').classList.contains('show') && doc.getElementById('file-dd-menu').hidden);
+      doc.getElementById('about-ok').click();
+      doc.getElementById('fd-quit').click();
+      check(app + ': lower File retains Quit', doc.getElementById('exit-overlay').classList.contains('show'));
+      doc.getElementById('exit-cancel').click();
+      if(app === 'rld'){
+        doc.getElementById('tab-combined').click();
+        await settle();
+        const color = doc.getElementById('color-btn').getBoundingClientRect();
+        const random = doc.getElementById('btn-randomize').getBoundingClientRect();
+        const slide = doc.getElementById('slide-control').getBoundingClientRect();
+        check('rld: desktop Randomize and Slide share the Color row',
+          doc.querySelector('.doc-tabs').contains(doc.getElementById('btn-randomize')) &&
+          doc.querySelector('.doc-tabs').contains(doc.getElementById('slide-control')) &&
+          random.left >= color.right && slide.left >= random.right &&
+          Math.abs(color.top - random.top) < 3 && Math.abs(color.top - slide.top) < 3 &&
+          win.getComputedStyle(doc.querySelector('.toolbar')).display === 'none');
+        frame.style.width = '390px';
+        await settle();
+        check('rld: mobile keeps Randomize and Slide in its toolbar',
+          doc.querySelector('.toolbar').contains(doc.getElementById('btn-randomize')) &&
+          doc.querySelector('.toolbar').contains(doc.getElementById('slide-control')) &&
+          win.getComputedStyle(doc.querySelector('.toolbar')).display !== 'none');
+        frame.style.width = '1200px';
+        await settle();
+        check('rld: returning to desktop restores the consolidated row',
+          doc.querySelector('.doc-tabs').contains(doc.getElementById('slide-control')));
+      }
       if(app === 'rld'){ doc.getElementById('tab-sleeve').click(); await settle(); }
       const panel = doc.getElementById('canvas-panel'), canvas = doc.getElementById('preview-canvas');
       const zoom = doc.getElementById('zoom-slider');

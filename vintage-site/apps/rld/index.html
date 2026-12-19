@@ -4632,6 +4632,7 @@
   let imgLayer = null, imgSelected = false;
   let renderPending=false;
   let combinedZooming = false, combinedZoomTimer = null;
+  let combinedRefined = false, combinedRefineTimer = null;
   let grainSeed=0;
   // Point Cloud frames better slightly zoomed out; the previous zoom returns when it is turned off.
   let pcZoomPrev = null;
@@ -4662,6 +4663,17 @@
     syncPanelTouch();
     syncPointCloudZoom();
     desktopNavigation?.syncTools();
+    combinedRefined = false;
+    clearTimeout(combinedRefineTimer);
+    if(docMode === 'combined'){
+      combinedRefineTimer = setTimeout(()=>{
+        if(docMode !== 'combined') return;
+        combinedRefined = true;
+        if(renderPending) return;
+        renderPending = true;
+        requestAnimationFrame(()=>{ renderPending=false; doRender(); });
+      }, 250);
+    }
     if(renderPending) return;
     renderPending=true;
     requestAnimationFrame(()=>{ renderPending=false; doRender(); });
@@ -5693,8 +5705,8 @@
   function renderUnitLive(){
     if(!workingCanvas.width) return;
     const zoom = parseInt($('zoom-slider').value, 10) / 90;
-    const size = zoom <= 1 || combinedZooming || previewCanvas.classList.contains('pixel-preview') ? workingCanvas.width :
-      Math.min(1600, Math.ceil(workingCanvas.width * zoom / 200) * 200);
+    const size = !combinedRefined || combinedZooming || previewCanvas.classList.contains('pixel-preview') ? workingCanvas.width :
+      Math.min(1600, Math.ceil(workingCanvas.width * Math.max(2, zoom) / 200) * 200);
     let source = workingCanvas;
     if(size > workingCanvas.width){
       combinedSourceCanvas.width = combinedSourceCanvas.height = size;

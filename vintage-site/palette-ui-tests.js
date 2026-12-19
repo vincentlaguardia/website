@@ -10,19 +10,40 @@ function section(start, end) {
 }
 
 const properties = {};
+const channels = {};
 const state = {
-  document: { documentElement: { style: { setProperty: (key, value) => { properties[key] = value; } } } },
+  document: {
+    documentElement: { style: { setProperty: (key, value) => { properties[key] = value; } } },
+    getElementById: id => ({ setAttribute: (key, value) => { channels[id] = value.split(' ').map(Number); } })
+  },
   localStorage: { setItem() {} }
 };
 vm.createContext(state);
 vm.runInContext(section('function _hexToHsl(', '\n// Restore saved scheme on load'), state);
 state.applyScheme('#ff0000');
 const red = { ...properties };
+const redChannels = { ...channels };
 state.applyScheme('#00ff00');
 assert.notEqual(properties['--acc-mid'], red['--acc-mid'], 'Selection color follows the palette');
-assert.equal(red['--scheme-hue'], '0deg');
-assert.equal(properties['--scheme-hue'], '120deg', 'Browser icon hue follows the palette');
-assert.match(html, /\.icon-ie\s*\{[^}]*hue-rotate\(calc\(var\(--scheme-hue/);
+assert.deepEqual(['r', 'g', 'b'].map(c => redChannels['ie-palette-' + c][0]), [1, 0, 0]);
+assert.deepEqual(['r', 'g', 'b'].map(c => channels['ie-palette-' + c][0]), [0, 1, 0],
+  'The dark letter changes to the selected main color rather than staying black');
+for (const color of ['#9868c0', '#e89870', '#226870']) {
+  state.applyScheme(color);
+  const main = ['r', 'g', 'b'].map(c => channels['ie-palette-' + c][0]);
+  const expected = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255);
+  assert.deepEqual(main, expected);
+  assert.deepEqual(['r', 'g', 'b'].map(c => channels['ie-palette-' + c][1]), main,
+    'Dark shaded pixels retain the main color');
+  const accent = ['r', 'g', 'b'].map(c => channels['ie-palette-' + c][2]);
+  const [h] = state._hexToHsl(color);
+  const accentHex = '#' + accent.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  const [accentHue] = state._hexToHsl(accentHex);
+  assert(Math.abs(((accentHue - h + 360) % 360) - 30) < 1, 'Ring uses an analogous hue');
+}
+assert.match(html, /\.icon-ie\s*\{ filter: url\(#ie-palette-tint\)/);
+assert.match(html, /<filter id="ie-palette-tint" color-interpolation-filters="sRGB">/);
+assert.match(html, /<feColorMatrix type="saturate" values="0"\/>/);
 assert.match(html, /imgIcon\(IE_SHORTCUT_ICON, size, 'icon-ie'\)/);
 assert.match(html, /imgIcon\(IE_SHORTCUT_ICON, 14, 'icon-ie'\)/);
 assert.match(html, /\.mc-grid-item\.mc-sel[^}]*background:\s*var\(--acc-mid\)/);

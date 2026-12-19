@@ -352,7 +352,7 @@
   .grid-item.selected .label { color: #fff; }
   .mc-grid-item [data-mc-label="1"] { color: #000; }
   .mc-grid-item.mc-sel, .mc-grid-item.mc-sel [data-mc-label="1"] { background: var(--acc-mid); color: #fff; }
-  .icon-ie { filter: grayscale(1) sepia(1) saturate(4) hue-rotate(calc(var(--scheme-hue, 270deg) - 40deg)); }
+  .icon-ie { filter: url(#ie-palette-tint); }
   .grid-item.selected:focus, .details-row.selected:focus {
     /* When a grid/row item is both selected and focused, the blue .selected
        background already provides clear visual feedback; suppress the
@@ -1136,6 +1136,18 @@
 <script src="mobile.js" defer></script>
 </head>
 <body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none;">
+    <defs>
+      <filter id="ie-palette-tint" color-interpolation-filters="sRGB">
+        <feColorMatrix type="saturate" values="0"/>
+        <feComponentTransfer>
+          <feFuncR id="ie-palette-r" type="table" tableValues="0.596 0.596 0.8 0.9"/>
+          <feFuncG id="ie-palette-g" type="table" tableValues="0.408 0.408 0.5 0.8"/>
+          <feFuncB id="ie-palette-b" type="table" tableValues="0.753 0.753 0.7 0.95"/>
+        </feComponentTransfer>
+      </filter>
+    </defs>
+  </svg>
 
 <!-- ================= LOGIN SCREEN ================= -->
 <div id="login-screen">
@@ -4493,7 +4505,12 @@ function applyScheme(hex) {
   root.style.setProperty('--acc-mid',   mid);
   root.style.setProperty('--acc-card1', card1);
   root.style.setProperty('--acc-card2', card2);
-  root.style.setProperty('--scheme-hue', h + 'deg');
+  // Keep the dark letter in the main color; the brighter ring uses nearby hues.
+  const iconColors = [hex, hex, _hslToHex((h + 30) % 360, sat, 65), _hslToHex((h + 330) % 360, sat * .6, 85)];
+  ['r', 'g', 'b'].forEach((channel, i) => {
+    document.getElementById('ie-palette-' + channel).setAttribute('tableValues',
+      iconColors.map(color => parseInt(color.slice(1 + i * 2, 3 + i * 2), 16) / 255).join(' '));
+  });
   localStorage.setItem('site-scheme-hex', hex);
 }
 // Restore saved scheme on load

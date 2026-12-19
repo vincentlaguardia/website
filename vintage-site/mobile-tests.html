@@ -155,6 +155,21 @@
     check('Playback updates the progress indicator', Math.abs(Number(seek.value) - 250) <= 1);
     win.eval('mpLoadTrack(mpPlaylist[1], false)');
     check('Changing tracks resets progress', Number(seek.value) === 0);
+    const transportControls = ['mp-prev', 'mp-pause', 'mp-play-selected', 'mp-next'].map(id => doc.getElementById(id));
+    const feedbackAnimations = transportControls.map(control => {
+      control.click();
+      const first = control.getAnimations().find(animation => animation.animationName === 'face-transport-flash');
+      control.click();
+      const second = control.getAnimations().find(animation => animation.animationName === 'face-transport-flash');
+      return { first, second };
+    });
+    check('Transport controls show feedback on every click',
+      feedbackAnimations.every(({ first, second }) => first && second && first !== second));
+    await Promise.all(feedbackAnimations.map(({ second }) => second.finished));
+    await new Promise(resolve => win.requestAnimationFrame(resolve));
+    check('Transport feedback clears after the flash',
+      transportControls.every(control => !control.classList.contains('face-transport-feedback')));
+    win.eval('mpPause()');
     systemVolume.value = '100';
     systemVolume.dispatchEvent(new win.Event('input', { bubbles: true }));
     const playerAudio = win.eval('mpAudio');

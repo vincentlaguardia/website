@@ -391,6 +391,8 @@
   .modal-text{ flex:1; }
   .modal-text h3{ margin:0 0 6px 0; font-size:14px; }
   .modal-text p{ margin:4px 0; font-size:11px; line-height:1.5; }
+  .export-pick-row{ display:flex; align-items:center; gap:8px; margin:8px 0 0; font-size:12px; cursor:pointer; }
+  .export-pick-row input{ margin:0; }
   .modal-actions{ display:flex; gap:8px; justify-content:flex-end; padding:0 16px 14px; }
 
   /* ---- Advanced text overlay + distortion additions ---- */
@@ -1079,6 +1081,26 @@
       <div class="modal-actions">
         <button class="btn95" id="exit-cancel">Cancel</button>
         <button class="btn95" id="exit-reset">Reset All</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="export-pick-overlay">
+    <div class="window modal">
+      <div class="title-bar">
+        <div class="title-bar-text">Export to Your IRL Desktop</div>
+      </div>
+      <div class="modal-body">
+        <div class="modal-text">
+          <h3>Which versions do you want to download?</h3>
+          <label class="export-pick-row"><input type="checkbox" value="both" checked> Both (jacket over label)</label>
+          <label class="export-pick-row"><input type="checkbox" value="jacket" checked> Jacket</label>
+          <label class="export-pick-row"><input type="checkbox" value="label" checked> Label</label>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn95" id="export-pick-cancel">Cancel</button>
+        <button class="btn95" id="export-pick-go">Export</button>
       </div>
     </div>
   </div>
@@ -5998,7 +6020,7 @@
   }
 
   // Export always produces the label, the jacket (with its hole) and the jacket over the label, whatever tab is open.
-  function renderAllExports(){
+  function renderAllExports(wanted = ['label', 'jacket', 'both']){
     if(!originalCanvas.width || !originalCanvas.height) throw new Error('Load an image first.');
     if(renderPending) doRender();
     const start = docMode;
@@ -6006,18 +6028,23 @@
     const previousReuse = reusePointCloudGeometry;
     reusePointCloudGeometry = true;
     try{
-      switchDoc('label');
-      const lab = renderExportCanvas();
-      if(!lab) throw new Error('Could not render the label.');
-      out.push({ name: 'label', canvas: lab });
-      switchDoc('combined');
-      // Export from the artwork, never the interactive Both preview.
-      const unified = renderBothSurface(originalCanvas);
-      const sleeve = document.createElement('canvas'), label = document.createElement('canvas');
-      renderJacketStack(originalCanvas, sleeve, unified);
-      renderLabelStack(originalCanvas, label, undefined, unified);
-      const f = composeFlatExports({ sleeve, label });
-      out.push({ name: 'jacket', canvas: f.jacket }, { name: 'both', canvas: f.both });
+      if(wanted.includes('label')){
+        switchDoc('label');
+        const lab = renderExportCanvas();
+        if(!lab) throw new Error('Could not render the label.');
+        out.push({ name: 'label', canvas: lab });
+      }
+      if(wanted.includes('jacket') || wanted.includes('both')){
+        switchDoc('combined');
+        // Export from the artwork, never the interactive Both preview.
+        const unified = renderBothSurface(originalCanvas);
+        const sleeve = document.createElement('canvas'), label = document.createElement('canvas');
+        renderJacketStack(originalCanvas, sleeve, unified);
+        renderLabelStack(originalCanvas, label, undefined, unified);
+        const f = composeFlatExports({ sleeve, label });
+        if(wanted.includes('jacket')) out.push({ name: 'jacket', canvas: f.jacket });
+        if(wanted.includes('both')) out.push({ name: 'both', canvas: f.both });
+      }
     } finally{
       reusePointCloudGeometry = previousReuse;
       switchDoc(start);
@@ -6027,7 +6054,39 @@
     return out;
   }
 
+  // Resolves with the chosen versions (any of 'both', 'jacket', 'label') or null if cancelled.
+  function chooseExportVersions(){
+    return new Promise(resolve=>{
+      const overlay = $('export-pick-overlay'), go = $('export-pick-go');
+      const boxes = [...overlay.querySelectorAll('input[type=checkbox]')];
+      const sync = ()=>{ go.disabled = !boxes.some(b=>b.checked); };
+      const close = value=>{
+        overlay.classList.remove('show');
+        boxes.forEach(b=>b.removeEventListener('change', sync));
+        go.removeEventListener('click', onGo);
+        $('export-pick-cancel').removeEventListener('click', onCancel);
+        overlay.removeEventListener('click', onBackdrop);
+        document.removeEventListener('keydown', onKey);
+        resolve(value);
+      };
+      const onGo = ()=>close(boxes.filter(b=>b.checked).map(b=>b.value));
+      const onCancel = ()=>close(null);
+      const onBackdrop = e=>{ if(e.target === overlay) close(null); };
+      const onKey = e=>{ if(e.key === 'Escape') close(null); };
+      boxes.forEach(b=>b.addEventListener('change', sync));
+      go.addEventListener('click', onGo);
+      $('export-pick-cancel').addEventListener('click', onCancel);
+      overlay.addEventListener('click', onBackdrop);
+      document.addEventListener('keydown', onKey);
+      sync();
+      overlay.classList.add('show');
+      go.focus();
+    });
+  }
+
   async function savePNGToDisk(){
+    const wanted = await chooseExportVersions();
+    if(!wanted) return;
     let directory;
     if(typeof window.showDirectoryPicker === 'function'){
       try{
@@ -6038,7 +6097,7 @@
       }
     }
     const tag = timestampTag();
-    const files = renderAllExports();
+    const files = renderAllExports(wanted);
     for(const f of files){
       const blob = await canvasToBlob(f.canvas, 'image/png');
       if(!blob) throw new Error('Could not encode the ' + f.name + ' image.');
@@ -6060,7 +6119,8 @@
       setTimeout(()=>URL.revokeObjectURL(url), 10000);
       await new Promise(r=>setTimeout(r, 300));
     }
-    $('status-dims').textContent = directory ? 'Saved 3 PNGs to your computer.' : '3 PNG downloads requested. Check your browser downloads.';
+    const count = files.length, noun = count === 1 ? 'PNG' : 'PNGs';
+    $('status-dims').textContent = directory ? 'Saved ' + count + ' ' + noun + ' to your computer.' : count + ' ' + noun + ' download' + (count === 1 ? '' : 's') + ' requested. Check your browser downloads.';
   }
 
   function sendDesktopExport(name, dataUrl){

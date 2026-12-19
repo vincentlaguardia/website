@@ -874,10 +874,12 @@
     --seek-progress: 0%; z-index: 5;
   }
   .face-nowplaying {
-    position: absolute; left: 0; top: 11px; width: 100%; height: 26px;
+    position: absolute; left: -2px; top: 8px; width: calc(100% + 4px); height: 32px;
     display: flex; align-items: center; justify-content: center;
     background: linear-gradient(to right, #97a7d8 var(--seek-progress), var(--acc-mid) var(--seek-progress));
-    border-radius: 12px;
+    border-radius: 18px;
+    box-shadow: 0 0 0 3px #8f9ecf, 0 0 7px 5px #8f9ecf,
+      inset 0 2px 3px rgba(22,31,76,0.65), inset 0 -2px 3px rgba(192,207,255,0.35);
     color: #dcdf00; font-size: 11px; font-weight: 600;
     overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 10px; box-sizing: border-box;
     pointer-events: none;

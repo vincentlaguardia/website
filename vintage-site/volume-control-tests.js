@@ -36,7 +36,8 @@ function element() {
     setAttribute: (name, value) => { attributes[name] = value; },
     getBoundingClientRect: () => ({ right: 400 }),
     contains: target => target === this,
-    focus() { this.focused = true; }
+    focus() { this.focused = true; },
+    setPointerCapture(id) { this.capturedPointer = id; }
   };
 }
 const ids = ['vol-btn', 'vol-popup', 'vol-slider', 'vol-joint-art', 'vol-ashes', 'vol-wave1', 'vol-wave2', 'vol-x'];
@@ -74,7 +75,7 @@ const context = {
     innerWidth: 420, innerHeight: 600, matchMedia: () => ({ matches: reducedMotion }),
     addEventListener: (type, handler) => { windowHandlers[type] = handler; }
   },
-  mpAudio: player
+  mpAudio: player, mpVolumeNode: null, mpSystemVolume: 1
 };
 vm.runInNewContext(section('/* ---------- system volume ---------- */', '\n// Handle messages from the Technochrome'), context);
 const slider = els['vol-slider'], popup = els['vol-popup'], btn = els['vol-btn'];
@@ -135,6 +136,29 @@ windowHandlers.resize();
 assert.equal(popup.style.left, '8px');
 handlers.mousedown({ target: {} });
 assert.equal(popup.classList.contains('open'), false);
+btn.listeners.click();
+let touchPrevented = false;
+slider.listeners.pointerdown({
+  pointerType: 'touch', isPrimary: true, button: 0, pointerId: 7, clientX: 200,
+  preventDefault() { touchPrevented = true; }
+});
+assert(touchPrevented && slider.capturedPointer === 7, 'Touch slider captures the drag');
+assert.equal(player.volume, 0.5, 'Touching the joint sets the volume immediately');
+slider.listeners.pointermove({ pointerId: 8, clientX: 300 });
+assert.equal(player.volume, 0.5, 'Other fingers cannot change the active drag');
+slider.listeners.pointermove({ pointerId: 7, clientX: 50 });
+assert.equal(player.volume, 0, 'Touch dragging beyond the filter mutes');
+slider.listeners.pointermove({ pointerId: 7, clientX: 350 });
+assert.equal(player.volume, 1, 'Touch dragging beyond the tip clamps to full volume');
+slider.listeners.pointercancel({ pointerId: 7 });
+slider.listeners.pointermove({ pointerId: 7, clientX: 100 });
+assert.equal(player.volume, 1, 'Canceled touches no longer change volume');
+context.mpVolumeNode = { gain: { value: 1 } };
+slider.value = '35';
+slider.listeners.input();
+assert.equal(context.mpVolumeNode.gain.value, 0.35, 'Web Audio gain controls mobile playback volume');
+assert.equal(player.volume, 1, 'Gain control avoids double attenuation');
+assert.equal(context.mpSystemVolume, 0.35, 'Volume is available when the audio graph initializes later');
 
 let desktopDown;
 const desktopContext = {

@@ -15,13 +15,35 @@ const positionState = {
 };
 vm.createContext(positionState);
 vm.runInContext(extract('function mediaPlayerDefaultPosition(', '\nfunction desktopIconPlacementBounds('), positionState);
-assert.equal(positionState.mediaPlayerDefaultPosition().top, 207.5, 'Desktop player starts 40px higher');
-assert.equal(positionState.desktopMediaPlayerExclusionRect().top, 189.5, 'Desktop icon exclusion follows the player');
+assert.equal(positionState.mediaPlayerDefaultPosition().top, 187.5, 'Desktop player starts another 20px higher');
+assert.equal(positionState.desktopMediaPlayerExclusionRect().top, 169.5, 'Desktop icon exclusion follows the player');
 positionState.window.matchMedia = () => ({ matches: true });
 assert.equal(positionState.mediaPlayerDefaultPosition().top, 247.5, 'Mobile player position is unchanged');
 positionState.window.innerHeight = 600;
 positionState.window.matchMedia = () => ({ matches: false });
 assert.equal(positionState.mediaPlayerDefaultPosition().top, 0, 'Position remains on screen at short heights');
+const connections = [];
+const gainNode = { gain: { value: 1 }, connect: target => connections.push(target) };
+const sourceNode = { connect: target => connections.push(target) };
+const analyser = { connect: target => connections.push(target) };
+const graphState = {
+  window: { AudioContext: class {
+    constructor() { this.destination = {}; }
+    createMediaElementSource() { return sourceNode; }
+    createAnalyser() { return analyser; }
+    createGain() { return gainNode; }
+  } },
+  audioCtx: null, mpSourceNode: null, mpAnalyser: null, mpVolumeNode: null,
+  mpSystemVolume: 0.35, mpAudio: { volume: 1 }, EQ_BANDS: [], mpEqGains: {}, mpFilters: {},
+  console
+};
+vm.createContext(graphState);
+vm.runInContext(extract('function mpInitAudioGraph(', '\nfunction mpLoadTrack('), graphState);
+graphState.mpInitAudioGraph();
+assert.equal(gainNode.gain.value, 0.35, 'Audio graph honors volume selected before playback');
+assert(connections.includes(gainNode) && connections.includes(graphState.audioCtx.destination),
+  'Playback routes through the master volume gain');
+assert.equal(graphState.mpAudio.volume, 1, 'Media element stays at unity gain');
 let now = 1000;
 const list = {
   rows: [],

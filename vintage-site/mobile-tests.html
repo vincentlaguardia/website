@@ -119,16 +119,16 @@
     const systemVolume = doc.getElementById('vol-slider');
     systemVolume.value = '35';
     systemVolume.dispatchEvent(new win.Event('input', { bubbles: true }));
-    check('Taskbar volume controls the player', Math.abs(win.eval('mpAudio.volume') - 0.35) < 0.001);
+    check('Taskbar volume controls the player', Math.abs(win.eval('mpVolumeNode ? mpVolumeNode.gain.value : mpAudio.volume') - 0.35) < 0.001);
     systemVolume.value = '0';
     systemVolume.dispatchEvent(new win.Event('input', { bubbles: true }));
-    check('Zero taskbar volume silences the player', win.eval('mpAudio.volume') === 0);
+    check('Zero taskbar volume silences the player', win.eval('mpVolumeNode ? mpVolumeNode.gain.value : mpAudio.volume') === 0);
     systemVolume.value = '35';
     systemVolume.dispatchEvent(new win.Event('input', { bubbles: true }));
-    check('Increasing taskbar volume restores player audio', Math.abs(win.eval('mpAudio.volume') - 0.35) < 0.001);
+    check('Increasing taskbar volume restores player audio', Math.abs(win.eval('mpVolumeNode ? mpVolumeNode.gain.value : mpAudio.volume') - 0.35) < 0.001);
     win.eval("closeWindow('mediaplayer')");
     await win.eval('openMediaPlayerWindow()');
-    check('Reopening the player preserves taskbar volume', Math.abs(win.eval('mpAudio.volume') - 0.35) < 0.001);
+    check('Reopening the player preserves taskbar volume', Math.abs(win.eval('mpVolumeNode ? mpVolumeNode.gain.value : mpAudio.volume') - 0.35) < 0.001);
     check('Track 3 is selected by default without autoplay',
       win.eval('mpIndex === 2 && mpAudio.paused && items[mpPlaylist[mpIndex]].name.includes("[track 3 ")'));
     const seek = doc.getElementById('mp-seek');

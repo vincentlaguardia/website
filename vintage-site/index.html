@@ -931,6 +931,11 @@
   }
   .face-pause { left: 218px; }
   .face-play-selected { left: 252px; }
+  .face-transport-feedback { border-radius: 50%; animation: face-transport-flash 400ms ease-out; }
+  @keyframes face-transport-flash {
+    0% { box-shadow: inset 0 0 0 30px rgba(105,71,133,0.5), 0 0 8px 2px rgba(105,71,133,0.65); }
+    100% { box-shadow: inset 0 0 0 30px rgba(105,71,133,0), 0 0 8px 2px rgba(105,71,133,0); }
+  }
   .face-pause::before {
     content: ''; position: absolute; left: 9px; top: 5px; width: 13px; height: 16px;
     background: #a1bbd1;
@@ -8790,6 +8795,17 @@ async function openMediaPlayerWindow(trackId) {
     });
 
     mpSafe('transport', () => {
+      ['mp-prev', 'mp-pause', 'mp-play-selected', 'mp-next'].forEach(controlId => {
+        const control = document.getElementById(controlId);
+        control.addEventListener('click', () => {
+          control.classList.remove('face-transport-feedback');
+          void control.offsetWidth;
+          control.classList.add('face-transport-feedback');
+        });
+        control.addEventListener('animationend', e => {
+          if (e.animationName === 'face-transport-flash') control.classList.remove('face-transport-feedback');
+        });
+      });
       document.getElementById('mp-pause').addEventListener('click', mpPause);
       document.getElementById('mp-play-selected').addEventListener('click', mpPlaySelected);
       document.getElementById('mp-next').addEventListener('click', () => mpNext());

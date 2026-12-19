@@ -40,7 +40,14 @@ const paper = section('        <svg class="vol-joint"', '        <span class="vo
 assert.equal((paper.match(/M4 7 Q55 5/g) || []).length, 2, 'Leaf wrapper and clipping share the fat silhouette');
 const char = section('        <svg class="vol-char"', '        <svg class="vol-joint"');
 assert.match(char, /vol-char-specks/, 'Burned wrapper includes mottled ash');
-assert.doesNotMatch(char, /clip-path/, 'Charred wrapper retains the full silhouette at every volume');
+const charCss = section('  .vol-char {', '  .vol-joint {');
+assert.match(charCss, /--char-edge: calc\(var\(--vol-progress, 100%\) \+ 3px\)/,
+  'Charred edge follows the burn position rather than remaining full length');
+assert.match(charCss, /clip-path: polygon/, 'Charred wrapper shortens with the burn');
+assert.match(html, /\.extinguished \.vol-joint \{ visibility: hidden/,
+  'Only the black ashy stump remains when extinguished');
+assert.match(paper, /vol-leaf-grain/, 'Darker leaf includes fine grain');
+assert.match(paper, /M22 31.*M182 19/, 'More raised leaf veins span the wrapper');
 assert.match(section('  .vol-joint {', '  .vol-ember {'), /clip-path: polygon/,
   'Burn edge is irregular rather than a harsh straight cut');
 assert.doesNotMatch(paper, /#49351e|#34271a|#c4ac70/, 'Wooden facets and dark gashes are removed');

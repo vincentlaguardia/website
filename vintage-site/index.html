@@ -643,6 +643,13 @@
     width: 100%; height: 100%;
     overflow: visible;
   }
+  .vol-char {
+    --char-edge: calc(var(--vol-progress, 100%) + 3px);
+    clip-path: polygon(0 0, var(--char-edge) 0,
+      calc(var(--char-edge) - 2px) 23%, calc(var(--char-edge) + 1px) 42%,
+      calc(var(--char-edge) - 1px) 63%, calc(var(--char-edge) + 2px) 81%,
+      var(--char-edge) 100%, 0 100%);
+  }
   .vol-joint {
     clip-path: polygon(0 0, var(--vol-progress, 100%) 0,
       calc(var(--vol-progress, 100%) - 2px) 23%, calc(var(--vol-progress, 100%) + 1px) 42%,
@@ -650,6 +657,8 @@
       var(--vol-progress, 100%) 100%, 0 100%);
   }
   #vol-popup.fully-lit .vol-joint { clip-path: none; }
+  #vol-popup.fully-lit .vol-char { visibility: hidden; }
+  #vol-popup.extinguished .vol-joint { visibility: hidden; }
   .vol-ember {
     position: absolute;
     left: var(--vol-progress, 100%); top: 50%;
@@ -1288,18 +1297,23 @@
         <svg class="vol-joint" viewBox="0 0 200 52" preserveAspectRatio="none">
           <defs>
             <linearGradient id="vol-paper-shade" x1="0" y1="0" x2="0" y2="1">
-              <stop stop-color="#8b744d"/><stop offset=".3" stop-color="#998157"/>
-              <stop offset=".7" stop-color="#8c744b"/><stop offset="1" stop-color="#79633f"/>
+              <stop stop-color="#705b3c"/><stop offset=".3" stop-color="#806943"/>
+              <stop offset=".7" stop-color="#735c39"/><stop offset="1" stop-color="#614d30"/>
             </linearGradient>
+            <pattern id="vol-leaf-grain" width="13" height="9" patternUnits="userSpaceOnUse">
+              <path d="M1 3 L4 2 M8 7 L11 6" stroke="#b09a70" stroke-width=".35" opacity=".25"/>
+              <path d="M6 2 L8 3 M2 7 L5 8" stroke="#493c28" stroke-width=".3" opacity=".2"/>
+            </pattern>
             <clipPath id="vol-paper-clip">
               <path d="M4 7 Q55 5 188 7 L198 10 L200 17 L198 40 L190 45 Q60 47 4 45 L0 39 L1 13 Z"/>
             </clipPath>
           </defs>
           <path d="M4 7 Q55 5 188 7 L198 10 L200 17 L198 40 L190 45 Q60 47 4 45 L0 39 L1 13 Z" fill="url(#vol-paper-shade)" stroke="#382b1b" stroke-width="1.5" stroke-linejoin="round"/>
           <g clip-path="url(#vol-paper-clip)">
+            <rect width="200" height="52" fill="url(#vol-leaf-grain)"/>
             <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M8 33 Q83 22 194 18 M39 28 Q32 20 29 13 M69 25 Q63 34 56 39 M103 23 Q96 16 90 11 M137 21 Q131 31 123 37 M169 20 Q161 13 155 10" stroke="#6f5c3d" stroke-width="1" opacity=".3" transform="translate(0 .6)"/>
-              <path d="M8 33 Q83 22 194 18 M39 28 Q32 20 29 13 M69 25 Q63 34 56 39 M103 23 Q96 16 90 11 M137 21 Q131 31 123 37 M169 20 Q161 13 155 10" stroke="#b5a077" stroke-width=".7" opacity=".65"/>
+              <path d="M8 33 Q83 22 194 18 M22 31 Q18 23 15 18 M39 28 Q32 20 29 13 M52 27 Q46 35 42 39 M69 25 Q63 34 56 39 M86 24 Q80 17 75 13 M103 23 Q96 16 90 11 M120 22 Q113 31 108 36 M137 21 Q131 31 123 37 M151 20 Q145 13 139 9 M169 20 Q161 13 155 10 M182 19 Q177 29 170 34" stroke="#4f422c" stroke-width="1" opacity=".3" transform="translate(0 .6)"/>
+              <path d="M8 33 Q83 22 194 18 M22 31 Q18 23 15 18 M39 28 Q32 20 29 13 M52 27 Q46 35 42 39 M69 25 Q63 34 56 39 M86 24 Q80 17 75 13 M103 23 Q96 16 90 11 M120 22 Q113 31 108 36 M137 21 Q131 31 123 37 M151 20 Q145 13 139 9 M169 20 Q161 13 155 10 M182 19 Q177 29 170 34" stroke="#a99164" stroke-width=".7" opacity=".65"/>
             </g>
           </g>
         </svg>

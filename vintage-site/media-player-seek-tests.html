@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Media Player Seek Tests</title>
+<style>
+  body { font-family:monospace; }
+  .pass { color:green; } .fail { color:red; }
+  iframe { display:block; border:0; margin-top:12px; }
+</style>
+</head>
+<body>
+<h1>Media Player Seek Tests</h1>
+<div id="results"></div>
+<div id="summary">Running...</div>
+<script>
+(async () => {
+  let passed = 0, failed = 0;
+  function check(name, condition) {
+    const row = document.createElement('div');
+    row.className = condition ? 'pass' : 'fail';
+    row.textContent = (condition ? 'PASS ' : 'FAIL ') + name;
+    document.getElementById('results').append(row);
+    if (condition) passed++; else failed++;
+  }
+  try {
+    const frame = document.createElement('iframe');
+    frame.style.width = '1200px'; frame.style.height = '900px';
+    frame.src = 'index.html';
+    await new Promise((resolve, reject) => {
+      frame.onload = resolve; frame.onerror = reject; document.body.append(frame);
+    });
+    const win = frame.contentWindow, doc = frame.contentDocument;
+    doc.getElementById('login-screen').style.display = 'none';
+    doc.getElementById('desktop').style.display = 'block';
+    await win.openMediaPlayerWindow();
+    const seek = doc.getElementById('mp-seek');
+    seek.disabled = false;
+    const notch = doc.querySelector('.face-seek-notch.bottom');
+    const controls = [...doc.querySelectorAll('.face-hit-min, .face-hit-close')];
+    const center = rect => [rect.left + rect.width / 2, rect.top + rect.height / 2];
+    const overlaps = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    for (const progress of [0, 50, 95, 100]) {
+      seek.parentElement.style.setProperty('--seek-progress', progress + '%');
+      const rect = notch.getBoundingClientRect();
+      check(progress + '% notch targets the seek input', doc.elementFromPoint(...center(rect)) === seek);
+      check(progress + '% notch avoids window controls', controls.every(control => !overlaps(rect, control.getBoundingClientRect())));
+    }
+    check('seek input avoids window controls', controls.every(control => !overlaps(seek.getBoundingClientRect(), control.getBoundingClientRect())));
+    for (const control of controls) {
+      check(control.title + ' remains clickable', doc.elementFromPoint(...center(control.getBoundingClientRect())) === control);
+    }
+  } catch (e) {
+    check('unexpected error: ' + e.message, false);
+  }
+  document.getElementById('summary').textContent = passed + ' passed, ' + failed + ' failed';
+})();
+</script>
+</body>
+</html>

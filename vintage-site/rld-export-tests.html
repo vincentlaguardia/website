@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="UTF-8">
+<title>RLD Export Regression Tests</title>
+<style>body{font-family:monospace}.pass{color:green}.fail{color:red}iframe{width:1400px;height:850px;border:0}</style>
+<h1>RLD Export Regression Tests</h1>
+<div id="results"></div><div id="summary">Running...</div>
+<script>
+(async()=>{
+  let passed = 0, failed = 0, database, api;
+  const dbName = 'rld-export-test-' + crypto.randomUUID();
+  const check = (name, condition)=>{
+    const row = document.createElement('div');
+    row.className = condition ? 'pass' : 'fail';
+    row.textContent = (condition ? 'PASS ' : 'FAIL ') + name;
+    document.getElementById('results').append(row);
+    condition ? passed++ : failed++;
+  };
+  const waitFor = async predicate=>{
+    for(let i=0;i<200;i++){
+      if(predicate()) return;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    throw new Error('Timed out waiting for export.');
+  };
+  const frame = document.createElement('iframe');
+  try{
+    const source = await fetch('index.html').then(r=>r.text());
+    const helpers = source.slice(source.indexOf('function saveCustomFolders('), source.indexOf('function saveFolderIconPositions()'));
+    const saved = {}, items = { desktop: { children: [] } }, customFolders = {}, childrenOverrides = {};
+    let restore;
+    const storage = {
+      setItem(key, value){
+        if(value.length > 250000) throw new DOMException('Metadata quota exceeded', 'QuotaExceededError');
+        saved[key] = value;
+      }
+    };
+    api = new Function('items','customFolders','childrenOverrides','localStorage','indexedDB','window','buildDesktopIcons', helpers +
+      '\nreturn {addStoredPictureToDesktop, storedPicture, openPictureDatabase};')(
+        items, customFolders, childrenOverrides, storage,
+        { open: (_, version)=>indexedDB.open(dbName, version) },
+        { addEventListener: (_, handler)=>{ restore = handler; } }, ()=>{});
+    const messages = [];
+    window.addEventListener('message', async e=>{
+      if(e.origin !== location.origin || e.source !== frame.contentWindow || e.data?.type !== 'rld-save-to-desktop') return;
+      let error;
+      try{
+        messages.push(e.data);
+        await api.addStoredPictureToDesktop(e.data.name, e.data.dataUrl, 'rld');
+      } catch(failure){ error = failure.message; }
+      e.source.postMessage({ type:'rld-export-result', requestId:e.data.requestId, error }, e.origin);
+    });
+    frame.src = 'apps/rld/?export-regression=1';
+    await new Promise(resolve=>{ frame.onload = resolve; document.body.append(frame); });
+    const win = frame.contentWindow, doc = frame.contentDocument, alerts = [];
+    win.alert = message=>alerts.push(message);
+    win.prompt = (_, value)=>value;
+    await new Promise(resolve=>setTimeout(resolve,1200));
+    const slide = doc.getElementById('slide-slider');
+    check('Slide track is compact on desktop', Math.abs(slide.getBoundingClientRect().width - 128) < 1);
+    const preview = doc.getElementById('preview-canvas');
+    check('Both has no painted background', preview.getContext('2d').getImageData(0,0,1,1).data[3] === 0);
+    const panel = doc.getElementById('canvas-panel'), bothBackground = win.getComputedStyle(panel).background;
+    doc.getElementById('tab-sleeve').click();
+    check('Both shares Jacket document backdrop', bothBackground === win.getComputedStyle(panel).background);
+    doc.getElementById('tab-combined').click();
+    doc.getElementById('fd-save-desktop').click();
+    await waitFor(()=>doc.getElementById('status-dims').textContent.includes('Exported 3') || alerts.length);
+    check('Virtual export confirms all three files without error (' + alerts.join('; ') + ')', messages.length === 3 && alerts.length === 0);
+    check('Full-resolution PNGs exceed the simulated metadata quota', messages.some(message=>message.dataUrl.length > 250000));
+    check('Three distinct virtual desktop icons are added', items.desktop.children.length === 3 && new Set(items.desktop.children).size === 3);
+    const metadata = JSON.parse(saved['site-custom-folders']);
+    check('Metadata only stores small thumbnails', Object.values(metadata).every(item=>item.file === item.thumb && item.pictureStorageKey));
+    for(const item of Object.values(customFolders)){
+      check('Full PNG survives IndexedDB round trip: ' + item.name, await api.storedPicture('get', item.pictureStorageKey) === item.file);
+      item.file = item.thumb;
+    }
+    restore();
+    await waitFor(()=>Object.values(customFolders).every(item=>item.file !== item.thumb));
+    check('Full images restore after metadata reload', Object.values(customFolders).every(item=>item.file.length > item.thumb.length));
+    const files = [], downloads = [];
+    win.showDirectoryPicker = async options=>{
+      check('Computer export requests a writable native destination picker', options.mode === 'readwrite' && options.startIn === 'desktop');
+      return { getFileHandle:async name=>({ createWritable:async()=>({
+        write:async blob=>files.push({name,blob}), close:async()=>{}
+      }) }) };
+    };
+    doc.getElementById('fd-save-irl').click();
+    await waitFor(()=>doc.getElementById('status-dims').textContent.includes('Saved 3'));
+    check('Native destination receives three PNGs', files.length === 3 && files.every(f=>f.blob.type === 'image/png' && f.name.endsWith('.png')));
+    for(const file of files){
+      const image = await createImageBitmap(file.blob);
+      check('Computer PNG is 2500 x 2500: ' + file.name, image.width === 2500 && image.height === 2500);
+      image.close();
+    }
+    win.showDirectoryPicker = undefined;
+    win.HTMLAnchorElement.prototype.click = function(){ downloads.push(this.download); };
+    doc.getElementById('fd-save-irl').click();
+    await waitFor(()=>doc.getElementById('status-dims').textContent.includes('downloads requested'));
+    check('Unsupported browsers request normal downloads', downloads.length === 3 && downloads.every(name=>name.endsWith('.png')));
+    win.showDirectoryPicker = async()=>{ throw new DOMException('Cancelled','AbortError'); };
+    doc.getElementById('fd-save-irl').click();
+    await new Promise(resolve=>setTimeout(resolve,300));
+    check('Cancelling the native picker does not download or report an error', downloads.length === 3 && alerts.length === 0);
+    win.showDirectoryPicker = async()=>{ throw new Error('Permission denied'); };
+    doc.getElementById('fd-save-irl').click();
+    await waitFor(()=>alerts.length);
+    check('Native picker errors are surfaced without fallback downloads', alerts[0].includes('Permission denied') && downloads.length === 3);
+    const saveMetadata = storage.setItem;
+    storage.setItem = ()=>{ throw new Error('Storage denied'); };
+    let rejected = false;
+    try{ await api.addStoredPictureToDesktop('failed.png', messages[0].dataUrl, 'rld'); }
+    catch(error){ rejected = error.message === 'Storage denied'; }
+    storage.setItem = saveMetadata;
+    check('Metadata storage failures reject without adding a phantom icon', rejected && items.desktop.children.length === 3 && Object.keys(customFolders).length === 3);
+  } catch(error){ check(error.stack || error.message, false); }
+  finally{
+    if(api) database = await api.openPictureDatabase();
+    if(database) database.close();
+    indexedDB.deleteDatabase(dbName);
+    frame.remove();
+    document.getElementById('summary').textContent = passed + ' passed, ' + failed + ' failed';
+  }
+})();
+</script>
+</html>

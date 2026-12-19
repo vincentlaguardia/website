@@ -101,7 +101,7 @@ state.mpAudio = { addEventListener: (event, handler) => { listeners[event] = han
 let opened;
 state.openPictureWindow = (...args) => { opened = args; };
 vm.runInContext(extract('let mpIsPlaying = false;', "// Formats a band's cutoff"), state);
-assert.match(html, /animation: face-record-spin calc\(60s \/ 33\) linear infinite;\s*animation-play-state: paused;/);
+assert.match(html, /animation: face-record-spin calc\(60s \/ 21\.45\) linear infinite;\s*animation-play-state: paused;/);
 for (const event of ['pause', 'waiting', 'ended', 'emptied', 'error']) {
   listeners.playing();
   assert(imageClasses.has('playing'), 'Playing starts rotation');

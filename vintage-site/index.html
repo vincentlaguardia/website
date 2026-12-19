@@ -629,8 +629,9 @@
     position: absolute;
     left: var(--vol-progress, 100%); top: 50%;
     width: 11px; height: 11px;
-    border: 2px solid #4a1108; border-radius: 50%;
-    background: #ff2415; box-shadow: 0 0 6px 2px #ff8a2a;
+    border: 2px solid #3c1538; border-radius: 40%;
+    background: radial-gradient(circle at 35% 30%, #fff1a6 0, #ff3b32 35%, #ae1628 75%);
+    box-shadow: 1px 2px 1px #222a5c, 0 0 6px 2px #ff643d;
     transform: translate(-50%, -50%);
     transition: left .3s linear;
   }
@@ -641,8 +642,8 @@
   .vol-ash {
     position: absolute;
     width: 6px; height: 6px;
-    border: 1px solid #534d43; border-radius: 35%;
-    background: #aaa295;
+    border: 1px solid #323a62; border-radius: 1px;
+    background: linear-gradient(135deg, #c0c8e1 0 45%, #7986ab 45% 100%);
   }
   @media (prefers-reduced-motion: reduce) {
     .vol-joint, .vol-ember { transition: none; }
@@ -1005,7 +1006,7 @@
     -webkit-mask-image: radial-gradient(circle closest-side, #000 calc(100% - 1.5px), transparent 100%);
     mask-image: radial-gradient(circle closest-side, #000 calc(100% - 1.5px), transparent 100%);
     backface-visibility: hidden; will-change: transform;
-    animation: face-record-spin calc(60s / 33) linear infinite;
+    animation: face-record-spin calc(60s / 21.45) linear infinite;
     animation-play-state: paused;
   }
   .face-record-art.playing { animation-play-state: running; }
@@ -1222,12 +1223,32 @@
     <div class="vol-joint-control">
       <div id="vol-joint-art" class="vol-joint-art" aria-hidden="true">
         <svg class="vol-joint" viewBox="0 0 240 52" preserveAspectRatio="none">
-          <path d="M37 18 Q75 17 205 8 Q218 8 220 15 L220 37 Q218 44 205 44 Q75 35 37 34 Z" fill="#b9a65a" stroke="#21150c" stroke-width="3" stroke-linejoin="round"/>
-          <path d="M38 21 Q115 20 205 12" fill="none" stroke="#e9d896" stroke-width="3" stroke-linecap="round"/>
-          <path d="M38 30 Q110 31 204 40" fill="none" stroke="#786c39" stroke-width="2" stroke-linecap="round"/>
-          <path d="M12 19 Q7 19 7 24 L7 29 Q7 34 12 34 L38 34 L38 18 Z" fill="#f3e5b3" stroke="#21150c" stroke-width="3" stroke-linejoin="round"/>
-          <path d="M15 22 L15 31 M21 22 L21 31" fill="none" stroke="#c4b987" stroke-width="1.5"/>
-          <path d="M220 16 L231 19 L226 25 L234 28 L220 37 Z" fill="#9a874a" stroke="#21150c" stroke-width="3" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="vol-paper-shade" x1="0" y1="0" x2="0" y2="1">
+              <stop stop-color="#455589"/><stop offset=".22" stop-color="#aab9e3"/>
+              <stop offset=".42" stop-color="#d0d9f1"/><stop offset=".66" stop-color="#8597cf"/>
+              <stop offset="1" stop-color="#293b72"/>
+            </linearGradient>
+            <linearGradient id="vol-filter-shade" x1="0" y1="0" x2="0" y2="1">
+              <stop stop-color="#f8efc2"/><stop offset=".45" stop-color="#e4cc7b"/>
+              <stop offset="1" stop-color="#9d8243"/>
+            </linearGradient>
+            <clipPath id="vol-paper-clip">
+              <path d="M37 18 Q75 17 205 8 Q218 8 220 15 L220 37 Q218 44 205 44 Q75 35 37 34 Z"/>
+            </clipPath>
+          </defs>
+          <path d="M220 16 L231 19 L226 25 L234 28 L220 37 Z" fill="#6174a7" stroke="#202d59" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M37 18 Q75 17 205 8 Q218 8 220 15 L220 37 Q218 44 205 44 Q75 35 37 34 Z" fill="url(#vol-paper-shade)" stroke="#202d59" stroke-width="2.5" stroke-linejoin="round"/>
+          <g clip-path="url(#vol-paper-clip)">
+            <path d="M44 19 L93 14 L76 25 Z M104 14 L153 11 L137 26 Z M165 11 L209 8 L194 24 Z" fill="#e1e9ff" opacity=".22"/>
+            <path d="M45 32 L76 25 L103 36 Z M103 36 L137 26 L164 40 Z M164 40 L194 24 L218 42 Z" fill="#26396f" opacity=".22"/>
+            <path d="M55 19 L63 33 M103 16 L113 37 M153 13 L165 40 M200 10 L213 42" stroke="#536598" stroke-width=".8" opacity=".45"/>
+          </g>
+          <path d="M39 21 Q115 20 205 12" fill="none" stroke="#e7edff" stroke-width="2" opacity=".8" stroke-linecap="round"/>
+          <path d="M39 31 Q110 32 205 40" fill="none" stroke="#35477e" stroke-width="1.5" opacity=".8" stroke-linecap="round"/>
+          <path d="M12 19 Q7 19 7 24 L7 29 Q7 34 12 34 L38 34 L38 18 Z" fill="url(#vol-filter-shade)" stroke="#26345e" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M14 21 L14 32 M18 21 L18 32 M32 19 L32 34" fill="none" stroke="#806d4a" stroke-width="1" opacity=".8"/>
+          <path d="M11 21 L29 21" stroke="#fff4c9" stroke-width="1.5" opacity=".8"/>
         </svg>
         <span class="vol-ember"></span>
       </div>

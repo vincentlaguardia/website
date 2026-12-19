@@ -125,6 +125,60 @@ Animation exports retain their existing sizes for playback performance.</p>
           check(name + ': ' + w + ' x ' + h + ' source exports with preserved aspect ratio',
             file?.width === 2500 && file?.height === Math.round(2500 * h / w));
         }
+        toggle.click();
+        app.doc.getElementById('splat-rot-h').value = 17;
+        app.doc.getElementById('splat-rot-h').dispatchEvent(new app.win.Event('input', { bubbles:true }));
+        await settle();
+        const proto = app.win.CanvasRenderingContext2D.prototype, drawImage = proto.drawImage;
+        let flattened = false, hardEdges = false, pickerFirst = false, saved, expectedPixels;
+        proto.drawImage = function(...args){
+          if(args[0] === canvas && this.canvas !== canvas){
+            flattened = true; hardEdges = this.imageSmoothingEnabled === false;
+            const expected = app.doc.createElement('canvas');
+            expected.width = this.canvas.width; expected.height = this.canvas.height;
+            const context = expected.getContext('2d');
+            context.imageSmoothingEnabled = this.imageSmoothingEnabled;
+            drawImage.call(context, ...args);
+            expectedPixels = context.getImageData(0, 0, expected.width, expected.height).data;
+          }
+          return drawImage.apply(this, args);
+        };
+        app.win.showSaveFilePicker = async () => {
+          pickerFirst = app.captures.length === 0 && !flattened;
+          return { createWritable:async()=>({ write:async blob=>{ saved = blob; }, close:async()=>{} }) };
+        };
+        try{
+          const files = await exportsAfter(app, '#fd-save');
+          check('echo-trail: native Save opens before encoding the 3D image', pickerFirst);
+          check('echo-trail: computer export flattens the visible Point Cloud with hard edges', flattened && hardEdges);
+          check('echo-trail: native destination receives a full-size still PNG',
+            saved?.type === 'image/png' && files.length === 1 && files[0].width === 2500 && files[0].height === 1250);
+          const bitmap = await createImageBitmap(saved);
+          const decoded = app.doc.createElement('canvas');
+          decoded.width = bitmap.width; decoded.height = bitmap.height;
+          const context = decoded.getContext('2d');
+          drawImage.call(context, bitmap, 0, 0);
+          const actualPixels = context.getImageData(0, 0, decoded.width, decoded.height).data;
+          check('echo-trail: saved PNG exactly preserves the flattened 3D frame',
+            expectedPixels.length === actualPixels.length && expectedPixels.every((value,index)=>value === actualPixels[index]));
+          bitmap.close();
+          toggle.click();
+          const moire = app.doc.querySelector('[data-target="moire-amount"]');
+          const rodeo = app.doc.querySelector('[data-target="moire-rodeo"]');
+          if(!moire.classList.contains('active')) moire.click();
+          if(!rodeo.classList.contains('active')) rodeo.click();
+          for(const [id,value] of [['moire-amount',70],['moire-rodeo',60]]){
+            app.doc.getElementById(id).value = value;
+            app.doc.getElementById(id).dispatchEvent(new app.win.Event('input', { bubbles:true }));
+          }
+          app.doc.getElementById('moire-rodeo-h').value = 17;
+          app.doc.getElementById('moire-rodeo-h').dispatchEvent(new app.win.Event('input', { bubbles:true }));
+          await settle();
+          flattened = false; saved = undefined;
+          const rodeoFiles = await exportsAfter(app, '#fd-save');
+          check('echo-trail: Rodeo 3D pose also flattens smoothly into a still PNG',
+            flattened && !hardEdges && saved?.type === 'image/png' && rodeoFiles.length === 1);
+        } finally { proto.drawImage = drawImage; app.win.showSaveFilePicker = undefined; }
       } else {
         const proto = app.win.CanvasRenderingContext2D.prototype, drawImage = proto.drawImage;
         const crops = [];

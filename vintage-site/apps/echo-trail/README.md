@@ -62,6 +62,11 @@ File offers **Export to Desktop** for the site's virtual desktop and
 **Export to Your IRL Desktop** for a browser download to your computer.
 Virtual-desktop export requires opening the app inside the site. Browser
 downloads use your browser's configured download location.
+Echo Trail's computer export opens the native Save dialog before rendering when
+supported. Point Cloud and Rodeo exports flatten the visible 3D pose into a PNG
+at the document's output size; Point Cloud preserves its hard-edged dots.
+File export always saves a still image, even with a recorded loop. Use the
+dedicated loop export controls for animations.
 The toolbar's File dropdown also contains recent images, import, reset, About,
 and Quit; there is no separate top File/About menu row.
 
@@ -70,6 +75,9 @@ the right of Color in the document row; mobile keeps its separate compact toolba
 Slide uses a compact fixed-width track rather than filling the desktop row.
 Both uses the same blank document backdrop as Jacket, without a concrete wall or
 shelf. Preview zoom keeps the jacket center anchored and does not affect exports.
+Both zoom, pan and viewport resizing repaint the cached artwork once per animation
+frame without rerunning effects or switching preview quality. Artwork edits still
+rebuild and refine the preview.
 
 RLD's computer export opens a native destination-folder picker when supported,
 then writes all three PNGs there. Other browsers use regular downloads; enable

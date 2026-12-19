@@ -70,6 +70,59 @@
         await settle();
         check('rld: returning to desktop restores the consolidated row',
           doc.querySelector('.doc-tabs').contains(doc.getElementById('slide-control')));
+        await settle();
+        const preview = doc.getElementById('preview-canvas');
+        const panel = doc.getElementById('canvas-panel');
+        const proto = win.CanvasRenderingContext2D.prototype;
+        const getImageData = proto.getImageData, drawImage = proto.drawImage;
+        const beforeZoom = preview.toDataURL('image/png');
+        let reads = 0, draws = 0;
+        const sources = new Set();
+        proto.getImageData = function(...args){ reads++; return getImageData.apply(this, args); };
+        proto.drawImage = function(...args){
+          if(this.canvas === preview){ draws++; sources.add(args[0]); }
+          return drawImage.apply(this, args);
+        };
+        try{
+          for(let i=0;i<8;i++){
+            panel.dispatchEvent(new win.WheelEvent('wheel', { deltaY:i%2 ? -60 : 60, bubbles:true, cancelable:true }));
+            await new Promise(resolve=>win.requestAnimationFrame(resolve));
+          }
+          await new Promise(resolve=>setTimeout(resolve,600));
+          check('rld: Both zoom never reruns pixel effects', reads === 0);
+          check('rld: Both zoom retains one artwork source during and after interaction', draws >= 8 && sources.size === 1);
+          check('rld: returning to the same zoom preserves the exact rendered aesthetic', preview.toDataURL('image/png') === beforeZoom);
+          const beforePan = draws;
+          panel.setPointerCapture = ()=>{};
+          panel.hasPointerCapture = ()=>false;
+          for(const [type,x,y] of [['pointerdown',400,400],['pointermove',460,430],['pointerup',460,430]]){
+            preview.dispatchEvent(new win.PointerEvent(type, { pointerId:55, pointerType:'mouse', button:0,
+              clientX:x, clientY:y, shiftKey:true, bubbles:true, cancelable:true }));
+          }
+          await new Promise(resolve=>win.requestAnimationFrame(resolve));
+          check('rld: Both pan also reuses artwork without pixel effects', draws > beforePan && reads === 0 && sources.size === 1);
+          const beforeResize = draws;
+          frame.style.width = '1300px';
+          await settle();
+          check('rld: viewport resizing preserves cached artwork', draws > beforeResize && reads === 0 && sources.size === 1);
+          frame.style.width = '1200px';
+          await settle();
+          const grain = doc.getElementById('grain-intensity');
+          const toggle = doc.querySelector('[data-target="grain-intensity"]');
+          const oldValue = grain.value, wasActive = toggle.classList.contains('active');
+          if(!wasActive) toggle.click();
+          grain.value = 35;
+          grain.dispatchEvent(new win.Event('input', { bubbles:true }));
+          await settle();
+          check('rld: artwork edits still rerun effects and replace the cached source', reads > 0 && sources.size > 1);
+          grain.value = oldValue;
+          if(!wasActive) toggle.click();
+          grain.dispatchEvent(new win.Event('input', { bubbles:true }));
+          await settle();
+        } finally{
+          proto.getImageData = getImageData; proto.drawImage = drawImage;
+        }
+        panel.querySelector('.desktop-preview-tools button').click();
       }
       if(app === 'rld'){ doc.getElementById('tab-sleeve').click(); await settle(); }
       const panel = doc.getElementById('canvas-panel'), canvas = doc.getElementById('preview-canvas');

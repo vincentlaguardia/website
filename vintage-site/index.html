@@ -638,12 +638,18 @@
     left: 11.9px; right: 11.9px; top: 13.6px; height: 35.7px;
     pointer-events: none;
   }
-  .vol-joint {
+  .vol-char, .vol-joint {
     position: absolute; inset: 0;
     width: 100%; height: 100%;
     overflow: visible;
-    clip-path: inset(0 calc(100% - var(--vol-progress, 100%)) 0 0);
   }
+  .vol-joint {
+    clip-path: polygon(0 0, var(--vol-progress, 100%) 0,
+      calc(var(--vol-progress, 100%) - 2px) 23%, calc(var(--vol-progress, 100%) + 1px) 42%,
+      calc(var(--vol-progress, 100%) - 1px) 63%, calc(var(--vol-progress, 100%) + 2px) 81%,
+      var(--vol-progress, 100%) 100%, 0 100%);
+  }
+  #vol-popup.fully-lit .vol-joint { clip-path: none; }
   .vol-ember {
     position: absolute;
     left: var(--vol-progress, 100%); top: 50%;
@@ -1264,12 +1270,26 @@
   <div id="vol-popup">
     <div class="vol-joint-control">
       <div id="vol-joint-art" class="vol-joint-art" aria-hidden="true">
+        <svg class="vol-char" viewBox="0 0 200 52" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="vol-char-shade" x1="0" y1="0" x2="0" y2="1">
+              <stop stop-color="#52504a"/><stop offset=".4" stop-color="#292824"/>
+              <stop offset="1" stop-color="#171714"/>
+            </linearGradient>
+            <pattern id="vol-char-specks" width="19" height="13" patternUnits="userSpaceOnUse">
+              <path d="M2 2 L5 1 L4 4 Z M12 8 L16 7 L14 10 Z" fill="#aaa79e" opacity=".6"/>
+              <path d="M8 3 L11 4 L9 6 Z M1 10 L4 9 L3 12 Z" fill="#090909" opacity=".7"/>
+              <path d="M15 2 L18 3 M6 8 L9 9" stroke="#77746b" stroke-width=".5"/>
+            </pattern>
+          </defs>
+          <path d="M4 7 Q55 5 188 7 L198 10 L200 17 L198 40 L190 45 Q60 47 4 45 L0 39 L1 13 Z" fill="url(#vol-char-shade)" stroke="#24231f" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M4 7 Q55 5 188 7 L198 10 L200 17 L198 40 L190 45 Q60 47 4 45 L0 39 L1 13 Z" fill="url(#vol-char-specks)"/>
+        </svg>
         <svg class="vol-joint" viewBox="0 0 200 52" preserveAspectRatio="none">
           <defs>
             <linearGradient id="vol-paper-shade" x1="0" y1="0" x2="0" y2="1">
-              <stop stop-color="#766039"/><stop offset=".22" stop-color="#b59a63"/>
-              <stop offset=".42" stop-color="#927344"/><stop offset=".66" stop-color="#705532"/>
-              <stop offset="1" stop-color="#3f301e"/>
+              <stop stop-color="#8b744d"/><stop offset=".3" stop-color="#998157"/>
+              <stop offset=".7" stop-color="#8c744b"/><stop offset="1" stop-color="#79633f"/>
             </linearGradient>
             <clipPath id="vol-paper-clip">
               <path d="M4 7 Q55 5 188 7 L198 10 L200 17 L198 40 L190 45 Q60 47 4 45 L0 39 L1 13 Z"/>
@@ -1277,14 +1297,11 @@
           </defs>
           <path d="M4 7 Q55 5 188 7 L198 10 L200 17 L198 40 L190 45 Q60 47 4 45 L0 39 L1 13 Z" fill="url(#vol-paper-shade)" stroke="#382b1b" stroke-width="1.5" stroke-linejoin="round"/>
           <g clip-path="url(#vol-paper-clip)">
-            <path d="M7 8 L56 6 L39 25 Z M67 6 L116 7 L100 26 Z M128 7 L172 7 L157 24 Z" fill="#c4ac70" opacity=".25"/>
-            <path d="M8 43 L39 25 L66 46 Z M66 46 L100 26 L127 46 Z M127 46 L157 24 L198 42 Z" fill="#34271a" opacity=".28"/>
-            <path d="M16 5 Q21 24 31 48 M60 5 Q66 27 78 48 M111 5 Q116 26 130 48 M161 5 Q164 26 180 46" stroke="#c1a05d" stroke-width=".8" opacity=".65"/>
-            <path d="M6 40 Q38 34 61 9 Q85 16 109 43 Q132 32 160 8 Q180 16 198 34" fill="none" stroke="#49351e" stroke-width="1.2"/>
-            <path d="M10 16 L32 22 M43 31 L58 36 M83 14 L95 20 M115 33 L140 38 M157 19 L171 24 M178 34 L193 38" stroke="#d1b478" stroke-width=".6" opacity=".5"/>
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 33 Q83 22 194 18 M39 28 Q32 20 29 13 M69 25 Q63 34 56 39 M103 23 Q96 16 90 11 M137 21 Q131 31 123 37 M169 20 Q161 13 155 10" stroke="#6f5c3d" stroke-width="1" opacity=".3" transform="translate(0 .6)"/>
+              <path d="M8 33 Q83 22 194 18 M39 28 Q32 20 29 13 M69 25 Q63 34 56 39 M103 23 Q96 16 90 11 M137 21 Q131 31 123 37 M169 20 Q161 13 155 10" stroke="#b5a077" stroke-width=".7" opacity=".65"/>
+            </g>
           </g>
-          <path d="M5 11 Q78 8 188 11" fill="none" stroke="#c1a373" stroke-width="1" opacity=".6" stroke-linecap="round"/>
-          <path d="M5 41 Q73 44 188 41" fill="none" stroke="#35291b" stroke-width="1.5" opacity=".8" stroke-linecap="round"/>
         </svg>
         <span class="vol-ember"><svg viewBox="0 0 16 48" preserveAspectRatio="none">
           <defs><linearGradient id="vol-ember-shade" x1="0" y1="0" x2="1" y2="0">
@@ -10082,6 +10099,7 @@ document.getElementById('password-input').addEventListener('change', () => {
   function updateControl() {
     popup.style.setProperty('--vol-progress', (10 + sysVol * .9) + '%');
     popup.classList.toggle('extinguished', sysVol === 0);
+    popup.classList.toggle('fully-lit', sysVol === 100);
     const emberHeight = 27.46;
     popup.style.setProperty('--vol-ember-height', emberHeight.toFixed(2) + 'px');
     popup.style.setProperty('--vol-smoke-lift', (emberHeight / 2 - 3).toFixed(2) + 'px');

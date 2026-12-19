@@ -38,6 +38,13 @@ assert.doesNotMatch(html, /class="vol-filter"/, 'Blunt has no filter');
 assert.match(popupCss, /calc\(100vw - 16px\)/, 'Joint still fits narrow mobile viewports');
 const paper = section('        <svg class="vol-joint"', '        <span class="vol-ember"');
 assert.equal((paper.match(/M4 7 Q55 5/g) || []).length, 2, 'Leaf wrapper and clipping share the fat silhouette');
+const char = section('        <svg class="vol-char"', '        <svg class="vol-joint"');
+assert.match(char, /vol-char-specks/, 'Burned wrapper includes mottled ash');
+assert.doesNotMatch(char, /clip-path/, 'Charred wrapper retains the full silhouette at every volume');
+assert.match(section('  .vol-joint {', '  .vol-ember {'), /clip-path: polygon/,
+  'Burn edge is irregular rather than a harsh straight cut');
+assert.doesNotMatch(paper, /#49351e|#34271a|#c4ac70/, 'Wooden facets and dark gashes are removed');
+assert.match(paper, /transform="translate\(0 \.6\)"/, 'Veins have a subtle raised-edge shadow');
 assert.match(html, /\.extinguished \.vol-ember[^}]*\.vol-smoke \{ display: none/);
 function element() {
   const listeners = {}, attributes = {}, classes = new Set(), styles = {};
@@ -102,6 +109,7 @@ const context = {
 vm.runInNewContext(section('/* ---------- system volume ---------- */', '\n// Handle messages from the Technochrome'), context);
 const slider = els['vol-slider'], popup = els['vol-popup'], btn = els['vol-btn'];
 assert.equal(popup.styles['--vol-ember-height'], '27.46px', 'Ember wraps the fat blunt');
+assert(popup.classList.contains('fully-lit'), 'Full volume reveals the complete unburned wrapper');
 btn.listeners.click();
 assert.equal(popup.classList.contains('open'), true);
 assert.equal(btn.attributes['aria-expanded'], 'true');
@@ -111,6 +119,7 @@ slider.listeners.input();
 assert.equal(player.volume, 0.35);
 assert(media.every(item => item.volume === 0.35));
 assert.equal(popup.styles['--vol-progress'], '41.5%');
+assert(!popup.classList.contains('fully-lit'), 'Lower volume reveals the charred wrapper');
 assert.equal(slider.attributes['aria-valuetext'], '35 percent');
 assert(animations.length > 0 && animations.every(animation => animation.options.direction === 'normal'),
   'Lowering the volume makes ash fall');

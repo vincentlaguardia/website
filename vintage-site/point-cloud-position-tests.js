@@ -32,4 +32,28 @@ for (const app of ['echo-trail', 'rld']) {
     assert(html.includes("'" + id + "'"), app + ': wired slider ' + id);
   }
 }
+{
+  const html = fs.readFileSync(__dirname + '/apps/rld/index.html', 'utf8');
+  const start = html.indexOf('  function getOpts(){');
+  const end = html.indexOf('\n  function ', start + 1);
+  const values = {
+    'moire-zoom': 175, 'splat-zoom': 240,
+    'splat-move-x': 30, 'splat-move-y': -40
+  };
+  const state = {
+    rowVal: id => values[id] ?? 0,
+    rowActive: () => false,
+    pcPanValue: id => id === 'splat-pan-x' ? 7 : -9,
+    grainSizeFromSlider: value => value,
+    grainSeed: 0, dyeOn: false, textLayers: []
+  };
+  vm.createContext(state);
+  vm.runInContext(html.slice(start, end), state);
+  const opts = state.getOpts();
+  assert.equal(opts.moire.zoom, 175, 'RLD retains the Moire zoom');
+  assert.equal(opts.splat.zoom, 240, 'RLD sends Point Cloud zoom to the renderer');
+  assert.equal(opts.splat.panX, 37, 'RLD combines model pan and Move X');
+  assert.equal(opts.splat.panY, -49, 'RLD combines model pan and Move Y');
+  assert.equal('panX' in opts.moire, false, 'Point Cloud pan is not a Moire option');
+}
 console.log('Point Cloud zoom and axis positioning passed in Echo Trail and RLD.');

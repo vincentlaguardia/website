@@ -54,9 +54,12 @@ function createPointCloudRenderer(buildPoints, getDepthState){
         ctx.drawImage(sourceCanvas, 0, 0, sampleWidth, sampleHeight);
         pixels = ctx.getImageData(0, 0, sampleWidth, sampleHeight).data;
       }
-      if(!matches || entry.width !== sampleWidth || entry.height !== sampleHeight || !samePixels(entry.pixels, pixels)){
+      const samePixelsAsEntry = entry && entry.width === sampleWidth && entry.height === sampleHeight && samePixels(entry.pixels, pixels);
+      if(!matches || !samePixelsAsEntry){
+        // The base cache holds rotation-independent work; it only survives while the sampled pixels are unchanged.
+        const baseCache = samePixelsAsEntry ? entry.baseCache : {};
         const built = buildPoints(pixels, sampleWidth, sampleHeight, options.density,
-          options.rotH, options.rotV, options.panX, options.panY, options.zoom);
+          options.rotH, options.rotV, options.panX, options.panY, options.zoom, baseCache);
         const points = new Float32Array(built.length * 5);
         built.forEach((point, i) => {
           points[i * 5] = point.x / sampleWidth;
@@ -65,8 +68,8 @@ function createPointCloudRenderer(buildPoints, getDepthState){
           points[i * 5 + 3] = point.g;
           points[i * 5 + 4] = point.b;
         });
-        entry = { signature, points, pixels: new Uint8ClampedArray(pixels), width: sampleWidth, height: sampleHeight,
-          depthMap: depth.map, depthKey: depth.key };
+        entry = { signature, points, pixels: samePixelsAsEntry ? entry.pixels : new Uint8ClampedArray(pixels),
+          width: sampleWidth, height: sampleHeight, baseCache, depthMap: depth.map, depthKey: depth.key };
         cache.set(cacheKey, entry);
         if(cache.size > 8) cache.delete(cache.keys().next().value);
       }

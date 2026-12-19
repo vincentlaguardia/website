@@ -584,6 +584,7 @@
   /* ---- system volume button ---- */
   #vol-btn {
     height: 24px; padding: 0 6px; display: flex; align-items: center; cursor: pointer;
+    border: 0; background: #c0c0c0;
     box-shadow:
       inset  1px  1px 0 #0a0a0a,
       inset -1px -1px 0 #ffffff,
@@ -599,8 +600,8 @@
     display: none;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
-    padding: 6px 8px 8px;
+    gap: 2px;
+    padding: 8px 10px 10px;
     background: #c0c0c0;
     box-shadow:
       inset -1px -1px 0 #0a0a0a,
@@ -608,24 +609,70 @@
       inset -2px -2px 0 #808080,
       inset  2px  2px 0 #dfdfdf;
     z-index: 6100;
-    width: 44px;
+    width: min(300px, calc(100vw - 16px));
     font-size: 11px;
     font-family: var(--site-font-family, "MS Sans Serif", Tahoma, sans-serif);
   }
   #vol-popup.open { display: flex; }
-  #vol-popup-label { font-size: 10px; color: #333; white-space: nowrap; }
-  #vol-slider {
-    writing-mode: vertical-lr;
-    direction: rtl;
-    width: 20px;
-    height: 80px;
-    accent-color: #000080;
-    cursor: pointer;
-    appearance: slider-vertical;
-    -webkit-appearance: slider-vertical;
-    outline: none;
+  #vol-popup-label { font-size: 11px; color: #333; font-weight: bold; }
+  .vol-joint-control {
+    position: relative;
+    width: 100%;
+    height: 64px;
   }
-  #vol-percent { font-size: 10px; color: #333; }
+  .vol-joint-art {
+    position: absolute;
+    left: 14px; right: 14px; top: 16px; height: 42px;
+    pointer-events: none;
+  }
+  .vol-joint-art svg.vol-joint {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    overflow: visible;
+  }
+  .vol-burn { clip-path: inset(0 calc(100% - var(--vol-progress, 100%)) 0 0); }
+  .vol-flame {
+    position: absolute;
+    left: var(--vol-progress, 100%); top: -19px;
+    width: 30px; height: 38px;
+    transform: translateX(-50%);
+  }
+  .vol-flame svg {
+    display: block; width: 100%; height: 100%;
+    transform-origin: 50% 90%;
+    animation: vol-flame-flicker .7s ease-in-out infinite alternate;
+  }
+  #vol-popup.extinguished .vol-flame svg { visibility: hidden; }
+  .vol-ember {
+    position: absolute;
+    left: var(--vol-progress, 100%); top: 17px;
+    width: 9px; height: 9px;
+    border: 2px solid #21150c; border-radius: 50%;
+    background: #ff6d22; transform: translateX(-50%);
+  }
+  #vol-popup.extinguished .vol-ember { background: #817c70; }
+  @keyframes vol-flame-flicker {
+    from { transform: rotate(-6deg) scale(.93, 1); }
+    to { transform: rotate(6deg) scale(1.05, .91); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .vol-flame svg { animation: none; }
+  }
+  #vol-slider {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    margin: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    opacity: 0;
+    cursor: pointer;
+    touch-action: none;
+  }
+  #vol-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; }
+  #vol-slider::-moz-range-thumb { width: 28px; height: 28px; border: 0; }
+  .vol-joint-control:focus-within { outline: 1px dotted #000; outline-offset: 1px; }
+  #vol-percent { font-size: 11px; color: #333; }
   #vol-mute-btn {
     margin-top: 2px;
     width: 28px; height: 20px;
@@ -1186,22 +1233,42 @@
       </svg>
     </div>
     <div id="taskbar-windows"></div>
-    <div id="vol-btn" title="Volume">
+    <button id="vol-btn" type="button" title="Volume" aria-label="Volume" aria-controls="vol-popup" aria-expanded="false">
       <svg id="vol-icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
         <polygon points="3,5 7,5 11,2 11,14 7,11 3,11" fill="#000"/>
         <text id="vol-x" x="12" y="13" font-size="9" fill="#000" font-weight="bold" display="none">x</text>
         <path id="vol-wave1" d="M12.5 5.5 Q14.5 8 12.5 10.5" stroke="#000" stroke-width="1.2" fill="none"/>
         <path id="vol-wave2" d="M13.5 3.5 Q16.5 8 13.5 12.5" stroke="#000" stroke-width="1.2" fill="none"/>
       </svg>
-    </div>
+    </button>
     <div id="clock">12:00 PM</div>
   </div>
 
   <div id="vol-popup">
     <div id="vol-popup-label">Volume</div>
-    <input type="range" id="vol-slider" min="0" max="100" value="100">
+    <div class="vol-joint-control">
+      <div class="vol-joint-art" aria-hidden="true">
+        <svg class="vol-joint" viewBox="0 0 240 52" preserveAspectRatio="none">
+          <path d="M37 18 Q75 17 205 8 Q218 8 220 15 L220 37 Q218 44 205 44 Q75 35 37 34 Z" fill="#b9a65a" stroke="#21150c" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M38 21 Q115 20 205 12" fill="none" stroke="#e9d896" stroke-width="3" stroke-linecap="round"/>
+          <path d="M38 30 Q110 31 204 40" fill="none" stroke="#786c39" stroke-width="2" stroke-linecap="round"/>
+          <path d="M12 19 Q7 19 7 24 L7 29 Q7 34 12 34 L38 34 L38 18 Z" fill="#f3e5b3" stroke="#21150c" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M15 22 L15 31 M21 22 L21 31" fill="none" stroke="#c4b987" stroke-width="1.5"/>
+          <path d="M220 16 L231 19 L226 25 L234 28 L220 37 Z" fill="#9a874a" stroke="#21150c" stroke-width="3" stroke-linejoin="round"/>
+        </svg>
+        <svg class="vol-joint vol-burn" viewBox="0 0 240 52" preserveAspectRatio="none">
+          <path d="M37 18 Q75 17 205 8 Q218 8 220 15 L220 37 Q218 44 205 44 Q75 35 37 34 Z" fill="#554d42" stroke="#21150c" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M12 19 Q7 19 7 24 L7 29 Q7 34 12 34 L38 34 L38 18 Z" fill="#81796c" stroke="#21150c" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M220 16 L231 19 L226 25 L234 28 L220 37 Z" fill="#554d42" stroke="#21150c" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M45 25 L54 28 M76 25 L85 29 M112 23 L121 27 M149 22 L158 26 M186 20 L195 24" stroke="#a49a87" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span class="vol-flame"><svg viewBox="0 0 30 38"><path d="M15 36 C4 36 2 28 7 20 L11 24 C10 15 15 12 17 3 C25 12 28 20 26 26 C25 32 21 36 15 36 Z" fill="#ff7825" stroke="#21150c" stroke-width="2.5" stroke-linejoin="round"/><path d="M15 34 C9 34 9 29 13 24 L15 27 L18 19 C23 26 22 33 15 34 Z" fill="#ffd84a" stroke="#21150c" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+        <span class="vol-ember"></span>
+      </div>
+      <input type="range" id="vol-slider" min="0" max="100" value="100" aria-label="Volume">
+    </div>
     <div id="vol-percent">100%</div>
-    <button id="vol-mute-btn" title="Mute">🔊</button>
+    <button id="vol-mute-btn" type="button" title="Mute" aria-label="Mute" aria-pressed="false">🔊</button>
   </div>
 
   <div id="start-menu">
@@ -9617,7 +9684,7 @@ function buildDesktopIcons() {
 
     desktopEl.addEventListener('mousedown', e => {
       if (e.button !== 0) return;
-      if (e.target.closest('.desktop-icon-item, #taskbar, .win98-window, .face-window')) return;
+      if (e.target.closest('.desktop-icon-item, #taskbar, #vol-popup, .win98-window, .face-window')) return;
       rubberActive = true;
       rubberMoved = false;
       rubberStartX = e.clientX;
@@ -9913,37 +9980,61 @@ document.getElementById('password-input').addEventListener('change', () => {
 
   function positionPopup() {
     const rect = btn.getBoundingClientRect();
-    popup.style.right = (window.innerWidth - rect.right) + 'px';
+    const left = Math.max(8, Math.min(rect.right - popup.offsetWidth, window.innerWidth - popup.offsetWidth - 8));
+    popup.style.left = left + 'px';
+  }
+
+  function updateControl() {
+    popup.style.setProperty('--vol-progress', sysVol + '%');
+    popup.classList.toggle('extinguished', sysMuted || sysVol === 0);
+    pct.textContent = sysVol + '%';
+    muteBtn.textContent = sysMuted ? '🔇' : '🔊';
+    muteBtn.title = sysMuted ? 'Unmute' : 'Mute';
+    muteBtn.setAttribute('aria-label', muteBtn.title);
+    muteBtn.setAttribute('aria-pressed', String(sysMuted));
+    slider.setAttribute('aria-valuetext', sysVol + ' percent' + (sysMuted ? ', muted' : ''));
+    updateIcon();
+  }
+
+  function closePopup() {
+    popup.classList.remove('open');
+    btn.setAttribute('aria-expanded', 'false');
   }
 
   btn.addEventListener('click', () => {
     const open = popup.classList.toggle('open');
+    btn.setAttribute('aria-expanded', String(open));
     if (open) positionPopup();
   });
 
   slider.addEventListener('input', () => {
     sysVol = parseInt(slider.value, 10);
-    if (sysMuted && sysVol > 0) { sysMuted = false; muteBtn.textContent = '🔊'; }
-    pct.textContent = sysVol + '%';
-    updateIcon();
+    if (sysMuted && sysVol > 0) sysMuted = false;
+    updateControl();
     applyVolume();
   });
 
   muteBtn.addEventListener('click', () => {
     sysMuted = !sysMuted;
-    muteBtn.textContent = sysMuted ? '🔇' : '🔊';
-    updateIcon();
+    updateControl();
     applyVolume();
   });
 
   // Close popup when clicking outside
   document.addEventListener('mousedown', e => {
     if (!popup.contains(e.target) && e.target !== btn && !btn.contains(e.target)) {
-      popup.classList.remove('open');
+      closePopup();
     }
   });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && popup.classList.contains('open')) {
+      closePopup();
+      btn.focus();
+    }
+  });
+  window.addEventListener('resize', () => { if (popup.classList.contains('open')) positionPopup(); });
 
-  updateIcon();
+  updateControl();
 })();
 
 // Handle messages from the Technochrome iframe and Color Diary iframe

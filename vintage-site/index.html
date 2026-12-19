@@ -1565,8 +1565,62 @@ try {
 }
 const DEFAULT_NEW_FOLDER_NAME_RE = /^New Folder(?: \(\d+\))?$/;
 
-function saveCustomFolders() {
-  localStorage.setItem('site-custom-folders', JSON.stringify(customFolders));
+function saveCustomFolders(folders = customFolders) {
+  const saved = Object.fromEntries(Object.entries(folders).map(([id, item]) =>
+    [id, item.pictureStorageKey ? { ...item, file: item.thumb } : item]));
+  localStorage.setItem('site-custom-folders', JSON.stringify(saved));
+}
+let pictureDatabase;
+function openPictureDatabase() {
+  if (!pictureDatabase) pictureDatabase = new Promise((resolve, reject) => {
+    const request = indexedDB.open('desktop-pictures', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('pictures');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('Close other site tabs to enable picture storage.'));
+  });
+  return pictureDatabase;
+}
+async function storedPicture(method, key, data) {
+  const db = await openPictureDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('pictures', method === 'get' ? 'readonly' : 'readwrite');
+    const store = transaction.objectStore('pictures');
+    const request = method === 'get' ? store.get(key) : method === 'delete' ? store.delete(key) : store.put(data, key);
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onabort = () => reject(transaction.error || new Error('Picture storage was aborted.'));
+    transaction.onerror = () => reject(transaction.error);
+  });
+}
+window.addEventListener('load', () => {
+  Object.values(customFolders).filter(item => item.pictureStorageKey).forEach(item => {
+    storedPicture('get', item.pictureStorageKey).then(data => {
+      if (!data) throw new Error('Saved picture data is missing: ' + item.name);
+      item.file = data;
+    }).catch(error => { console.error('Could not restore desktop picture', error); alert(error.message); });
+  });
+});
+async function addStoredPictureToDesktop(name, dataUrl, idPrefix) {
+  if (!/^data:image\/png;base64,/.test(dataUrl)) throw new Error('Invalid PNG export.');
+  const image = new Image();
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error('Could not decode the exported image.'));
+    image.src = dataUrl;
+  });
+  const thumbnail = document.createElement('canvas');
+  const scale = Math.min(1, 128 / Math.max(image.width, image.height));
+  thumbnail.width = Math.max(1, Math.round(image.width * scale));
+  thumbnail.height = Math.max(1, Math.round(image.height * scale));
+  thumbnail.getContext('2d').drawImage(image, 0, 0, thumbnail.width, thumbnail.height);
+  const key = crypto.randomUUID();
+  await storedPicture('put', key, dataUrl);
+  try {
+    return addCustomPictureToDesktop(name, dataUrl, idPrefix, { pictureStorageKey: key, thumb: thumbnail.toDataURL('image/png') });
+  } catch (error) {
+    await storedPicture('delete', key).catch(cleanupError => console.error('Could not remove failed picture export', cleanupError));
+    throw error;
+  }
 }
 function createCustomPictureItem(name, src) {
   const resolvedName = String(name || '').trim() || 'photo.png';
@@ -1579,12 +1633,12 @@ function createCustomPictureItem(name, src) {
     custom: true
   };
 }
-function addCustomPictureToDesktop(name, src, idPrefix) {
-  const newId = (idPrefix || 'picture') + '_' + Date.now();
-  const newItem = createCustomPictureItem(name, src);
+function addCustomPictureToDesktop(name, src, idPrefix, extra = {}) {
+  const newId = (idPrefix || 'picture') + '_' + crypto.randomUUID();
+  const newItem = { ...createCustomPictureItem(name, src), ...extra };
+  saveCustomFolders({ ...customFolders, [newId]: newItem });
   items[newId] = newItem;
   customFolders[newId] = newItem;
-  saveCustomFolders();
   if (!items.desktop.children.includes(newId)) {
     items.desktop.children.push(newId);
     persistFolderChildren('desktop');
@@ -10316,7 +10370,14 @@ window.addEventListener('message', function(e) {
   if (e.data.type === 'rld-save-to-desktop' && isFromRld) {
     const name = String(e.data.name || '').trim() || 'rld-label.png';
     const dataUrl = String(e.data.dataUrl || '');
-    addCustomPictureToDesktop(name, dataUrl, 'rld');
+    const source = e.source, requestId = e.data.requestId;
+    addStoredPictureToDesktop(name, dataUrl, 'rld').then(() => {
+      source.postMessage({ type: 'rld-export-result', requestId }, e.origin);
+    }).catch(error => {
+      console.error('RLD desktop export failed', error);
+      source.postMessage({ type: 'rld-export-result', requestId, error: error.message }, e.origin);
+    });
+    return;
   }
   if (e.data.type === 'colormixer95-save-to-desktop' && isFromColorMixer95) {
     const name = String(e.data.name || '').trim() || 'color-mix.png';

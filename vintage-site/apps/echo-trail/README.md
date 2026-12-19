@@ -67,8 +67,24 @@ and Quit; there is no separate top File/About menu row.
 
 RLD uses the same single File dropdown. On desktop, Randomize and Slide sit to
 the right of Color in the document row; mobile keeps its separate compact toolbar.
+Slide uses a compact fixed-width track rather than filling the desktop row.
+Both uses the same blank document backdrop as Jacket, without a concrete wall or
+shelf. Preview zoom keeps the jacket center anchored and does not affect exports.
+
+RLD's computer export opens a native destination-folder picker when supported,
+then writes all three PNGs there. Other browsers use regular downloads; enable
+your browser's "ask where to save" setting to get a download-location dialog.
+Virtual-desktop PNGs are stored in IndexedDB with small thumbnails in desktop
+metadata, so full-resolution artwork does not exhaust localStorage. The app
+confirms completed exports and reports storage or download failures.
+Open `rld-export-tests.html` to exercise desktop persistence, the native picker,
+download fallback and cancellation without signing into the desktop.
 
 ## Effects
+
+Randomize excludes Rodeo, Point Cloud and Foreground Blur in Echo Trail and RLD.
+These effects must be enabled manually; Randomize preserves their tuned values
+and keeps manually enabled effects active.
 
 - **Topographic** — posterizes luminance into contour bands with configurable palettes
 - **Dither** — ordered (Bayer 4×4) dithering with adjustable levels and grayscale

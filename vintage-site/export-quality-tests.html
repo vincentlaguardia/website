@@ -44,6 +44,7 @@ Animation exports retain their existing sizes for playback performance.</p>
     win.prompt = (message, value) => value;
     win.alert = message => check(path + ': no export error (' + message + ')', false);
     win.showSaveFilePicker = undefined;
+    win.showDirectoryPicker = undefined;
     win.HTMLAnchorElement.prototype.click = function(){};
     const proto = win.HTMLCanvasElement.prototype;
     const toDataURL = proto.toDataURL, toBlob = proto.toBlob;
@@ -66,6 +67,10 @@ Animation exports retain their existing sizes for playback performance.</p>
     };
     return { frame, win, doc, captures };
   }
+  window.addEventListener('message', e => {
+    if(e.origin === location.origin && e.data?.type === 'rld-save-to-desktop')
+      e.source.postMessage({ type: 'rld-export-result', requestId: e.data.requestId }, e.origin);
+  });
   async function importImage(app, w, h){
     const canvas = document.createElement('canvas');
     canvas.width = w; canvas.height = h;
@@ -83,6 +88,10 @@ Animation exports retain their existing sizes for playback performance.</p>
     app.captures.length = 0;
     app.doc.querySelector(selector).click();
     await settle();
+    if(selector === '#fd-save-desktop'){
+      for(let i=0;i<100 && !app.doc.getElementById('status-dims').textContent.includes('Exported 3');i++)
+        await new Promise(resolve=>setTimeout(resolve,100));
+    }
     return Promise.all(app.captures);
   }
   const keys = ['desktop.diary', 'chroma.diary'];

@@ -32,7 +32,7 @@ const albumName = 'd  e    x       y [tzr001]';
 const albumPath = 'content/desktop/Talazuri/albums/' + albumName;
 const albumId = 'sync__content_desktop_talazuri_albums_d_e_x_y_tzr001';
 const state = {
-  URL, console, IE_SHORTCUT_ICON: browserIcon, items: { desktop: { children: [] } }, trashItems: [],
+  URL, console, NOTEPAD_ICON: 'notepad', IE_SHORTCUT_ICON: browserIcon, items: { desktop: { children: [] } }, trashItems: [],
   DEXY_ALBUM_ID: albumId, childrenOverrides: {},
   DESKTOP_FILE_DEFAULT_POSITIONS: {},
   migrateDesktopSyncStorage() {},
@@ -49,9 +49,9 @@ const state = {
   }
 };
 vm.createContext(state);
+vm.runInContext(scripts, state);
 assert(state.getIcon({ type: 'shortcut', customIcon: 'ieshortcut' }, 32).includes(browserIcon),
   'Desktop browser shortcut uses the new artwork');
-vm.runInContext(scripts, state);
 state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath, children: [] };
 
 (async () => {
@@ -182,7 +182,29 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
   nodes['ie-back'].listeners.click();
   browser.openBrowserWindow();
   assert.equal(nodes['ie-frame'].src, 'https://en.wikipedia.org/wiki/Example', 'Opening browser without URL keeps its current page');
-  console.log('Interface folder and desktop shortcut checks passed.');
+  const miscFolder = 'content/desktop/miscinfo';
+  const miscManifest = JSON.parse(fs.readFileSync(path.join(root, miscFolder, 'manifest.json')));
+  const techSupportEntry = miscManifest.find(entry => entry.name === 'tech support.txt');
+  assert(techSupportEntry && techSupportEntry.type === 'file', 'Tech support is published as a file');
+  const techSupport = await state.buildSyncedFileItem(miscFolder, techSupportEntry, techSupportEntry.modified);
+  const aboutMeEntry = miscManifest.find(entry => entry.name === 'aboutme.txt');
+  const aboutMe = await state.buildSyncedFileItem(miscFolder, aboutMeEntry, aboutMeEntry.modified);
+  assert.equal(techSupport.type, 'text');
+  assert.equal(state.getIcon(techSupport, 32), state.getIcon(aboutMe, 32), 'Both text files use the same Notepad icon');
+  const techSupportText = fs.readFileSync(path.join(root, miscFolder, 'tech support.txt'), 'utf8');
+  assert.equal(Buffer.byteLength(techSupportText), techSupportEntry.size);
+  let openedText;
+  browser.items = { techSupport };
+  browser.fetch = async url => {
+    assert.equal(url, techSupport.file);
+    return { text: async () => techSupportText };
+  };
+  browser.openNotepadWindow = (text, name) => { openedText = { text, name }; };
+  browser.openChildItem('techSupport', techSupport, 'miscinfo');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(openedText.text, techSupportText, 'Opening tech support loads the actual text');
+  assert.equal(openedText.name, 'tech support.txt', 'Tech support opens in Notepad');
+  console.log('Interface and tech support Notepad checks passed.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

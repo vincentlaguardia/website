@@ -182,7 +182,29 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
   nodes['ie-back'].listeners.click();
   browser.openBrowserWindow();
   assert.equal(nodes['ie-frame'].src, 'https://en.wikipedia.org/wiki/Example', 'Opening browser without URL keeps its current page');
-  console.log('Interface folder and desktop shortcut checks passed.');
+  const miscFolder = 'content/desktop/miscinfo';
+  const miscManifest = JSON.parse(fs.readFileSync(path.join(root, miscFolder, 'manifest.json')));
+  const techSupportEntry = miscManifest.find(entry => entry.name === 'tech support.txt');
+  assert(techSupportEntry && techSupportEntry.type === 'file', 'Tech support is published as a file');
+  const techSupport = await state.buildSyncedFileItem(miscFolder, techSupportEntry, techSupportEntry.modified);
+  const aboutMeEntry = miscManifest.find(entry => entry.name === 'aboutme.txt');
+  const aboutMe = await state.buildSyncedFileItem(miscFolder, aboutMeEntry, aboutMeEntry.modified);
+  assert.equal(techSupport.type, 'text');
+  assert.equal(state.getIcon(techSupport, 32), state.getIcon(aboutMe, 32), 'Both text files use the same Notepad icon');
+  const techSupportText = fs.readFileSync(path.join(root, miscFolder, 'tech support.txt'), 'utf8');
+  assert.equal(Buffer.byteLength(techSupportText), techSupportEntry.size);
+  let openedText;
+  browser.items = { techSupport };
+  browser.fetch = async url => {
+    assert.equal(url, miscFolder + '/tech%20support.txt');
+    return { text: async () => techSupportText };
+  };
+  browser.openNotepadWindow = (text, name) => { openedText = { text, name }; };
+  browser.openChildItem('techSupport', techSupport, 'miscinfo');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(openedText.text, techSupportText, 'Opening tech support loads the actual text');
+  assert.equal(openedText.name, 'tech support.txt', 'Tech support opens in Notepad');
+  console.log('Interface and tech support Notepad checks passed.');
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

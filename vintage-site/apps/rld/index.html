@@ -5701,7 +5701,7 @@
     c.beginPath(); c.arc(cx - lw*0.7, cy - lw*0.7, rr, 0, Math.PI*2); c.stroke();
     c.restore();
   }
-  // A touch of age on the printed label: faint grain, a worn rim and a soft diagonal sheen.
+  // A touch of age on the printed label: faint grain and a soft diagonal sheen (no light rim band at the window edge).
   function addLabelWear(c, cx, cy, lr){
     c.save();
     c.beginPath(); c.arc(cx, cy, lr, 0, Math.PI*2); c.clip();
@@ -5716,11 +5716,7 @@
     tc.putImageData(id,0,0);
     c.fillStyle = c.createPattern(t,'repeat');
     c.fillRect(cx-lr, cy-lr, lr*2, lr*2);
-    let g = c.createRadialGradient(cx, cy, lr*0.82, cx, cy, lr);
-    g.addColorStop(0,'rgba(235,225,205,0)');
-    g.addColorStop(1,'rgba(235,225,205,0.12)');
-    c.fillStyle = g; c.fillRect(cx-lr, cy-lr, lr*2, lr*2);
-    g = c.createLinearGradient(cx-lr, cy-lr, cx+lr, cy+lr);
+    const g = c.createLinearGradient(cx-lr, cy-lr, cx+lr, cy+lr);
     g.addColorStop(0,'rgba(255,255,255,0.06)');
     g.addColorStop(0.5,'rgba(255,255,255,0)');
     g.addColorStop(1,'rgba(0,0,0,0.06)');

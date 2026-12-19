@@ -56,9 +56,10 @@ assert.match(html, /\.icon-rld\s*\{ background: radial-gradient\(circle closest-
 assert.match(html, /imgIcon\(RLD_SHORTCUT_ICON, size, 'icon-rld'\)/);
 assert.match(html, /imgIcon\(RLD_SHORTCUT_ICON, 14, 'icon-rld'\)/);
 const rldIcon = fs.readFileSync(__dirname + '/content/_assets/private/rld-icon.svg', 'utf8');
-assert.match(rldIcon, /<circle cx="48" cy="48" r="18" fill="black"\/>/);
+assert.match(rldIcon, /<circle cx="48" cy="48" r="16" fill="black"\/>/);
 assert.match(rldIcon, /mask="url\(#label-cutout\)"/);
-assert.match(rldIcon, /<circle cx="48" cy="48" r="18" fill="none" stroke="#bbb"/);
+assert.match(rldIcon, /<rect x="1" y="1" width="94" height="94"/, 'RLD icon has a square jacket');
+assert.doesNotMatch(rldIcon, /M39 41|M37 57/, 'RLD label has no decorative half rings');
 assert.match(html, /\.mc-grid-item\.mc-sel[^}]*background:\s*var\(--acc-mid\)/);
 let diaryOpened = false;
 const paletteEntry = html.match(/\{ label: 'Palette', onClick: \w+ \}/);

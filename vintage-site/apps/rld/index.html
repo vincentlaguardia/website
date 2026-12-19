@@ -571,7 +571,7 @@
           <div class="dropdown-sep" id="recent-sep" style="display:none;"></div>
           <div class="dropdown-item" id="mi-load">Load Image</div>
           <div class="dropdown-sep"></div>
-          <div class="dropdown-item" id="mi-save">Save</div>
+          <div class="dropdown-item" id="mi-save">Export to Your IRL Desktop</div>
           <div class="dropdown-item" id="mi-export">Export to Desktop</div>
           <div class="dropdown-sep"></div>
           <div class="dropdown-item" id="mi-reset">Reset</div>
@@ -623,8 +623,8 @@
       <div class="file-dd quick-tool" id="file-dd">
         <button type="button" class="btn95" id="btn-file" aria-haspopup="true" aria-expanded="false">File &#9662;</button>
         <div class="file-dd-menu" id="file-dd-menu" hidden>
-          <div class="dropdown-item" id="fd-save-desktop">Save to desktop</div>
-          <div class="dropdown-item" id="fd-save-irl">Save to irl desktop</div>
+          <div class="dropdown-item" id="fd-save-desktop">Export to Desktop</div>
+          <div class="dropdown-item" id="fd-save-irl">Export to Your IRL Desktop</div>
           <div class="dropdown-item" id="fd-load">Add photo</div>
           <div class="dropdown-item" id="fd-diary">Color diary</div>
           <div class="dropdown-item" id="fd-off">Off</div>
@@ -779,6 +779,21 @@
             <button type="button" class="item-toggle" data-target="splat-rot-v" data-off="0">Rotate V</button>
             <input type="range" id="splat-rot-v" min="0" max="100" value="0">
             <span id="splat-rot-v-val">0</span>
+          </div>
+          <div class="control-row">
+            <button type="button" class="item-toggle" data-target="splat-zoom" data-off="100">Zoom</button>
+            <input type="range" id="splat-zoom" min="25" max="300" value="100">
+            <span id="splat-zoom-val">100</span>
+          </div>
+          <div class="control-row">
+            <button type="button" class="item-toggle" data-target="splat-move-x" data-off="0">Move X</button>
+            <input type="range" id="splat-move-x" min="-100" max="100" value="0">
+            <span id="splat-move-x-val">0</span>
+          </div>
+          <div class="control-row">
+            <button type="button" class="item-toggle" data-target="splat-move-y" data-off="0">Move Y</button>
+            <input type="range" id="splat-move-y" min="-100" max="100" value="0">
+            <span id="splat-move-y-val">0</span>
           </div>
           <div class="control-row">
             <button type="button" class="btn95" id="splat-rot-reset" style="flex:1;">Reset Orientation</button>
@@ -1081,7 +1096,8 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const embeddedMode = new URLSearchParams(window.location.search).get('embedded') === '1' || window.self !== window.top;
-    const DEFAULT_IMAGE_NAME = 'blank-label.png';
+    const DEFAULT_IMAGE_NAME = 'rld-icon.png';
+    let imageLoaded = false;
   let diaryLastColor = null;
   let appCtxColor = null;
   let onboardingActive = false;
@@ -1143,10 +1159,6 @@
         const c = hsvToRgb(hue, d/rad, wpick.v);
         img.data[i] = c[0]; img.data[i+1] = c[1]; img.data[i+2] = c[2]; img.data[i+3] = 255;
       }
-    if (panX || panY) {
-      const ox = panX / 100 * width * 0.5, oy = panY / 100 * height * 0.5;
-      for (const p of pts) { p.x += ox; p.y += oy; }
-    }
     }
     wctx.putImageData(img, 0, 0);
   }
@@ -2210,7 +2222,7 @@
   // dark areas are sampled more sparsely, like a scanned cloud. Density sets the grid
   // spacing; every dot is 1px.
   const pcPanValue = id => { const el = document.getElementById(id); return el ? parseFloat(el.value) || 0 : 0; };
-  function applyPointCloud(data, width, height, density, rotH, rotV, panX = 0, panY = 0) {
+  function applyPointCloud(data, width, height, density, rotH, rotV, panX = 0, panY = 0, zoom = 100) {
     if (density <= 0) return;
     const cell = Math.max(1.2, 10 - (density / 100) * 7.5);
     const yaw = rotH / 100 * Math.PI * 2, pitch = rotV / 100 * Math.PI * 2;
@@ -2314,6 +2326,13 @@
       if (s < 1 || tx || ty) {
         for (const p of pts) { p.x = cx + (p.x - cx) * s + tx; p.y = cy + (p.y - cy) * s + ty; }
       }
+    }
+    if (zoom !== 100) {
+      for (const p of pts) { p.x = cx + (p.x - cx) * zoom / 100; p.y = cy + (p.y - cy) * zoom / 100; }
+    }
+    if (panX || panY) {
+      const ox = panX / 100 * width * 0.5, oy = panY / 100 * height * 0.5;
+      for (const p of pts) { p.x += ox; p.y += oy; }
     }
     pts.sort((a, b) => a.z - b.z);
     data.fill(0);
@@ -4229,8 +4248,9 @@
         rodeo: rowVal('moire-rodeo'),
         rotH: rowVal('moire-rodeo-h'),
         rotV: rowVal('moire-rodeo-v'),
-        panX: pcPanValue('splat-pan-x'),
-        panY: pcPanValue('splat-pan-y')
+        panX: pcPanValue('splat-pan-x') + rowVal('splat-move-x'),
+        panY: pcPanValue('splat-pan-y') + rowVal('splat-move-y'),
+        zoom: rowVal('splat-zoom')
       },
       vm:{
         amount: rowVal('vm-amount'),
@@ -4587,7 +4607,7 @@
     applyMoire(data,w,h,opts.moire);
     // Vending Machine dot-grid overlay applied after all other effects.
     applyVendingMachine(data,w,h,opts.vm.amount,opts.vm.dotSize,opts.vm.spacing,opts.vm.glow,opts.vm.chroma);
-    applyPointCloud(data,w,h,opts.splat.density,opts.splat.rotH,opts.splat.rotV,opts.splat.panX,opts.splat.panY);
+    applyPointCloud(data,w,h,opts.splat.density,opts.splat.rotH,opts.splat.rotV,opts.splat.panX,opts.splat.panY,opts.splat.zoom);
     } finally { Math.random = restoreRandom; }
     dctx.putImageData(imgData,0,0);
     // Text overlays render after the image stack so each layer can keep its own settings.
@@ -4883,6 +4903,7 @@
   }
 
   function setImage(source, name, options){
+    imageLoaded = true;
     const opts = options || {};
     const w0 = source.naturalWidth || source.width;
     const h0 = source.naturalHeight || source.height;
@@ -4996,12 +5017,14 @@
   }
 
   function loadDefaultImage(){
-    const c = document.createElement('canvas');
-    c.width = c.height = EXPORT_SIZE;
-    const x = c.getContext('2d');
-    x.fillStyle = $('sleeve-color').value;
-    x.fillRect(0,0,c.width,c.height);
-    setImage(c, DEFAULT_IMAGE_NAME, { isDefault: true });
+    const img = new Image();
+    img.onload = ()=>{
+      if(!imageLoaded) setImage(img, DEFAULT_IMAGE_NAME, { isDefault: true });
+    };
+    img.onerror = ()=>{
+      if(!imageLoaded) $('status-main').textContent='Could not load default image';
+    };
+    img.src = '../../content/_assets/private/' + DEFAULT_IMAGE_NAME;
   }
 
   // Desktop-drop URLs may contain URI-encoded names; fall back to the raw value
@@ -5138,6 +5161,7 @@
 
   // ---------- UI wiring ----------
   function updateAllSpans(){
+    ['splat-zoom','splat-move-x','splat-move-y'].forEach(id => { $(id+'-val').textContent = $(id).value; });
     ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average','scan-vmisalign','echo-amount','echo-trail','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','pixel-size','pixel-strange','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v','tc-a','tc-b'].forEach(id=>{
       const span = $(id+'-val');
       if(span) span.textContent = $(id).value;
@@ -5160,7 +5184,7 @@
     'moire-amount':['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v'],
     'scan-tear':['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average'],
     'vm-amount':['vm-dot-size','vm-spacing','vm-glow','vm-chroma'],
-    'splat-density':['splat-rot-h','splat-rot-v'],
+    'splat-density':['splat-rot-h','splat-rot-v','splat-zoom','splat-move-x','splat-move-y'],
     'pixel-size':['pixel-strange']
   };
   // Palette and Strength are one switch: setting either sets both.
@@ -5464,6 +5488,9 @@
     mkPan('splat-pan-x', 'Move model horizontally', 'pc-pan-x');
     // Resets orientation, position and size (zoom) of the view.
     resetPointCloudView = () => {
+      $('splat-zoom').value = 100;
+      ['splat-move-x','splat-move-y'].forEach(id => { $(id).value = 0; });
+      updateAllSpans();
       ['splat-pan-x', 'splat-pan-y'].forEach(id => { $(id).value = 0; });
       ['splat-rot-h', 'splat-rot-v', 'moire-rodeo-h', 'moire-rodeo-v'].forEach(id => {
         $(id).value = 0;
@@ -5600,6 +5627,8 @@
     $('splat-density').value=60;              setRowActive('splat-density', false);
     $('splat-rot-h').value=0;                 setRowActive('splat-rot-h', false);
     $('splat-rot-v').value=0;                 setRowActive('splat-rot-v', false);
+    $('splat-zoom').value=100;                setRowActive('splat-zoom', false);
+    ['splat-move-x','splat-move-y'].forEach(id => { $(id).value = 0; setRowActive(id, false); });
     ['splat-pan-x','splat-pan-y'].forEach(id => { if($(id)) $(id).value = 0; });
 
     $('fx-stretch').value=50;                 setRowActive('fx-stretch', false);
@@ -5964,14 +5993,25 @@
     const zoom = parseInt($('zoom-slider').value,10) / 90;
     // Fully slid out frames the pair; at slide 0 the view zooms onto the jacket, centered at the Jacket page's size.
     const t = parseInt($('slide-slider').value,10) / 100;
-    const kOut = Math.min(pw*0.9/layoutW, ph*0.62/S) * zoom, kIn = Math.min(pw, ph)*0.9/S * zoom;
+    const kOut = Math.min(pw*0.9/layoutW, ph*0.62/S), kIn = Math.min(pw, ph)*0.9/S;
     const k = kIn + (kOut - kIn) * t;
     const x0Out = (pw - layoutW*kOut)/2, x0In = (pw - S*kIn)/2;
     const shelfOut = Math.min(ph*0.85, ph/2 + S*kOut/2 + S*kOut*0.06), shelfIn = ph/2 + S*kIn/2;
-    const x0 = Math.round(x0In + (x0Out - x0In) * t + (desktopNavigation?.pan.x || 0) * dpr);
-    const shelfTop = Math.round(shelfIn + (shelfOut - shelfIn) * t + (desktopNavigation?.pan.y || 0) * dpr);
-    combinedLayout = { x0, top: shelfTop - S*k, side: S*k };
-    paintShelfScene(previewCanvas.getContext('2d'), pw, ph, lastScene, S, k, x0, shelfTop, 0);
+    const x0 = Math.round(x0In + (x0Out - x0In) * t);
+    const shelfTop = Math.round(shelfIn + (shelfOut - shelfIn) * t);
+    const panX = (desktopNavigation?.pan.x || 0) * dpr;
+    const panY = (desktopNavigation?.pan.y || 0) * dpr;
+    const cameraX = pw / 2 * (1 - zoom) + panX;
+    const cameraY = ph / 2 * (1 - zoom) + panY;
+    combinedLayout = { x0: x0 * zoom + cameraX, top: (shelfTop - S*k) * zoom + cameraY, side: S*k * zoom };
+    const ctx = previewCanvas.getContext('2d');
+    const worldW = Math.ceil(pw / Math.min(1, zoom)), worldH = Math.ceil(ph / Math.min(1, zoom));
+    const offsetX = (worldW - pw) / 2, offsetY = (worldH - ph) / 2;
+    ctx.save();
+    ctx.translate(cameraX - offsetX * zoom, cameraY - offsetY * zoom);
+    ctx.scale(zoom, zoom);
+    paintShelfScene(ctx, worldW, worldH, lastScene, S, k, x0 + offsetX, shelfTop + offsetY, 0);
+    ctx.restore();
   }
   function switchDoc(mode){
     if(mode === docMode) return;
@@ -6262,7 +6302,7 @@
         if(targetId === 'echo-amount' || targetId === 'echo-bg') syncEchoAngle();
         if(EFFECT_PARAMS[targetId]) EFFECT_PARAMS[targetId].forEach(id => setRowActive(id, isActive));
                 if(isActive){
-          if(['splat-rot-h','splat-rot-v'].includes(targetId)) setRowActive('splat-density', true);
+          if(['splat-rot-h','splat-rot-v','splat-zoom','splat-move-x','splat-move-y'].includes(targetId)) setRowActive('splat-density', true);
           if(['topo-palette','topo-levels','topo-spacing','topo-thickness'].includes(targetId)) setRowActive('topo-strength', true);
           if(['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v'].includes(targetId)) setRowActive('moire-amount', true);
           if(targetId === 'pixel-strange') setRowActive('pixel-size', true);
@@ -6311,6 +6351,7 @@
     });
     document.addEventListener('pointerdown', e=>{ if(!e.target.closest('#file-dd, #file-dd-menu')) closeFileMenu(); });
     $('fd-save-desktop').addEventListener('click', ()=>{ closeFileMenu(); exportToVirtualDesktop(); });
+    ['splat-zoom','splat-move-x','splat-move-y'].forEach(bindRange);
     $('fd-save-irl').addEventListener('click', ()=>{ closeFileMenu(); savePNGToDisk(); });
     $('fd-load').addEventListener('click', ()=>{ closeFileMenu(); promptForImageFile(); });
     $('fd-diary').addEventListener('click', ()=>{ closeFileMenu(); openDiary(); });

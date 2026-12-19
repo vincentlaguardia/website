@@ -167,6 +167,22 @@ Animation exports retain their existing sizes for playback performance.</p>
     files = await exportsAfter(app, '#export-btn');
     check('shared diary: exports at 2500 pixels with maximum JPEG quality',
       files.length === 1 && Math.max(files[0].width, files[0].height) === 2500 && files[0].quality === 1);
+    files = await exportsAfter(app, '#export-irl-btn');
+    check('shared diary: File exports to the real computer',
+      files.length === 1 && files[0].type === 'image/jpeg');
+    const diaryWindow = app.win;
+    let desktopExport;
+    const onExport = event => {
+      if(event.source === diaryWindow && event.data.type === 'macro-diary-save-to-desktop') desktopExport = event.data;
+    };
+    window.addEventListener('message', onExport);
+    try{
+      await exportsAfter(app, '#export-desktop-btn');
+      check('shared diary: File exports JPEG artwork to the virtual desktop',
+        desktopExport?.name.endsWith('.jpg') && desktopExport.dataUrl.startsWith('data:image/jpeg;base64,'));
+    } finally{
+      window.removeEventListener('message', onExport);
+    }
   } catch(err){
     check(err.stack || err.message, false);
   } finally{

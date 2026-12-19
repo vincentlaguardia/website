@@ -6328,7 +6328,8 @@ function openPaintWindow() {
     showContextMenu(rect.left, rect.bottom, [
       { label: 'New', onClick: () => resetGrid(cols, rows) },
       { label: 'Add...', onClick: () => importImageToPaint() },
-      { label: 'Save', onClick: () => savePaintImage() },
+      { label: 'Export to Desktop', onClick: () => addCustomPictureToDesktop('paint-drawing.png', canvas.toDataURL('image/png'), 'paint') },
+      { label: 'Export to Your IRL Desktop', onClick: () => savePaintImage() },
       { label: 'Close', onClick: () => closeWindow(id) }
     ]);
   });
@@ -6613,7 +6614,8 @@ function openNotepadWindow(initialText, initialFilename) {
       }},
       { label: 'Save',               onClick: doSave },
       { label: 'Save As...',         onClick: doSaveAs },
-      { label: 'Save to Desktop',    onClick: doSaveToDesktop },
+      { label: 'Export to Desktop',  onClick: doSaveToDesktop },
+      { label: 'Export to Your IRL Desktop...', onClick: doSaveAs },
       { label: 'Exit',               onClick: () => closeWindow(id) }
     ]);
   });
@@ -10289,6 +10291,16 @@ window.addEventListener('message', function(e) {
   }
   if (e.data.type === 'macro-diary-close' && isFromMacroDiary) {
     closeWindow('macro_diary');
+    return;
+  }
+  if (e.data.type === 'macro-diary-save-to-desktop' && (isFromMacroDiary || isFromChroma || isFromEchoTrail || isFromRld)) {
+    const name = String(e.data.name || '').trim() || 'color-diary.jpg';
+    const dataUrl = String(e.data.dataUrl || '');
+    if (!/^data:image\/jpeg;base64,/.test(dataUrl)) {
+      console.warn('Color Diary sent invalid export data');
+      return;
+    }
+    addCustomPictureToDesktop(name, dataUrl, 'color_diary');
     return;
   }
   if (e.data.type === 'chroma-save-to-desktop' && isFromChroma) {

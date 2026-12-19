@@ -114,9 +114,7 @@
     order: 2; flex: 0 0 auto; flex-wrap: nowrap; overflow-x: auto;
   }
   html[data-mobile-app="echo-trail"] .toolbar > :not([hidden]) { flex-shrink: 0; }
-  html[data-mobile-app="echo-trail"] #btn-randomize { order: -1; }
-  html[data-mobile-app="echo-trail"] .mode-btn { display: inline-block; order: -2; }
-  html[data-mobile-app="echo-trail"] #mode-text-btn { order: -3; }
+  html[data-mobile-app="echo-trail"] .mode-btn { display: inline-block; }
   html[data-mobile-app="echo-trail"] .controls-panel {
     order: 3; flex: 1 1 0; display: block; padding: 8px;
     min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;

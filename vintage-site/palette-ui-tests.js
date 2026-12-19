@@ -23,7 +23,9 @@ vm.runInContext(section('function _hexToHsl(', '\n// Restore saved scheme on loa
 state.applyScheme('#ff0000');
 const red = { ...properties };
 const redChannels = { ...channels };
+assert.equal(red['--rld-label-color'], '#ff0000', 'RLD label uses the selected color');
 state.applyScheme('#00ff00');
+assert.equal(properties['--rld-label-color'], '#00ff00', 'RLD label updates when the palette changes');
 assert.notEqual(properties['--acc-mid'], red['--acc-mid'], 'Selection color follows the palette');
 assert.deepEqual(['r', 'g', 'b'].map(c => redChannels['ie-palette-' + c][0]), [1, 0, 0]);
 assert.deepEqual(['r', 'g', 'b'].map(c => channels['ie-palette-' + c][0]), [0, 1, 0],
@@ -50,6 +52,13 @@ assert.match(html, /<filter id="ie-palette-tint" color-interpolation-filters="sR
 assert.match(html, /<feColorMatrix type="saturate" values="0"\/>/);
 assert.match(html, /imgIcon\(IE_SHORTCUT_ICON, size, 'icon-ie'\)/);
 assert.match(html, /imgIcon\(IE_SHORTCUT_ICON, 14, 'icon-ie'\)/);
+assert.match(html, /\.icon-rld\s*\{ background: radial-gradient\(circle closest-side, var\(--rld-label-color/);
+assert.match(html, /imgIcon\(RLD_SHORTCUT_ICON, size, 'icon-rld'\)/);
+assert.match(html, /imgIcon\(RLD_SHORTCUT_ICON, 14, 'icon-rld'\)/);
+const rldIcon = fs.readFileSync(__dirname + '/content/_assets/private/rld-icon.svg', 'utf8');
+assert.match(rldIcon, /<circle cx="48" cy="48" r="18" fill="black"\/>/);
+assert.match(rldIcon, /mask="url\(#label-cutout\)"/);
+assert.match(rldIcon, /<circle cx="48" cy="48" r="18" fill="none" stroke="#bbb"/);
 assert.match(html, /\.mc-grid-item\.mc-sel[^}]*background:\s*var\(--acc-mid\)/);
 let diaryOpened = false;
 const paletteEntry = html.match(/\{ label: 'Palette', onClick: \w+ \}/);

@@ -1247,7 +1247,7 @@ const items = {
 
   miscinfo:     { type: 'folder', name: 'misc info',       iconType: 'folder',   syncFolder: 'content/desktop/miscinfo', children: [], modified: '2026-07-08' },
   sync__content_desktop_miscinfo_techno_mode_white_paper_txt: { type: 'text', name: 'techno-mode-white-paper.txt', iconType: 'text', filePath: 'content/desktop/miscinfo/techno-mode-white-paper.txt', file: 'content/desktop/miscinfo/techno-mode-white-paper.txt', size: 6388, modified: '2026-07-11' },
-  ieshortcut:   { type: 'shortcut', name: 'Internet Explorer', customIcon: 'ieshortcut', action: 'browser', modified: '2026-07-07' },
+  ieshortcut:   { type: 'shortcut', name: 'online', customIcon: 'ieshortcut', action: 'browser', modified: '2026-07-07' },
   solitaireshortcut: { type: 'shortcut', name: 'Solitaire', customIcon: 'solitaireshortcut', action: 'solitaire', modified: '2026-07-07' },
   paintshortcut: { type: 'shortcut', name: 'Paint', customIcon: 'paintshortcut', action: 'paint', modified: '2026-07-07' },
   chromashortcut: { type: 'shortcut', name: 'technochrome', customIcon: 'chromashortcut', action: 'chroma', iconSize: 96, defaultDesktopPosition: 'rightOfTrash', modified: '2026-07-09' },
@@ -8600,7 +8600,7 @@ const DESKTOP_LEFT_GRID_JITTER = 0;
 const DESKTOP_DEFAULT_LAYOUT_SEED = 'desktop-default-v3';
 const INTERFACE_DESKTOP_SHORTCUT_ID = 'content__i_n_t_e_r_f_a_c_e_url';
 const DESKTOP_LEFT_REQUIRED_IDS = [INTERFACE_DESKTOP_SHORTCUT_ID, 'chromashortcut', 'ieshortcut', 'paintshortcut', 'echotrailshortcut', 'rldshortcut'];
-const DESKTOP_LEFT_REQUIRED_LABELS = new Set(['applications', 'technochrome', 'internet', 'internet explorer', 'paint']);
+const DESKTOP_LEFT_REQUIRED_LABELS = new Set(['applications', 'technochrome', 'online', 'paint']);
 
 function hashString32(seed) {
   let h = 2166136261;

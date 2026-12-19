@@ -5,6 +5,8 @@ const vm = require('node:vm');
 
 const root = __dirname;
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+assert.match(html, /ieshortcut:\s*\{ type: 'shortcut', name: 'online'/, 'Desktop browser shortcut is named online');
+assert.match(html, /id="menu-browser">Internet Explorer<\/div>/, 'Start menu retains Internet Explorer');
 const section = (start, end) => {
   const first = html.indexOf(start), last = html.indexOf(end, first);
   assert(first >= 0 && last > first, 'Missing site function: ' + start);
@@ -79,9 +81,10 @@ vm.runInContext(scripts, state);
 
   const layoutCode = section('const DESKTOP_LEFT_GRID_JITTER', '\nfunction desktopSlotPosition(');
   const layout = {
-    items: { desktop: { children: ['mycomputershortcut', 'chromashortcut', id] },
+    items: { desktop: { children: ['mycomputershortcut', 'chromashortcut', 'ieshortcut', id] },
       mycomputershortcut: { type:'shortcut', name:'My Computer' },
       chromashortcut: { type:'shortcut', name:'technochrome' },
+      ieshortcut: { type:'shortcut', name:'online' },
       [id]: shortcut },
     window: { innerWidth: 1280, innerHeight: 900 }, IS_NESTED_PAGE: false,
     DESKTOP_ICON_WIDTH: 190, DESKTOP_ICON_LABEL_HEIGHT: 56,
@@ -91,11 +94,15 @@ vm.runInContext(scripts, state);
   };
   vm.createContext(layout);
   vm.runInContext(layoutCode, layout);
+  assert(vm.runInContext("DESKTOP_LEFT_REQUIRED_LABELS.has('online')", layout), 'online remains a prioritized desktop label');
+  assert(!vm.runInContext("DESKTOP_LEFT_REQUIRED_LABELS.has('internet explorer')", layout), 'The old browser label is no longer prioritized');
   const positions = layout.buildChaoticDesktopDefaultLayout().byId;
+  assert(positions.ieshortcut, 'Online keeps its desktop layout position');
   assert(positions[id].left <= positions.chromashortcut.left, 'Interface shortcut is prioritized in the desktop grid');
   assert(positions[id].top < 900 - 30 - 56, 'Interface shortcut is within the visible desktop');
 
-  const browserCode = section('function openBrowserWindow(', '\n/* ---------- context menu');
+  const browserCode = section('function openBrowserUrlItem(', '\nfunction openBrowserWindow(') +
+    section('function openBrowserWindow(', '\n/* ---------- context menu');
   function element() {
     return {
       style: {}, classList: { toggle() {} }, listeners: {}, clientWidth: 600, clientHeight: 500,

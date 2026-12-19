@@ -68,8 +68,15 @@ function element() {
     setPointerCapture(id) { this.capturedPointer = id; }
   };
 }
-const ids = ['vol-btn', 'vol-popup', 'vol-slider', 'vol-joint-art', 'vol-ashes', 'vol-wave1', 'vol-wave2', 'vol-x'];
+const ids = ['vol-btn', 'vol-popup', 'vol-slider', 'vol-joint-art', 'vol-smoke', 'vol-ashes', 'vol-wave1', 'vol-wave2', 'vol-x'];
 const els = Object.fromEntries(ids.map(id => [id, element()]));
+const smokeAnimations = [];
+els['vol-smoke'].animate = (frames, options) => {
+  const animation = { frames, options, cancel() { this.canceled = true; } };
+  smokeAnimations.push(animation);
+  return animation;
+};
+assert.match(section('  .vol-smoke {', '  .vol-smoke svg'), /height: 60px/, 'Smoke streaks are taller');
 els['vol-popup'].offsetWidth = 403.8;
 els['vol-joint-art'].getBoundingClientRect = () => ({ left: 100, top: 500, width: 200, height: 36 });
 els['vol-popup'].contains = target => target === els['vol-popup'] || target === els['vol-slider'];
@@ -121,8 +128,9 @@ assert(media.every(item => item.volume === 0.35));
 assert.equal(popup.styles['--vol-progress'], '41.5%');
 assert(!popup.classList.contains('fully-lit'), 'Lower volume reveals the charred wrapper');
 assert.equal(slider.attributes['aria-valuetext'], '35 percent');
-assert(animations.length > 0 && animations.every(animation => animation.options.direction === 'normal'),
+assert(animations.length > 0 && animations.every(animation => animation.options.direction !== 'reverse'),
   'Lowering the volume makes ash fall');
+assert(smokeAnimations[0].frames[0].transform.includes('skewX(14deg)'), 'Smoke reacts to a quick decrease');
 assert(animations.every(animation => animation.frames[1].transform.includes('94px')),
   'Ash falls beyond the viewport bottom');
 const fragments = animations.map(animation => animation.particle);
@@ -141,8 +149,10 @@ const fallingCount = animations.length;
 slider.value = '70';
 slider.listeners.input();
 assert.equal(player.volume, 0.7);
-assert(animations.slice(fallingCount).every(animation => animation.options.direction === 'reverse'),
-  'Raising the volume reverses the ash animation');
+assert.equal(animations.length, fallingCount, 'Raising volume never makes ash rise or creates new ash');
+assert(smokeAnimations.at(-1).frames[0].transform.includes('skewX(-14deg)'), 'Smoke sways the other way when volume increases');
+assert(smokeAnimations[0].canceled, 'New movement replaces the previous smoke sway');
+assert(smokeAnimations.at(-1).frames[1].transform.includes('skewX(0deg)'), 'Smoke settles upright');
 slider.value = '0';
 slider.listeners.input();
 assert.equal(player.volume, 0);
@@ -154,12 +164,14 @@ assert(animations.every(animation => parseFloat(animation.particle.style.left) >
   'Ash never consumes the reserved 10%');
 reducedMotion = true;
 const beforeReduced = animations.length;
+const smokeBeforeReduced = smokeAnimations.length;
 slider.value = '100';
 slider.listeners.input();
 assert.equal(player.volume, 1);
 assert.equal(popup.styles['--vol-progress'], '100%');
 assert(!popup.classList.contains('extinguished'), 'Raising volume relights the blunt');
 assert.equal(animations.length, beforeReduced, 'Reduced motion disables falling ash');
+assert.equal(smokeAnimations.length, smokeBeforeReduced, 'Reduced motion disables smoke sway');
 handlers.keydown({ key: 'Escape' });
 assert.equal(popup.classList.contains('open'), false);
 assert.equal(btn.focused, true);
@@ -218,4 +230,4 @@ assert.equal(prevented, false, 'Desktop selection must not cancel slider interac
 desktopDown({ button: 0, target: { closest: () => false }, clientX: 10, clientY: 10, preventDefault() { prevented = true; } });
 assert.equal(prevented, true, 'Blank desktop selection still starts');
 
-console.log('Taskbar volume, reversible ash, popup, and desktop pointer handling work.');
+console.log('Taskbar volume, one-way ash fall, reactive smoke, popup, and pointer handling work.');

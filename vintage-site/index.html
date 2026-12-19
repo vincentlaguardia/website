@@ -662,7 +662,7 @@
     position: absolute;
     left: var(--vol-progress, 100%);
     bottom: calc(50% + var(--vol-smoke-lift, 10.73px));
-    width: 30px; height: 40px;
+    width: 30px; height: 60px;
     transform: translateX(-50%);
   }
   .vol-smoke svg { width: 100%; height: 100%; overflow: visible; }
@@ -1311,7 +1311,7 @@
           <path d="M5 1 Q1 4 2 12 L1 20 L2 27 L1 36 Q2 44 5 47 L11 47 Q15 43 14 35 L15 28 L14 19 L15 12 Q14 4 11 1 Z" fill="url(#vol-ember-shade)" stroke="#501723" stroke-width="1.5"/>
           <path d="M5 7 L8 11 M9 17 L5 21 M10 28 L6 32 M5 39 L9 42" fill="none" stroke="#ffda87" stroke-width="1.3" opacity=".8"/>
         </svg></span>
-        <span class="vol-smoke"><svg viewBox="0 0 30 40">
+        <span id="vol-smoke" class="vol-smoke"><svg viewBox="0 0 30 40" preserveAspectRatio="none">
           <path d="M13 39 C10 33 19 30 16 23 C13 18 7 16 12 10 C15 7 16 4 14 1" fill="none" stroke="#d7dded" stroke-width="1" stroke-linecap="round"/>
           <path d="M17 39 C20 33 12 30 15 24 C18 19 23 17 19 12 C16 8 14 5 17 1" fill="none" stroke="#b8c5e0" stroke-width=".8" stroke-linecap="round"/>
         </svg></span>
@@ -10050,6 +10050,7 @@ document.getElementById('password-input').addEventListener('change', () => {
   const popup  = document.getElementById('vol-popup');
   const slider = document.getElementById('vol-slider');
   const art    = document.getElementById('vol-joint-art');
+  const smoke  = document.getElementById('vol-smoke');
   const ashes  = document.getElementById('vol-ashes');
   const wave1  = document.getElementById('vol-wave1');
   const wave2  = document.getElementById('vol-wave2');
@@ -10117,7 +10118,7 @@ document.getElementById('password-input').addEventListener('change', () => {
   let ashSequence = 0;
 
   function animateAsh(from, to) {
-    if (from === to || !popup.classList.contains('open') ||
+    if (to >= from || !popup.classList.contains('open') ||
         window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const rect = art.getBoundingClientRect();
     const count = Math.min(20, Math.ceil(Math.abs(to - from) / 4));
@@ -10142,7 +10143,7 @@ document.getElementById('password-input').addEventListener('change', () => {
       const animation = particle.animate([
         { transform: 'translate(0, 0) rotate(' + rotation + 'deg)', opacity: 1 },
         { transform: 'translate(' + drift + 'px, ' + fall + 'px) rotate(' + (rotation + 120) + 'deg)', opacity: 0 }
-      ], { duration: 300, easing: 'ease-in', direction: to < from ? 'normal' : 'reverse', fill: 'both' });
+      ], { duration: 300, easing: 'ease-in', fill: 'both' });
       animation.onfinish = () => particle.remove();
       animation.oncancel = () => particle.remove();
     }
@@ -10159,6 +10160,7 @@ document.getElementById('password-input').addEventListener('change', () => {
     if (open) positionPopup();
   });
 
+  let smokeMotion = null;
   function setVolume(value) {
     const previous = sysVol;
     sysVol = Math.round(Math.max(0, Math.min(100, value)));
@@ -10166,6 +10168,15 @@ document.getElementById('password-input').addEventListener('change', () => {
     animateAsh(previous, sysVol);
     updateControl();
     applyVolume();
+    if (previous !== sysVol && sysVol > 0 && popup.classList.contains('open') &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (smokeMotion) smokeMotion.cancel();
+      const sway = Math.max(-14, Math.min(14, (previous - sysVol) * .6));
+      smokeMotion = smoke.animate([
+        { transform: 'translateX(-50%) skewX(' + sway + 'deg)' },
+        { transform: 'translateX(-50%) skewX(0deg)' }
+      ], { duration: 450, easing: 'ease-out' });
+    }
   }
 
   slider.addEventListener('input', () => setVolume(Number(slider.value)));

@@ -4242,10 +4242,7 @@
         opacity: rowVal('moire-opacity'),
         rodeo: rowVal('moire-rodeo'),
         rotH: rowVal('moire-rodeo-h'),
-        rotV: rowVal('moire-rodeo-v'),
-        panX: pcPanValue('splat-pan-x') + rowVal('splat-move-x'),
-        panY: pcPanValue('splat-pan-y') + rowVal('splat-move-y'),
-        zoom: rowVal('splat-zoom')
+        rotV: rowVal('moire-rodeo-v')
       },
       vm:{
         amount: rowVal('vm-amount'),
@@ -4258,8 +4255,9 @@
         density: rowVal('splat-density'),
         rotH: rowVal('splat-rot-h'),
         rotV: rowVal('splat-rot-v'),
-        panX: pcPanValue('splat-pan-x'),
-        panY: pcPanValue('splat-pan-y')
+        panX: pcPanValue('splat-pan-x') + rowVal('splat-move-x'),
+        panY: pcPanValue('splat-pan-y') + rowVal('splat-move-y'),
+        zoom: rowVal('splat-zoom')
       },
       distort:{
         stretch: rowVal('fx-stretch'),

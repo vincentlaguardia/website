@@ -68,6 +68,48 @@
       win.getComputedStyle(player.querySelector('.face-hit')).position === 'absolute');
     check('Mobile player fits above the taskbar', playerRect.left >= 0 && playerRect.right <= 390 &&
       playerRect.bottom <= doc.getElementById('taskbar').getBoundingClientRect().top + 1);
+    check('Player uses taskbar volume instead of a separate volume slider', !doc.getElementById('mp-volume'));
+    const systemVolume = doc.getElementById('vol-slider');
+    systemVolume.value = '35';
+    systemVolume.dispatchEvent(new win.Event('input', { bubbles: true }));
+    check('Taskbar volume controls the player', Math.abs(win.eval('mpAudio.volume') - 0.35) < 0.001);
+    doc.getElementById('vol-mute-btn').click();
+    check('Taskbar mute silences the player', win.eval('mpAudio.volume') === 0);
+    doc.getElementById('vol-mute-btn').click();
+    check('Taskbar unmute restores player volume', Math.abs(win.eval('mpAudio.volume') - 0.35) < 0.001);
+    win.eval("closeWindow('mediaplayer')");
+    await win.eval('openMediaPlayerWindow()');
+    check('Reopening the player preserves taskbar volume', Math.abs(win.eval('mpAudio.volume') - 0.35) < 0.001);
+    check('Track 3 is selected by default without autoplay',
+      win.eval('mpIndex === 2 && mpAudio.paused && items[mpPlaylist[mpIndex]].name.includes("[track 3 ")'));
+    const seek = doc.getElementById('mp-seek');
+    win.eval('mpAudio.removeAttribute("src"); mpAudio.load(); mpUpdateProgress()');
+    check('Seek is unavailable before a track is loaded', seek.disabled);
+    const metadata = new Promise((resolve, reject) => {
+      const audio = win.eval('mpAudio');
+      const timeout = setTimeout(() => reject(new Error('Audio metadata timed out')), 10000);
+      audio.addEventListener('loadedmetadata', () => { clearTimeout(timeout); resolve(); }, { once: true });
+      audio.addEventListener('error', () => { clearTimeout(timeout); reject(new Error('Audio metadata failed')); }, { once: true });
+    });
+    win.eval('mpLoadTrack(mpPlaylist[0], false)');
+    await metadata;
+    check('Track progress supports touch and accessible range input',
+      !seek.disabled && seek.getAttribute('aria-label') === 'Track progress' && win.getComputedStyle(seek).touchAction === 'none');
+    const seekMouseDown = new win.MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+    seek.dispatchEvent(seekMouseDown);
+    check('Desktop selection does not block the seek control', !seekMouseDown.defaultPrevented);
+    seek.value = '750';
+    seek.dispatchEvent(new win.Event('input', { bubbles: true }));
+    check('Scrubbing changes playback and the fill together',
+      Math.abs(win.eval('mpAudio.currentTime / mpAudio.duration') - 0.75) < 0.01 &&
+      Math.abs(parseFloat(seek.parentElement.style.getPropertyValue('--seek-progress')) - 75) < 1 &&
+      seek.getAttribute('aria-valuetext').includes(' of '));
+    win.eval('mpAudio.currentTime = mpAudio.duration / 4; mpAudio.dispatchEvent(new Event("timeupdate"))');
+    check('Playback updates the progress indicator', Math.abs(Number(seek.value) - 250) <= 1);
+    win.eval('mpLoadTrack(mpPlaylist[1], false)');
+    check('Changing tracks resets progress', Number(seek.value) === 0);
+    systemVolume.value = '100';
+    systemVolume.dispatchEvent(new win.Event('input', { bubbles: true }));
     win.eval("closeWindow('mediaplayer'); closeWindow('browser')");
     const icon = doc.querySelector('.desktop-icon-item');
     check('Mobile icons use scattered positions', win.getComputedStyle(icon).position === 'absolute' && !!icon.style.getPropertyValue('--mobile-icon-left'));

@@ -764,6 +764,11 @@
             <span id="splat-density-val">60</span>
           </div>
           <div class="sub-group" style="--group-color:#75D1D1;">
+          <div class="control-row">
+            <button type="button" class="item-toggle" data-target="splat-dot-size" data-off="1">Dot Size (px)</button>
+            <input type="range" id="splat-dot-size" min="1" max="6" step="1" value="1">
+            <span id="splat-dot-size-val">1</span>
+          </div>
           <div class="control-row" style="--row-color:#71D6D6;">
             <button type="button" class="item-toggle" data-target="splat-rot-h" data-off="0">Rotate H</button>
             <input type="range" id="splat-rot-h" min="0" max="100" value="0">
@@ -1085,6 +1090,7 @@
 <script src="../macro-diary/embed.js"></script>
 <script src="../desktop-preview.js"></script>
 <script src="../screen-tear.js"></script>
+<script src="../point-cloud-renderer.js"></script>
 <script>
 (function(){
   "use strict";
@@ -2214,10 +2220,15 @@
   // lifted into depth by luminance, rotated, perspective-projected, and drawn as
   // tiny hard-edged dots far-to-near over a black void. Points are jittered and
   // dark areas are sampled more sparsely, like a scanned cloud. Density sets the grid
-  // spacing; every dot is 1px.
+  // spacing; dot size is rasterized separately from geometry.
   const pcPanValue = id => { const el = document.getElementById(id); return el ? parseFloat(el.value) || 0 : 0; };
-  function applyPointCloud(data, width, height, density, rotH, rotV, panX = 0, panY = 0, zoom = 100) {
-    if (density <= 0) return;
+  let reusePointCloudGeometry = false;
+  const pointCloudRenderer = createPointCloudRenderer(buildPointCloud, () => ({ map: PC_DEPTH.map, key: PC_DEPTH.cur }));
+  function applyPointCloud(data, width, height, density, rotH, rotV, panX = 0, panY = 0, zoom = 100, dotSize = 1, cacheKey = 'default', reuseGeometry = false){
+    pointCloudRenderer(data, width, height, { density, rotH, rotV, panX, panY, zoom, dotSize }, cacheKey, reuseGeometry);
+  }
+  function buildPointCloud(data, width, height, density, rotH, rotV, panX = 0, panY = 0, zoom = 100) {
+    if (density <= 0) return [];
     const cell = Math.max(1.2, 10 - (density / 100) * 7.5);
     const yaw = rotH / 100 * Math.PI * 2, pitch = rotV / 100 * Math.PI * 2;
     const cY = Math.cos(yaw), sY = Math.sin(yaw), cP = Math.cos(pitch), sP = Math.sin(pitch);
@@ -2329,21 +2340,14 @@
       for (const p of pts) { p.x += ox; p.y += oy; }
     }
     pts.sort((a, b) => a.z - b.z);
-    data.fill(0);
-    for (let i = 3; i < data.length; i += 4) data[i] = 255;
-    const paint = (px, py, ch, value) => {
-      const x = Math.floor(px), y = Math.floor(py);
-      if (x >= 0 && x < width && y >= 0 && y < height) data[(y * width + x) * 4 + ch] = value;
-    };
     for (const p of pts) {
       const fade = Math.max(0.75, Math.min(1, 0.9 + p.z / (depthScale * 4))) * p.dim;
       const r0 = src[p.i], g0 = src[p.i + 1], b0 = src[p.i + 2];
       const mean = (r0 + g0 + b0) / 3;
       const vivid = (v) => Math.max(0, Math.min(255, (mean + (v - mean) * 1.5) * 1.3)) * fade;
-      paint(p.x, p.y, 0, vivid(r0));
-      paint(p.x, p.y, 1, vivid(g0));
-      paint(p.x, p.y, 2, vivid(b0));
+      p.r = vivid(r0); p.g = vivid(g0); p.b = vivid(b0);
     }
+    return pts;
   }
 
   // ---------- Vending Machine ----------
@@ -4242,9 +4246,8 @@
         rodeo: rowVal('moire-rodeo'),
         rotH: rowVal('moire-rodeo-h'),
         rotV: rowVal('moire-rodeo-v'),
-        panX: pcPanValue('splat-pan-x') + rowVal('splat-move-x'),
-        panY: pcPanValue('splat-pan-y') + rowVal('splat-move-y'),
-        zoom: rowVal('splat-zoom')
+        panX: pcPanValue('splat-pan-x'),
+        panY: pcPanValue('splat-pan-y')
       },
       vm:{
         amount: rowVal('vm-amount'),
@@ -4257,8 +4260,10 @@
         density: rowVal('splat-density'),
         rotH: rowVal('splat-rot-h'),
         rotV: rowVal('splat-rot-v'),
-        panX: pcPanValue('splat-pan-x'),
-        panY: pcPanValue('splat-pan-y')
+        panX: pcPanValue('splat-pan-x') + rowVal('splat-move-x'),
+        panY: pcPanValue('splat-pan-y') + rowVal('splat-move-y'),
+        zoom: rowVal('splat-zoom'),
+        dotSize: rowVal('splat-dot-size')
       },
       distort:{
         stretch: rowVal('fx-stretch'),
@@ -4438,7 +4443,7 @@
     order.forEach(id => {
       const l = byId.get(id);
       if(!l || !l.enabled) return;
-      if('snap' in l){ if(l.opts) list.push({ ...l.opts, text: null, fxOpacity: l.opacity, fxBlend: l.blendMode }); }
+      if('snap' in l){ if(l.opts) list.push({ ...l.opts, cloudKey: key + '/' + l.id, text: null, fxOpacity: l.opacity, fxBlend: l.blendMode }); }
       else if('canvas' in l) list.push({ photo: l, fromBoth: key === 'both' });
       else list.push({ ...neutralOpts, text: [l] });
     });
@@ -4601,7 +4606,7 @@
     applyMoire(data,w,h,opts.moire);
     // Vending Machine dot-grid overlay applied after all other effects.
     applyVendingMachine(data,w,h,opts.vm.amount,opts.vm.dotSize,opts.vm.spacing,opts.vm.glow,opts.vm.chroma);
-    applyPointCloud(data,w,h,opts.splat.density,opts.splat.rotH,opts.splat.rotV,opts.splat.panX,opts.splat.panY,opts.splat.zoom);
+    applyPointCloud(data,w,h,opts.splat.density,opts.splat.rotH,opts.splat.rotV,opts.splat.panX,opts.splat.panY,opts.splat.zoom,opts.splat.dotSize,opts.cloudKey,reusePointCloudGeometry);
     } finally { Math.random = restoreRandom; }
     dctx.putImageData(imgData,0,0);
     // Text overlays render after the image stack so each layer can keep its own settings.
@@ -5163,7 +5168,7 @@
 
   // ---------- UI wiring ----------
   function updateAllSpans(){
-    ['splat-zoom','splat-move-x','splat-move-y'].forEach(id => { $(id+'-val').textContent = $(id).value; });
+    ['splat-dot-size','splat-zoom','splat-move-x','splat-move-y'].forEach(id => { $(id+'-val').textContent = $(id).value; });
     ['image-exposure','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average','scan-vmisalign','echo-amount','echo-trail','echo-bg','moire-amount','moire-scale','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','pixel-size','pixel-strange','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v','tc-a','tc-b'].forEach(id=>{
       const span = $(id+'-val');
       if(span) span.textContent = $(id).value;
@@ -5186,7 +5191,7 @@
     'moire-amount':['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v'],
     'scan-tear':['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average'],
     'vm-amount':['vm-dot-size','vm-spacing','vm-glow','vm-chroma'],
-    'splat-density':['splat-rot-h','splat-rot-v','splat-zoom','splat-move-x','splat-move-y'],
+    'splat-density':['splat-dot-size','splat-rot-h','splat-rot-v','splat-zoom','splat-move-x','splat-move-y'],
     'pixel-size':['pixel-strange']
   };
   // Palette and Strength are one switch: setting either sets both.
@@ -5484,6 +5489,7 @@
     // Resets orientation, position and size (zoom) of the view.
     resetPointCloudView = () => {
       $('splat-zoom').value = 100;
+      $('splat-dot-size').value = 1;
       ['splat-move-x','splat-move-y'].forEach(id => { $(id).value = 0; });
       updateAllSpans();
       ['splat-pan-x', 'splat-pan-y'].forEach(id => { $(id).value = 0; });
@@ -5623,6 +5629,7 @@
     $('splat-rot-h').value=0;                 setRowActive('splat-rot-h', false);
     $('splat-rot-v').value=0;                 setRowActive('splat-rot-v', false);
     $('splat-zoom').value=100;                setRowActive('splat-zoom', false);
+    $('splat-dot-size').value=1;              setRowActive('splat-dot-size', false);
     ['splat-move-x','splat-move-y'].forEach(id => { $(id).value = 0; setRowActive(id, false); });
     ['splat-pan-x','splat-pan-y'].forEach(id => { if($(id)) $(id).value = 0; });
 
@@ -5728,8 +5735,8 @@
   // Refine artwork after edits, never in response to preview zoom.
   function renderUnitLive(){
     if(!workingCanvas.width) return;
-    const size = !combinedRefined || previewCanvas.classList.contains('pixel-preview') ? workingCanvas.width :
-      Math.min(1600, Math.ceil(workingCanvas.width * 2 / 200) * 200);
+    const size = previewCanvas.classList.contains('pixel-preview') ? Math.round(700 * Math.min(2, window.devicePixelRatio || 1)) :
+      !combinedRefined ? workingCanvas.width : Math.min(1600, Math.ceil(workingCanvas.width * 2 / 200) * 200);
     let source = workingCanvas;
     if(size > workingCanvas.width){
       combinedSourceCanvas.width = combinedSourceCanvas.height = size;
@@ -5993,8 +6000,11 @@
   // Export always produces the label, the jacket (with its hole) and the jacket over the label, whatever tab is open.
   function renderAllExports(){
     if(!originalCanvas.width || !originalCanvas.height) throw new Error('Load an image first.');
+    if(renderPending) doRender();
     const start = docMode;
     const out = [];
+    const previousReuse = reusePointCloudGeometry;
+    reusePointCloudGeometry = true;
     try{
       switchDoc('label');
       const lab = renderExportCanvas();
@@ -6009,6 +6019,7 @@
       const f = composeFlatExports({ sleeve, label });
       out.push({ name: 'jacket', canvas: f.jacket }, { name: 'both', canvas: f.both });
     } finally{
+      reusePointCloudGeometry = previousReuse;
       switchDoc(start);
       exportLook = null;
       scheduleRender();
@@ -6157,7 +6168,7 @@
         if(targetId === 'echo-amount' || targetId === 'echo-bg') syncEchoAngle();
         if(EFFECT_PARAMS[targetId]) EFFECT_PARAMS[targetId].forEach(id => setRowActive(id, isActive));
                 if(isActive){
-          if(['splat-rot-h','splat-rot-v','splat-zoom','splat-move-x','splat-move-y'].includes(targetId)) setRowActive('splat-density', true);
+          if(['splat-dot-size','splat-rot-h','splat-rot-v','splat-zoom','splat-move-x','splat-move-y'].includes(targetId)) setRowActive('splat-density', true);
           if(['topo-palette','topo-levels','topo-spacing','topo-thickness'].includes(targetId)) setRowActive('topo-strength', true);
           if(['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v'].includes(targetId)) setRowActive('moire-amount', true);
           if(targetId === 'pixel-strange') setRowActive('pixel-size', true);
@@ -6216,7 +6227,7 @@
     document.addEventListener('pointerdown', e=>{ if(!e.target.closest('#file-dd, #file-dd-menu')) closeFileMenu(); });
     const reportExportError = error => { console.error('RLD export failed', error); alert('Export failed: ' + error.message); };
     $('fd-save-desktop').addEventListener('click', ()=>{ closeFileMenu(); exportToVirtualDesktop().catch(reportExportError); });
-    ['splat-zoom','splat-move-x','splat-move-y'].forEach(bindRange);
+    ['splat-dot-size','splat-zoom','splat-move-x','splat-move-y'].forEach(bindRange);
     $('fd-save-irl').addEventListener('click', ()=>{ closeFileMenu(); savePNGToDisk().catch(reportExportError); });
     $('fd-load').addEventListener('click', ()=>{ closeFileMenu(); promptForImageFile(); });
     $('fd-diary').addEventListener('click', ()=>{ closeFileMenu(); openDiary(); });

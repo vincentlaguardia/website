@@ -14,7 +14,7 @@ for (const app of ['echo-trail', 'rld']) {
     for (const chance of [0, 0.5, 0.99]) {
       const controls = {}, active = {};
       const protectedIds = ['moire-rodeo', 'moire-rodeo-h', 'moire-rodeo-v',
-        'splat-density', 'splat-rot-h', 'splat-rot-v', 'splat-zoom', 'splat-move-x', 'splat-move-y', 'echo-amount'];
+        'splat-density', 'splat-dot-size', 'splat-rot-h', 'splat-rot-v', 'splat-zoom', 'splat-move-x', 'splat-move-y', 'echo-amount'];
       protectedIds.forEach((id, index) => {
         controls[id] = { value: String(20 + index) };
         active[id] = enabled;

@@ -11,7 +11,7 @@ const extract = name => {
 };
 
 function fixture({ pointCloud = true, threeD = true, pending = false, picker = true } = {}) {
-  const events = [], snapshots = [], delayed = [], downloads = [];
+  const events = [], snapshots = [], delayed = [], downloads = [], renders = [];
   const preview = { classList: { contains: () => pointCloud } };
   const original = { width: 2500, height: 1250 };
   const options = { splat: { rotH: 17, rotV: 9, panX: 12, panY: -7 } };
@@ -22,7 +22,7 @@ function fixture({ pointCloud = true, threeD = true, pending = false, picker = t
     view3d: () => threeD,
     doRender: () => events.push('refresh'),
     getOpts: () => options,
-    renderToCanvas(src, dest, opts) { events.push('full-render'); assert.equal(src, original); assert.equal(opts, options); },
+    renderToCanvas(src, dest, opts, reuseCloud) { events.push('full-render'); renders.push(reuseCloud); assert.equal(src, original); assert.equal(opts, options); },
     LOOP: { stored: true, mode: 'play' },
     loopExport() { throw new Error('File export must not become an animation'); },
     alert(message) { throw new Error(message); },
@@ -49,16 +49,14 @@ function fixture({ pointCloud = true, threeD = true, pending = false, picker = t
   };
   vm.createContext(state);
   vm.runInContext(['timestampTag', 'renderOutputCanvas', 'canvasToBlob', 'savePNGToDisk'].map(extract).join('\n'), state);
-  return { state, events, snapshots, delayed, downloads, preview };
+  return { state, events, snapshots, delayed, downloads, preview, renders };
 }
 
 (async () => {
   const cloud = fixture();
   await cloud.state.savePNGToDisk();
-  assert.deepEqual(cloud.events, ['picker', 'snapshot', 'encode', 'write', 'close']);
-  assert.equal(cloud.snapshots[0].args[0], cloud.preview, 'Save the visible 3D state');
-  assert.deepEqual(cloud.snapshots[0].args.slice(1), [0, 0, 2500, 1250]);
-  assert.equal(cloud.snapshots[0].smoothing, false, 'Point Cloud retains hard-edged dots');
+  assert.deepEqual(cloud.events, ['picker', 'full-render', 'encode', 'write', 'close']);
+  assert.deepEqual(cloud.renders,[true],'Point Cloud exports rerasterize cached geometry at native resolution');
 
   const rodeo = fixture({ pointCloud: false, pending: true });
   await rodeo.state.savePNGToDisk();

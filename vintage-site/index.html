@@ -661,9 +661,6 @@
   }
   .vol-ash {
     position: absolute;
-    width: 6px; height: 6px;
-    border: 1px solid #323a62; border-radius: 1px;
-    background: linear-gradient(135deg, #c0c8e1 0 45%, #7986ab 45% 100%);
   }
   @media (prefers-reduced-motion: reduce) {
     #vol-popup.open .vol-smoke path { animation: none; stroke-dasharray: none; }
@@ -4505,8 +4502,8 @@ function applyScheme(hex) {
   root.style.setProperty('--acc-mid',   mid);
   root.style.setProperty('--acc-card1', card1);
   root.style.setProperty('--acc-card2', card2);
-  // Keep the dark letter in the main color; the brighter ring uses nearby hues.
-  const iconColors = [hex, hex, _hslToHex((h + 30) % 360, sat, 65), _hslToHex((h + 330) % 360, sat * .6, 85)];
+  // Keep the dark letter in the main color; the ring and highlights complete the triad.
+  const iconColors = [hex, hex, _hslToHex((h + 120) % 360, sat, 65), _hslToHex((h + 240) % 360, sat * .6, 85)];
   ['r', 'g', 'b'].forEach((channel, i) => {
     document.getElementById('ie-palette-' + channel).setAttribute('tableValues',
       iconColors.map(color => parseInt(color.slice(1 + i * 2, 3 + i * 2), 16) / 255).join(' '));
@@ -10045,6 +10042,15 @@ document.getElementById('password-input').addEventListener('change', () => {
     updateIcon();
   }
 
+  const ashShapes = [
+    'polygon(0 18%, 54% 0, 72% 34%, 100% 48%, 58% 100%, 22% 73%)',
+    'polygon(18% 0, 100% 27%, 64% 52%, 83% 100%, 0 76%, 29% 43%)',
+    'polygon(0 41%, 38% 0, 56% 32%, 100% 14%, 76% 81%, 31% 100%)',
+    'polygon(23% 0, 81% 12%, 100% 64%, 49% 47%, 32% 100%, 0 68%)'
+  ];
+  const ashColors = ['#171717', '#383838', '#656565', '#a3a3a3', '#d2d2d2'];
+  let ashSequence = 0;
+
   function animateAsh(from, to) {
     if (from === to || !popup.classList.contains('open') ||
         window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -10055,6 +10061,11 @@ document.getElementById('password-input').addEventListener('change', () => {
       if (ashes.childElementCount >= 80) ashes.firstElementChild.remove();
       const particle = document.createElement('span');
       particle.className = 'vol-ash';
+      const fragment = ashSequence++;
+      particle.style.clipPath = ashShapes[fragment % ashShapes.length];
+      particle.style.background = ashColors[fragment % ashColors.length];
+      particle.style.width = (2 + fragment % 5) + 'px';
+      particle.style.height = (3 + fragment * 3 % 7) + 'px';
       const x = rect.left + rect.width * (start + span * (i + .5) / count) / 100;
       const y = rect.top + rect.height / 2;
       particle.style.left = x + 'px';
@@ -10062,9 +10073,10 @@ document.getElementById('password-input').addEventListener('change', () => {
       ashes.appendChild(particle);
       const drift = (i % 3 - 1) * 12;
       const fall = Math.max(40, window.innerHeight - y + 12);
+      const rotation = fragment * 47 % 180;
       const animation = particle.animate([
-        { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
-        { transform: 'translate(' + drift + 'px, ' + fall + 'px) rotate(120deg)', opacity: 0 }
+        { transform: 'translate(0, 0) rotate(' + rotation + 'deg)', opacity: 1 },
+        { transform: 'translate(' + drift + 'px, ' + fall + 'px) rotate(' + (rotation + 120) + 'deg)', opacity: 0 }
       ], { duration: 300, easing: 'ease-in', direction: to < from ? 'normal' : 'reverse', fill: 'both' });
       animation.onfinish = () => particle.remove();
       animation.oncancel = () => particle.remove();

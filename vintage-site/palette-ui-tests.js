@@ -39,7 +39,11 @@ for (const color of ['#9868c0', '#e89870', '#226870']) {
   const [h] = state._hexToHsl(color);
   const accentHex = '#' + accent.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
   const [accentHue] = state._hexToHsl(accentHex);
-  assert(Math.abs(((accentHue - h + 360) % 360) - 30) < 1, 'Ring uses an analogous hue');
+  assert(Math.abs(((accentHue - h + 360) % 360) - 120) < 1, 'Ring uses the second triadic hue');
+  const highlight = ['r', 'g', 'b'].map(c => channels['ie-palette-' + c][3]);
+  const highlightHex = '#' + highlight.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  const [highlightHue] = state._hexToHsl(highlightHex);
+  assert(Math.abs(((highlightHue - h + 360) % 360) - 240) < 2, 'Highlights use the third triadic hue');
 }
 assert.match(html, /\.icon-ie\s*\{ filter: url\(#ie-palette-tint\)/);
 assert.match(html, /<filter id="ie-palette-tint" color-interpolation-filters="sRGB">/);

@@ -93,6 +93,18 @@ assert(animations.length > 0 && animations.every(animation => animation.options.
   'Lowering the volume makes ash fall');
 assert(animations.every(animation => animation.frames[1].transform.includes('94px')),
   'Ash falls beyond the viewport bottom');
+const fragments = animations.map(animation => animation.particle);
+assert(new Set(fragments.map(fragment => fragment.style.clipPath)).size >= 4,
+  'Ash has multiple irregular angular silhouettes');
+assert(fragments.every(fragment => fragment.style.clipPath.startsWith('polygon(')));
+assert.deepEqual(new Set(fragments.map(fragment => fragment.style.background)),
+  new Set(['#171717', '#383838', '#656565', '#a3a3a3', '#d2d2d2']),
+  'Ash mixes black specks with dark and light gray fragments');
+assert(fragments.some(fragment => fragment.style.width === '2px'), 'Ash includes small black specks');
+assert(new Set(fragments.map(fragment => fragment.style.width + fragment.style.height)).size > 4,
+  'Ash fragments vary in proportions');
+assert(new Set(animations.map(animation => animation.frames[0].transform)).size > 4,
+  'Ash fragments start at varied angles');
 const fallingCount = animations.length;
 slider.value = '70';
 slider.listeners.input();

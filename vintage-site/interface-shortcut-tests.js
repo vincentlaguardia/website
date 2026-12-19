@@ -17,13 +17,19 @@ const scripts = [
   section('function getIcon(', '\nfunction getDesktopIconSize('),
   section('function slugifyPath(', '\nfunction migrateDesktopSyncStorage('),
   section('function normalizeManifestUrl(', '\nconst MP_LIBRARY_SOURCE_FOLDER_ID'),
+  section('const MP_LIBRARY_SOURCE_FOLDER_ID', '\nasync function buildSyncedFileItem('),
   section('async function buildSyncedFileItem(', '\nasync function loadSyncChildren('),
+  section('async function loadSyncChildren(', '\nasync function openSyncFolder('),
   section('async function loadDesktopRootsFromManifest(', '\nconst FOLDER_ICON_SLOT_WIDTH')
 ].join('\n');
 
 const calls = [];
+const albumName = 'd  e    x       y [tzr001]';
+const albumPath = 'content/desktop/Talazuri/albums/' + albumName;
+const albumId = 'sync__content_desktop_talazuri_albums_d_e_x_y_tzr001';
 const state = {
   URL, console, items: { desktop: { children: [] } }, trashItems: [],
+  DEXY_ALBUM_ID: albumId, childrenOverrides: {},
   DESKTOP_FILE_DEFAULT_POSITIONS: {},
   migrateDesktopSyncStorage() {},
   toAssetUrl: value => value,
@@ -40,8 +46,10 @@ const state = {
 };
 vm.createContext(state);
 vm.runInContext(scripts, state);
+state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath, children: [] };
 
 (async () => {
+  assert.equal('sync__' + state.slugifyPath(albumPath), albumId, 'Desktop and records use the same album ID');
   const folder = 'content/desktop/interface/issues 1';
   const name = 'i.n.t.e.r.f.a.c.e..url';
   const expected = 'https://pub-9ec55d6c3c604b20833d378e6ea0fd12.r2.dev/issues/1/i.n.t.e.r.f.a.c.e.pdf';
@@ -74,18 +82,25 @@ vm.runInContext(scripts, state);
   assert(!state.items.desktop.children.includes('interface'), 'Existing desktop overrides do not restore the folder');
   assert(state.items.desktop.children.includes(id), 'Existing desktop overrides receive the new shortcut');
   assert(!state.items.desktop.children.includes('solitaireshortcut'), 'Solitaire is not repinned to the desktop');
+  assert(state.items.desktop.children.includes(albumId), 'Album is added to existing desktop layouts');
+  state.trashItems.push({ id: albumId, parentId: 'desktop' });
+  state.items.desktop.children = state.items.desktop.children.filter(child => child !== albumId);
+  await state.loadDesktopRootsFromManifest();
+  assert(!state.items.desktop.children.includes(albumId), 'A trashed desktop album stays in the trash');
   state.trashItems.push({ id, parentId: 'desktop' });
   state.items.desktop.children = state.items.desktop.children.filter(child => child !== id);
   await state.loadDesktopRootsFromManifest();
   assert(!state.items.desktop.children.includes(id), 'A trashed desktop shortcut stays in the trash');
 
   const layoutCode = section('const DESKTOP_LEFT_GRID_JITTER', '\nfunction desktopSlotPosition(');
+  const mp3Id = state.items.desktop.children.find(child => state.items[child] && state.items[child].type === 'audio');
+  assert(mp3Id, 'Desktop contains the existing MP3');
   const layout = {
-    items: { desktop: { children: ['mycomputershortcut', 'chromashortcut', 'ieshortcut', id] },
+    items: { desktop: { children: ['mycomputershortcut', 'chromashortcut', 'ieshortcut', id, mp3Id] },
       mycomputershortcut: { type:'shortcut', name:'My Computer' },
       chromashortcut: { type:'shortcut', name:'technochrome' },
       ieshortcut: { type:'shortcut', name:'online' },
-      [id]: shortcut },
+      [id]: shortcut, [mp3Id]: state.items[mp3Id] },
     window: { innerWidth: 1280, innerHeight: 900 }, IS_NESTED_PAGE: false,
     DESKTOP_ICON_WIDTH: 190, DESKTOP_ICON_LABEL_HEIGHT: 56,
     DESKTOP_ICON_MIN_MARGIN: 4, DESKTOP_TASKBAR_HEIGHT: 30, DESKTOP_TASKBAR_GAP: 4,
@@ -96,10 +111,29 @@ vm.runInContext(scripts, state);
   vm.runInContext(layoutCode, layout);
   assert(vm.runInContext("DESKTOP_LEFT_REQUIRED_LABELS.has('online')", layout), 'online remains a prioritized desktop label');
   assert(!vm.runInContext("DESKTOP_LEFT_REQUIRED_LABELS.has('internet explorer')", layout), 'The old browser label is no longer prioritized');
+  assert(layout.resolveDesktopLeftGridItemIds(layout.items.desktop.children).includes(mp3Id), 'The desktop MP3 belongs to the app grid');
   const positions = layout.buildChaoticDesktopDefaultLayout().byId;
   assert(positions.ieshortcut, 'Online keeps its desktop layout position');
   assert(positions[id].left <= positions.chromashortcut.left, 'Interface shortcut is prioritized in the desktop grid');
   assert(positions[id].top < 900 - 30 - 56, 'Interface shortcut is within the visible desktop');
+
+  const albumsId = 'test-albums';
+  state.items[albumsId] = { type: 'folder', syncFolder: 'content/desktop/Talazuri/albums', children: [] };
+  await state.loadSyncChildren(albumsId);
+  assert(state.items[albumsId].children.includes(albumId), 'Records albums contains the desktop album');
+  vm.runInContext('let mpPlaylist = [];\n' +
+    section('async function mpDiscoverAudioItems(', '\nasync function mpBuildAllPlaylist('), state);
+  await state.mpBuildPlaylist();
+  const playlist = vm.runInContext('mpPlaylist', state);
+  assert.equal(playlist.length, 5, 'The default playlist contains all five album tracks');
+  assert.deepEqual(Array.from(playlist, trackId => Number(state.items[trackId].name.match(/\[track (\d+)/)[1])),
+    [1, 2, 3, 4, 5], 'Default tracks follow their numbered titles');
+  for (const trackId of playlist) {
+    const track = state.items[trackId];
+    assert.equal(fs.statSync(path.join(root, track.file)).size, track.size, 'Playlist points to the actual uploaded MP3');
+  }
+  const albumTracks = Array.from(state.items[albumId].children);
+  assert.deepEqual(new Set(playlist), new Set(albumTracks), 'Desktop and records share the player track IDs');
 
   const browserCode = section('function openBrowserUrlItem(', '\nfunction openBrowserWindow(') +
     section('function openBrowserWindow(', '\n/* ---------- context menu');

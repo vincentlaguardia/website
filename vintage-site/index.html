@@ -845,6 +845,10 @@
     position: absolute; top: 0; left: 0; width: 380px; height: 490px;
     display: block; pointer-events: none; user-select: none;
   }
+  .face-smoothing-overlay {
+    position: absolute; top: 0; left: 0; width: 380px; height: 490px;
+    pointer-events: none; user-select: none; z-index: 4;
+  }
   .face-drag-handle {
     position: absolute; left: 45px; top: 0; width: 290px; height: 50px;
     cursor: move; z-index: 4;
@@ -877,6 +881,18 @@
     color: #dcdf00; font-size: 11px; font-weight: 600;
     overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 10px; box-sizing: border-box;
     pointer-events: none;
+  }
+  .face-title-viewport { width: 100%; overflow: hidden; }
+  #mp-now-playing { display: block; width: max-content; margin: 0; text-align: left; }
+  #mp-now-playing.scrolling {
+    animation: face-title-scroll var(--title-scroll-duration) ease-in-out 1s infinite alternate;
+  }
+  @keyframes face-title-scroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(calc(-1 * var(--title-scroll-distance))); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #mp-now-playing.scrolling { animation: none; }
   }
   .face-seek-notch {
     position: absolute; left: var(--seek-progress); transform: translateX(-50%);
@@ -3351,6 +3367,7 @@ function bringToFront(id) {
 
 function closeWindow(id) {
   if (!openWindows[id]) return;
+  if (id === 'mediaplayer') mpAudio.pause();
   if (openWindows[id].resizeObserver) { openWindows[id].resizeObserver.disconnect(); }
   if (openWindows[id].cleanup) { openWindows[id].cleanup(); }
   openWindows[id].el.remove();
@@ -8208,6 +8225,23 @@ function mpUpdateProgress() {
   seek.setAttribute('aria-valuetext', available ? mpFormatTime(current) + ' of ' + mpFormatTime(duration) : 'Track not loaded');
 }
 
+function mpUpdateTitleScroll() {
+  const title = document.getElementById('mp-now-playing');
+  if (!title || !title.parentElement.clientWidth) return;
+  const overflow = Math.max(0, title.offsetWidth - title.parentElement.clientWidth);
+  title.style.setProperty('--title-scroll-distance', overflow + 'px');
+  title.style.setProperty('--title-scroll-duration', Math.max(3, overflow / 20) + 's');
+  title.classList.toggle('scrolling', overflow > 1);
+}
+
+function mpSetNowPlaying(name) {
+  const title = document.getElementById('mp-now-playing');
+  if (!title) return;
+  title.classList.remove('scrolling');
+  title.textContent = name;
+  mpUpdateTitleScroll();
+}
+
 ['timeupdate', 'durationchange', 'loadedmetadata', 'seeking', 'emptied', 'error'].forEach(event => {
   mpAudio.addEventListener(event, mpUpdateProgress);
 });
@@ -8347,8 +8381,7 @@ function mpLoadTrack(trackId, autoplay) {
   const item = items[trackId];
   mpAudio.src = item.file;
   mpUpdateProgress();
-  const nowPlaying = document.getElementById('mp-now-playing');
-  if (nowPlaying) nowPlaying.textContent = item.name;
+  mpSetNowPlaying(item.name);
   mpRenderPlaylist();
   if (autoplay) {
     mpEnsureAudioReady();
@@ -8527,8 +8560,9 @@ async function openMediaPlayerWindow(trackId) {
       <div class="face-drag-handle" title="Drag player"></div>
       <div class="face-notch-cleanup top"></div>
       <div class="face-notch-cleanup bottom"></div>
+      <img class="face-smoothing-overlay" src="apps/face-smoothing.png" alt="" draggable="false">
       <div class="face-seek">
-        <div class="face-nowplaying" id="face-nowplaying"><span id="mp-now-playing">Ready</span></div>
+        <div class="face-nowplaying" id="face-nowplaying"><div class="face-title-viewport"><span id="mp-now-playing">Ready</span></div></div>
         <span class="face-seek-notch top"></span>
         <span class="face-seek-notch bottom"></span>
         <input type="range" id="mp-seek" min="0" max="1000" value="0" aria-label="Track progress" disabled>
@@ -8579,6 +8613,18 @@ async function openMediaPlayerWindow(trackId) {
     makeDraggable(win, dragHandle);
 
     openWindows[id] = { el: win, minimized: false, titlebarEl: dragHandle };
+    const title = document.getElementById('mp-now-playing');
+    const titleObserver = window.ResizeObserver ? new ResizeObserver(mpUpdateTitleScroll) : null;
+    if (titleObserver) {
+      titleObserver.observe(title);
+      titleObserver.observe(title.parentElement);
+    }
+    window.addEventListener('resize', mpUpdateTitleScroll);
+    openWindows[id].cleanup = () => {
+      if (titleObserver) titleObserver.disconnect();
+      window.removeEventListener('resize', mpUpdateTitleScroll);
+    };
+    mpUpdateTitleScroll();
     addTaskbarEntry(id, 'Songs Player', imgIcon(MEDIA_PLAYER_TASKBAR_ICON, 14));
 
     mpSafe('visualizer', () => {
@@ -8610,10 +8656,7 @@ async function openMediaPlayerWindow(trackId) {
       });
       mpAudio.addEventListener('ended', () => mpNext(true));
       mpAudio.addEventListener('error', () => {
-        const nowPlaying = document.getElementById('mp-now-playing');
-        if (nowPlaying && mpAudio.src) {
-          nowPlaying.textContent = 'Could not load file';
-        }
+        if (mpAudio.src) mpSetNowPlaying('Could not load file');
       });
 
       // Drag mp3 icons directly onto the playlist panel to add them
@@ -8682,8 +8725,7 @@ async function openMediaPlayerWindow(trackId) {
     const defaultTrack = mpPlaylist.find(id => /\[track\s+3\b/i.test(items[id].name)) || mpPlaylist[0];
     mpLoadTrack(defaultTrack, false);
   } else if (mpIndex >= 0 && items[mpPlaylist[mpIndex]]) {
-    const nowPlaying = document.getElementById('mp-now-playing');
-    if (nowPlaying) nowPlaying.textContent = items[mpPlaylist[mpIndex]].name;
+    mpSetNowPlaying(items[mpPlaylist[mpIndex]].name);
   }
 }
 

@@ -90,36 +90,46 @@
       const hint = tools.querySelector('span'), resetButton = tools.querySelector('button');
       const panelRect = panel.getBoundingClientRect(), toolsRect = tools.getBoundingClientRect();
       checkApp('Point Cloud shows only the rotation hint and reset at bottom left',
-        !tools.hidden && !hint.hidden && hint.textContent === 'Shift + drag: rotate 3D' &&
+        !tools.hidden && !hint.hidden && hint.textContent === 'Drag: rotate 3D · Shift + drag: move' &&
         resetButton.textContent === 'Reset view' && tools.children.length === 2 &&
         Math.abs(toolsRect.left - panelRect.left - 8 - panel.clientLeft) < 1 &&
         Math.abs(panelRect.bottom - panel.clientTop - toolsRect.bottom - 8) < 1);
-      drag();
-      checkApp('plain panning does not dismiss the rotation hint', !hint.hidden);
-      pointer('pointerdown', 400, 400, { shiftKey:true });
-      pointer('pointermove', 401, 401, { shiftKey:true });
-      pointer('pointerup', 401, 401, { shiftKey:true });
-      checkApp('a Shift-click without rotation keeps the hint', !hint.hidden);
+      drag({ shiftKey:true });
+      checkApp('Shift-panning does not dismiss the rotation hint', !hint.hidden);
+      pointer('pointerdown', 400, 400);
+      pointer('pointermove', 401, 401);
+      pointer('pointerup', 401, 401);
+      checkApp('a click without rotation keeps the hint', !hint.hidden);
       doc.getElementById('splat-rot-reset').click();
       doc.getElementById('splat-rot-h').value = 75;
-      drag({ shiftKey:true });
-      checkApp('Shift-drag rotates with inverted pitch and unchanged horizontal direction',
+      drag();
+      checkApp('plain drag rotates with inverted pitch and unchanged horizontal direction',
         +doc.getElementById('splat-rot-h').value === 20 && +doc.getElementById('splat-rot-v').value === 90 &&
         doc.querySelector('[data-target="splat-rot-h"]').classList.contains('active'));
       checkApp('successful rotation dismisses only the hint', hint.hidden && !tools.hidden && !resetButton.hidden);
-      checkApp('rotation does not also pan', panIs(120, 60));
-      drag();
-      checkApp('plain drag pans a point cloud without changing rotation',
-        panIs(180, 90) && +doc.getElementById('splat-rot-h').value === 20 &&
+      checkApp('rotation does not also pan', panIs(0, 0));
+      drag({ shiftKey:true });
+      checkApp('Shift-drag pans a point cloud without changing rotation',
+        panIs(60, 30) && +doc.getElementById('splat-rot-h').value === 20 &&
         +doc.getElementById('splat-rot-v').value === 90);
       doc.getElementById('splat-rot-reset').click();
-      pointer('pointerdown', 400, 400, { shiftKey:true });
-      for(let i = 1; i <= 30; i++) pointer('pointermove', 400 + i, 400 - i / 2, { shiftKey:true });
-      pointer('pointerup', 430, 385, { shiftKey:true });
+      pointer('pointerdown', 400, 400);
+      for(let i = 1; i <= 30; i++) pointer('pointermove', 400 + i, 400 - i / 2);
+      pointer('pointerup', 430, 385);
       checkApp('slow rotation accumulates fractional motion in both directions',
         +doc.getElementById('splat-rot-h').value === 10 && +doc.getElementById('splat-rot-v').value === 5);
       density.click();
       checkApp('turning Point Cloud off hides the controls', tools.hidden);
+      const moire = doc.querySelector('[data-target="moire-amount"]');
+      const rodeo = doc.querySelector('[data-target="moire-rodeo"]');
+      if(!moire.classList.contains('active')) moire.click();
+      if(!rodeo.classList.contains('active')) rodeo.click();
+      const moireBefore = +doc.getElementById('moire-rodeo-h').value;
+      drag();
+      checkApp('plain drag rotates Moire Rodeo without panning',
+        +doc.getElementById('moire-rodeo-h').value !== moireBefore && panIs(0, 0));
+      rodeo.click();
+      moire.click();
       density.click();
       checkApp('re-enabling Point Cloud keeps the dismissed hint hidden and reset available',
         !tools.hidden && hint.hidden && !resetButton.hidden);
@@ -137,7 +147,9 @@
       checkApp('text mode keeps its editing events', textPointerReached && panIs(0, 0));
       doc.getElementById('mode-fx-btn').click();
       drag({ pointerType:'touch' });
-      checkApp('touch dragging is not treated as desktop panning', panIs(0, 0));
+      checkApp('touch dragging retains the app’s existing flat-image behavior',
+        app === 'echo-trail' ? panIs(60, 30) : panIs(0, 0));
+      tools.querySelector('button').click();
       if(app === 'rld'){
         drag();
         doc.getElementById('tab-label').click();
@@ -216,20 +228,22 @@
           +doc.getElementById('splat-rot-h').value === 0 && +doc.getElementById('splat-rot-v').value === 0);
         density.click();
         doc.getElementById('splat-rot-reset').click();
-        editDrag([0.4, 0.4], [0.6, 0.5], { shiftKey:true });
-        checkApp('Shift-drag over an editable photo rotates its point cloud',
+        editDrag([0.4, 0.4], [0.6, 0.5]);
+        checkApp('plain drag over an editable photo rotates its point cloud',
           +doc.getElementById('splat-rot-h').value > 0 && panIs(0, 0));
         const h = doc.getElementById('splat-rot-h').value, v = doc.getElementById('splat-rot-v').value;
+        editDrag([0.4, 0.4], [0.6, 0.5], { shiftKey:true });
+        checkApp('Shift-drag over a point-cloud photo pans without rotating',
+          !panIs(0, 0) && doc.getElementById('splat-rot-h').value === h &&
+          doc.getElementById('splat-rot-v').value === v);
+        tools.querySelector('button').click();
         density.click();
         await settle();
         const beforeCloudEdit = redBounds();
-        density.click();
         editDrag([0.4, 0.4], [0.6, 0.5]);
-        density.click();
         await settle();
-        checkApp('plain drag over a point-cloud photo still edits it without rotating or panning',
-          panIs(0, 0) && redBounds().left > beforeCloudEdit.left + 20 &&
-          doc.getElementById('splat-rot-h').value === h && doc.getElementById('splat-rot-v').value === v);
+        checkApp('plain drag over a flat photo still edits it without panning',
+          panIs(0, 0) && redBounds().left > beforeCloudEdit.left + 20);
         doc.getElementById('tab-combined').click();
         await settle();
       }

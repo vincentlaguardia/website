@@ -11,7 +11,11 @@ const extract = (start, end) => {
   return html.slice(first, last);
 };
 const classes = new Set();
+const imageClasses = new Set();
+const preview = { disabled: true };
 const image = {
+  classList: { toggle: (name, enabled) => enabled ? imageClasses.add(name) : imageClasses.delete(name) },
+  getAttribute(name) { return this[name]; },
   hidden: true,
   parentElement: { classList: {
     add: value => classes.add(value),
@@ -23,7 +27,7 @@ const errors = [];
 const state = {
   DEXY_ALBUM_PATH: 'content/desktop/Talazuri/albums/d  e    x       y [tzr001]',
   items: {}, mpPlaylist: ['track'], mpIndex: 0,
-  document: { getElementById: () => image },
+  document: { getElementById: id => id === 'mp-art-preview' ? preview : image },
   console: { error: (...args) => errors.push(args) }
 };
 vm.createContext(state);
@@ -64,9 +68,11 @@ state.mpUpdateTrackArt();
 assert(image.hidden, 'Wait for cover load before replacing the eye');
 image.onload();
 assert(!image.hidden && classes.has('has-art'));
+assert(!preview.disabled, 'Loaded artwork enables preview');
 state.mpUpdateTrackArt();
 image.onerror();
 assert(image.hidden && !classes.has('has-art'), 'Failed covers restore the original eye');
+assert(preview.disabled, 'Failed artwork disables preview');
 assert.equal(errors.length, 1, 'Failed covers report an error');
 state.items.track = { type: 'audio', name: 'unknown.mp3' };
 state.mpUpdateTrackArt();
@@ -81,3 +87,48 @@ const uploadedNames = fs.readdirSync(artDir).filter(name => !name.startsWith('.'
 assert.deepEqual(artManifest.map(entry => entry.name).sort(), uploadedNames, 'Every upload is visible');
 for (const entry of artManifest) assert.equal(entry.size, fs.statSync(path.join(artDir, entry.name)).size);
 console.log('Album artwork mappings, loading, fallback, and desktop contents passed.');
+
+const listeners = {};
+state.mpAudio = { addEventListener: (event, handler) => { listeners[event] = handler; } };
+let opened;
+state.openPictureWindow = (...args) => { opened = args; };
+vm.runInContext(extract('let mpIsPlaying = false;', "// Formats a band's cutoff"), state);
+assert.match(html, /animation: face-record-spin calc\(60s \/ 33\) linear infinite;\s*animation-play-state: paused;/);
+for (const event of ['pause', 'waiting', 'ended', 'emptied', 'error']) {
+  listeners.playing();
+  assert(imageClasses.has('playing'), 'Playing starts rotation');
+  listeners[event]();
+  assert(!imageClasses.has('playing'), event + ' stops rotation');
+}
+state.items.track = { type: 'audio', name: dexyTracks[0].name };
+state.mpUpdateTrackArt();
+state.mpOpenArtPreview();
+assert.equal(opened, undefined, 'Unloaded artwork cannot open');
+image.onload();
+state.mpOpenArtPreview();
+assert.equal(opened[2].previewItem.file, image.src);
+assert.equal(opened[2].previewItem.type, 'picture');
+assert(opened[2].quickPreview && opened[2].albumArtPreview);
+state.pvState = { albumArtPreview: true };
+state.pvApplyPictureLayout = () => {};
+state.pvSyncViewOptions = () => {};
+const media = { tagName: 'IMG', naturalWidth: 500, naturalHeight: 500 };
+const content = { clientWidth: 512, clientHeight: 390, querySelector: () => media };
+const win = { style: { width: '520px', height: '460px' }, querySelector: () => content };
+let desktopWidth = 1280, desktopHeight = 800;
+state.document.getElementById = id => id === 'desktop' ? {
+  getBoundingClientRect: () => ({ width: desktopWidth, height: desktopHeight })
+} : id === 'taskbar' ? { offsetHeight: 40 } : null;
+vm.runInContext(extract('function pvApplyQuickPreviewLayout(', '\nfunction pvSyncViewOptions('), state);
+for (const [width, height] of [[1280, 800], [800, 600], [2400, 1600]]) {
+  desktopWidth = width; desktopHeight = height;
+  win.style.width = '520px'; win.style.height = '460px';
+  state.pvApplyQuickPreviewLayout(win, {});
+  const contentWidth = parseInt(win.style.width, 10) - 8;
+  const contentHeight = parseInt(win.style.height, 10) - 70;
+  assert.equal(contentWidth, contentHeight, 'Artwork content is square');
+  assert(contentWidth <= 1200 && parseInt(win.style.width, 10) <= width - 28);
+  assert(parseInt(win.style.height, 10) <= height - 40 - 28);
+  assert.equal(state.pvState.pictureViewMode, 'fit');
+}
+console.log('Artwork preview sizing and playback synchronization passed.');

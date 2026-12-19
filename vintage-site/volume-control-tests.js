@@ -18,6 +18,22 @@ for (const [start, end] of [
 assert.match(html, /#vol-popup\.open \.vol-smoke path \{ animation: vol-smoke-rise/);
 assert.match(html, /@keyframes vol-smoke-rise\s*\{[\s\S]*?stroke-dashoffset:\s*-40/);
 assert.match(html, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*#vol-popup\.open \.vol-smoke path \{ animation: none/);
+const popupCss = section('  #vol-popup {', '  #vol-popup.open');
+const artCss = section('  .vol-joint-art {', '  .vol-filter {');
+const filterCss = section('  .vol-filter {', '  .vol-joint {');
+const popupWidth = Number(popupCss.match(/width: min\(([\d.]+)px/)[1]);
+const artLeft = Number(artCss.match(/left: ([\d.]+)px/)[1]);
+const artRight = Number(artCss.match(/right: ([\d.]+)px/)[1]);
+const filterWidth = Number(filterCss.match(/width: ([\d.]+)px/)[1]);
+assert(Math.abs(popupWidth - artLeft - artRight + filterWidth - 380) < .001,
+  'The complete joint including filter matches the 380px media player width');
+assert.equal(filterWidth, 40, 'Filter extends 8px farther left');
+assert.match(popupCss, /calc\(100vw - 16px\)/, 'Joint still fits narrow mobile viewports');
+const paper = section('        <svg class="vol-joint"', '        <span class="vol-ember"');
+assert.equal((paper.match(/M0 14\.75 Q45 14/g) || []).length, 2, 'Paper and clipping share the thicker taper');
+assert.equal((37.25 - 14.75) / (35 - 17), 1.25, 'Filter-end girth increases exactly 25%');
+assert.match(section('        <svg class="vol-filter"', '        <svg class="vol-joint"'),
+  /L44 37\.25 L44 14\.75/, 'Filter meets the widened paper edge');
 function element() {
   const listeners = {}, attributes = {}, classes = new Set(), styles = {};
   return {
@@ -42,7 +58,7 @@ function element() {
 }
 const ids = ['vol-btn', 'vol-popup', 'vol-slider', 'vol-joint-art', 'vol-ashes', 'vol-wave1', 'vol-wave2', 'vol-x'];
 const els = Object.fromEntries(ids.map(id => [id, element()]));
-els['vol-popup'].offsetWidth = 238;
+els['vol-popup'].offsetWidth = 403.8;
 els['vol-joint-art'].getBoundingClientRect = () => ({ left: 100, top: 500, width: 200, height: 36 });
 els['vol-popup'].contains = target => target === els['vol-popup'] || target === els['vol-slider'];
 els['vol-btn'].contains = target => target === els['vol-btn'];
@@ -83,7 +99,7 @@ assert.equal(popup.styles['--vol-ember-height'], '24.72px', 'Ember wraps the wid
 btn.listeners.click();
 assert.equal(popup.classList.contains('open'), true);
 assert.equal(btn.attributes['aria-expanded'], 'true');
-assert.equal(popup.style.left, '162px');
+assert.equal(popup.style.left, '8px');
 slider.value = '35';
 slider.listeners.input();
 assert.equal(player.volume, 0.35);
@@ -116,7 +132,7 @@ slider.value = '0';
 slider.listeners.input();
 assert.equal(player.volume, 0);
 assert.equal(slider.attributes['aria-valuetext'], '0 percent, muted');
-assert.equal(popup.styles['--vol-ember-height'], '12.36px', 'Ember fits the narrow end at the filter');
+assert.equal(popup.styles['--vol-ember-height'], '15.45px', 'Ember fits the 25% thicker end at the filter');
 assert(animations.every(animation => parseFloat(animation.particle.style.left) >= 100),
   'Ash does not originate beyond the filter');
 reducedMotion = true;

@@ -5,8 +5,12 @@ const vm = require('node:vm');
 
 const root = __dirname;
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-assert.match(html, /ieshortcut:\s*\{ type: 'shortcut', name: 'online'/, 'Desktop browser shortcut is named online');
-assert.match(html, /id="menu-browser">Internet Explorer<\/div>/, 'Start menu retains Internet Explorer');
+assert.match(html, /ieshortcut:\s*\{ type: 'shortcut', name: 'enternet ixplorer'/, 'Desktop browser shortcut is renamed');
+assert.match(html, /id="menu-browser">enternet ixplorer<\/div>/, 'Programs menu uses the new name');
+assert.match(html, /<span class="title-text">enternet ixplorer<\/span>/, 'Browser window uses the new name');
+assert.match(html, /label: 'enternet ixplorer',category: 'App'/, 'Search uses the new name');
+const browserIcon = vm.runInNewContext(html.match(/const IE_SHORTCUT_ICON = [\s\S]*?;\n/)[0] + '\nIE_SHORTCUT_ICON');
+assert.match(decodeURIComponent(browserIcon), /^data:image\/svg\+xml,<svg/);
 const section = (start, end) => {
   const first = html.indexOf(start), last = html.indexOf(end, first);
   assert(first >= 0 && last > first, 'Missing site function: ' + start);
@@ -28,7 +32,7 @@ const albumName = 'd  e    x       y [tzr001]';
 const albumPath = 'content/desktop/Talazuri/albums/' + albumName;
 const albumId = 'sync__content_desktop_talazuri_albums_d_e_x_y_tzr001';
 const state = {
-  URL, console, items: { desktop: { children: [] } }, trashItems: [],
+  URL, console, IE_SHORTCUT_ICON: browserIcon, items: { desktop: { children: [] } }, trashItems: [],
   DEXY_ALBUM_ID: albumId, childrenOverrides: {},
   DESKTOP_FILE_DEFAULT_POSITIONS: {},
   migrateDesktopSyncStorage() {},
@@ -45,6 +49,8 @@ const state = {
   }
 };
 vm.createContext(state);
+assert(state.getIcon({ type: 'shortcut', customIcon: 'ieshortcut' }, 32).includes(browserIcon),
+  'Desktop browser shortcut uses the new artwork');
 vm.runInContext(scripts, state);
 state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath, children: [] };
 
@@ -99,7 +105,7 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
     items: { desktop: { children: ['mycomputershortcut', 'chromashortcut', 'ieshortcut', id, mp3Id] },
       mycomputershortcut: { type:'shortcut', name:'My Computer' },
       chromashortcut: { type:'shortcut', name:'technochrome' },
-      ieshortcut: { type:'shortcut', name:'online' },
+      ieshortcut: { type:'shortcut', name:'enternet ixplorer' },
       [id]: shortcut, [mp3Id]: state.items[mp3Id] },
     window: { innerWidth: 1280, innerHeight: 900 }, IS_NESTED_PAGE: false,
     DESKTOP_ICON_WIDTH: 190, DESKTOP_ICON_LABEL_HEIGHT: 56,
@@ -109,11 +115,11 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
   };
   vm.createContext(layout);
   vm.runInContext(layoutCode, layout);
-  assert(vm.runInContext("DESKTOP_LEFT_REQUIRED_LABELS.has('online')", layout), 'online remains a prioritized desktop label');
+  assert(vm.runInContext("DESKTOP_LEFT_REQUIRED_LABELS.has('enternet ixplorer')", layout), 'Browser remains a prioritized desktop label');
   assert(!vm.runInContext("DESKTOP_LEFT_REQUIRED_LABELS.has('internet explorer')", layout), 'The old browser label is no longer prioritized');
   assert(layout.resolveDesktopLeftGridItemIds(layout.items.desktop.children).includes(mp3Id), 'The desktop MP3 belongs to the app grid');
   const positions = layout.buildChaoticDesktopDefaultLayout().byId;
-  assert(positions.ieshortcut, 'Online keeps its desktop layout position');
+  assert(positions.ieshortcut, 'Browser keeps its desktop layout position');
   assert(positions[id].left <= positions.chromashortcut.left, 'Interface shortcut is prioritized in the desktop grid');
   assert(positions[id].top < 900 - 30 - 56, 'Interface shortcut is within the visible desktop');
 

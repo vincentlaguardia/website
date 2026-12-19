@@ -10,7 +10,8 @@ assert.match(html, /id="menu-browser">enternet ixplorer<\/div>/, 'Programs menu 
 assert.match(html, /<span class="title-text">enternet ixplorer<\/span>/, 'Browser window uses the new name');
 assert.match(html, /label: 'enternet ixplorer',category: 'App'/, 'Search uses the new name');
 const browserIcon = vm.runInNewContext(html.match(/const IE_SHORTCUT_ICON = [\s\S]*?;\n/)[0] + '\nIE_SHORTCUT_ICON');
-assert.match(decodeURIComponent(browserIcon), /^data:image\/svg\+xml,<svg/);
+assert.match(browserIcon, /^data:image\/png;base64,/);
+assert.deepEqual(Buffer.from(browserIcon.split(',')[1], 'base64').subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
 const section = (start, end) => {
   const first = html.indexOf(start), last = html.indexOf(end, first);
   assert(first >= 0 && last > first, 'Missing site function: ' + start);

@@ -922,13 +922,20 @@
   .face-hit-min { left: 293px; top: 96px; width: 16px; height: 20px; }
   .face-hit-close { left: 308px; top: 96px; width: 18px; height: 20px; }
   .face-hit-prev { left: 178px; top: 115px; width: 40px; height: 32px; }
-  .face-hit-play { left: 214px; top: 115px; width: 34px; height: 32px; }
-  .face-play-selected {
-    position: absolute; left: 254px; top: 119px; width: 24px; height: 24px; z-index: 6;
-    display: flex; align-items: center; justify-content: center;
-    padding: 0 0 0 2px; border: 1px solid #536894; border-radius: 3px;
-    background: linear-gradient(180deg, #cfe0f5, #9fb8dd);
-    color: #16213f; cursor: pointer; font-size: 13px;
+  .face-transport-button {
+    position: absolute; top: 119px; width: 27px; height: 26px; z-index: 6;
+    border: 0; padding: 0; cursor: pointer;
+    background: var(--face-skin) -218px -119px / 380px 490px no-repeat;
+  }
+  .face-stop { left: 218px; }
+  .face-play-selected { left: 252px; }
+  .face-stop::before {
+    content: ''; position: absolute; left: 9px; top: 5px; width: 13px; height: 16px;
+    background: #a1bbd1;
+  }
+  .face-stop::after {
+    content: ''; position: absolute; left: 11px; top: 8px; width: 9px; height: 9px;
+    background: #0a1014;
   }
   .face-hit-next { left: 307px; top: 116px; width: 36px; height: 31px; }
   .face-hit-eq { left: 172px; top: 157px; width: 30px; height: 30px; }
@@ -962,13 +969,6 @@
     text-shadow: 0 1px 0 rgba(255,255,255,0.5);
     pointer-events: none;
   }
-  .face-play-pause-mark {
-    position: absolute; left: 224px; top: 122px; width: 16px; height: 18px;
-    display: none; align-items: center; justify-content: center; gap: 2px;
-    background: linear-gradient(180deg, #cfe0f5, #9fb8dd); border-radius: 2px; z-index: 6; pointer-events: none;
-  }
-  .face-play-pause-mark span { width: 3px; height: 12px; background: #16213f; display: block; }
-  .face-play-pause-mark.playing { display: flex; }
   .face-viz-wrap {
     position: absolute; left: 213px; top: 159px; width: 115px; height: 115px; z-index: 4;
     padding: 0; border: 0; background: transparent;
@@ -8281,6 +8281,9 @@ function mpGetTrackArt(item) {
   if (!item || item.type !== 'audio') return '';
   const name = String(item.name || '').toLowerCase();
   const filePath = String(item.filePath || item.file || '').toLowerCase();
+  if (name === 'i will literally kill myself in front of you if you ever leave me.mp3') {
+    return toAssetUrl('content/desktop/uhoh8.jpg');
+  }
   let art = '';
   if (filePath.startsWith(DEXY_ALBUM_PATH.toLowerCase() + '/') || /\[track\s+\d+\s*-\s*dexy\]/.test(name)) {
     art = 'tzr001 [d e x y].png';
@@ -8293,8 +8296,6 @@ function mpGetTrackArt(item) {
       'friday.mp3': 'livva am 4.jpg'
     };
     art = weekdayArt[name] || '';
-  } else if (name === 'i will literally kill myself in front of you if you ever leave me.mp3') {
-    art = 'takataka.png';
   }
   return art ? toAssetUrl('content/desktop/album art/' + art) : '';
 }
@@ -8556,14 +8557,11 @@ function mpPlaySelected() {
   }
 }
 
-function mpTogglePlay() {
-  mpEnsureAudioReady();
-  if (mpIndex === -1) {
-    if (mpPlaylist.length) mpLoadTrack(mpPlaylist[0], true);
-    return;
-  }
-  if (mpAudio.paused) mpAudio.play().catch(() => {});
-  else mpAudio.pause();
+function mpStop() {
+  mpAudio.pause();
+  mpSetRecordPlaying(false);
+  if (mpIndex >= 0) mpAudio.currentTime = 0;
+  mpUpdateProgress();
 }
 
 function mpNext(autoplay) {
@@ -8737,9 +8735,8 @@ async function openMediaPlayerWindow(trackId) {
       <div class="face-hit face-hit-min" data-action="min" title="Minimize"></div>
       <div class="face-hit face-hit-close" data-action="close" title="Close"></div>
       <div class="face-hit face-hit-prev" id="mp-prev" title="Previous"></div>
-      <div class="face-hit face-hit-play" id="mp-play" title="Play/Pause"></div>
-      <button class="face-play-selected" id="mp-play-selected" type="button" aria-label="Play selected track" title="Play selected track">&#9654;</button>
-      <div class="face-play-pause-mark" id="mp-pause-mark"><span></span><span></span></div>
+      <button class="face-transport-button face-stop" id="mp-stop" type="button" aria-label="Stop" title="Stop"></button>
+      <button class="face-transport-button face-play-selected" id="mp-play-selected" type="button" aria-label="Play selected track" title="Play selected track"></button>
       <div class="face-hit face-hit-next" id="mp-next" title="Next"></div>
       <div class="face-hit face-hit-eq" id="mp-eq-toggle" title="Equalizer"></div>
       <div class="face-eq-popup" id="face-eq-popup">
@@ -8803,8 +8800,7 @@ async function openMediaPlayerWindow(trackId) {
     });
 
     mpSafe('transport', () => {
-      const playBtn = document.getElementById('mp-play');
-      playBtn.addEventListener('click', mpTogglePlay);
+      document.getElementById('mp-stop').addEventListener('click', mpStop);
       document.getElementById('mp-play-selected').addEventListener('click', mpPlaySelected);
       document.getElementById('mp-next').addEventListener('click', () => mpNext());
       document.getElementById('mp-prev').addEventListener('click', mpPrev);
@@ -8817,10 +8813,6 @@ async function openMediaPlayerWindow(trackId) {
       });
       mpUpdateProgress();
 
-      const pauseMark = document.getElementById('mp-pause-mark');
-      pauseMark.classList.toggle('playing', !mpAudio.paused);
-      mpAudio.addEventListener('play', () => pauseMark.classList.add('playing'));
-      mpAudio.addEventListener('pause', () => pauseMark.classList.remove('playing'));
       mpAudio.addEventListener('timeupdate', () => {
         const timeEl = document.getElementById('mp-time');
         if (!timeEl) return;

@@ -845,15 +845,61 @@
     position: absolute; top: 0; left: 0; width: 380px; height: 490px;
     display: block; pointer-events: none; user-select: none;
   }
+  .face-drag-handle {
+    position: absolute; left: 45px; top: 0; width: 290px; height: 50px;
+    cursor: move; z-index: 4;
+  }
+  /* Cover the fixed notches in the artwork before drawing movable ones. */
+  .face-notch-cleanup {
+    position: absolute; left: 66px; width: 26px; height: 20px;
+    -webkit-mask-image: radial-gradient(ellipse, #000 65%, transparent 100%);
+    mask-image: radial-gradient(ellipse, #000 65%, transparent 100%);
+    overflow: hidden; pointer-events: none; z-index: 4;
+  }
+  .face-notch-cleanup::before {
+    content: ''; position: absolute; inset: 0 auto 0 0; width: 1px;
+    background-image: var(--face-skin); background-size: 380px 490px;
+    transform: scaleX(26); transform-origin: left;
+  }
+  .face-notch-cleanup.top { top: 52px; }
+  .face-notch-cleanup.bottom { top: 93px; }
+  .face-notch-cleanup.top::before { background-position: -94px -52px; }
+  .face-notch-cleanup.bottom::before { background-position: -94px -93px; }
+  .face-seek {
+    position: absolute; left: 65px; top: 54px; width: 244px; height: 48px;
+    --seek-progress: 0%; z-index: 5;
+  }
   .face-nowplaying {
-    position: absolute; left: 65px; top: 65px; width: 244px; height: 26px;
+    position: absolute; left: 0; top: 11px; width: 100%; height: 26px;
     display: flex; align-items: center; justify-content: center;
-    background: var(--acc-mid); border-radius: 12px;
+    background: linear-gradient(to right, #97a7d8 var(--seek-progress), var(--acc-mid) var(--seek-progress));
+    border-radius: 12px;
     color: #dcdf00; font-size: 11px; font-weight: 600;
     overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 10px; box-sizing: border-box;
-    cursor: move; z-index: 5;
+    pointer-events: none;
   }
-  .face-nowplaying.inactive { opacity: 0.6; }
+  .face-seek-notch {
+    position: absolute; left: var(--seek-progress); transform: translateX(-50%);
+    pointer-events: none; filter: drop-shadow(2px 2px 1px #222a5c);
+  }
+  .face-seek-notch.top {
+    top: 1px; width: 15px; height: 12px;
+    background: linear-gradient(#fff4a8 0 20%, #e8c92b 20% 65%, #a77709);
+    clip-path: polygon(0 0, 100% 0, 100% 32%, 53% 100%, 35% 100%, 0 32%);
+  }
+  .face-seek-notch.bottom {
+    top: 37px; width: 6px; height: 12px;
+    background: linear-gradient(to right, #fff4a8, #e8c92b 45%, #a77709);
+  }
+  .face-seek input {
+    position: absolute; left: -8px; top: 0; width: calc(100% + 16px); height: 100%; margin: 0;
+    -webkit-appearance: none; appearance: none; background: transparent; opacity: 0; cursor: pointer; touch-action: none;
+  }
+  .face-seek input::-webkit-slider-runnable-track { height: 44px; background: transparent; }
+  .face-seek input::-moz-range-track { height: 44px; background: transparent; }
+  .face-seek input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 44px; }
+  .face-seek input::-moz-range-thumb { width: 16px; height: 44px; border: 0; }
+  .face-seek:focus-within .face-nowplaying { outline: 2px solid #fff4a8; outline-offset: 2px; }
     .face-hit {
     position: absolute; cursor: pointer; z-index: 6;
   }
@@ -915,11 +961,6 @@
     flex: 1; overflow: auto; font-size: 11px;
     background: rgba(255,255,255,0.04); border-radius: 6px; padding: 2px 4px;
   }
-  .face-volume-row {
-    flex: none; display: flex; align-items: center; gap: 6px; z-index: 5; color: #eaf0ff; font-size: 11px;
-  }
-  .face-volume-row input { flex: 1; accent-color: #536ab5; }
-
   /* ---- spotlight search ---- */
   #spotlight-overlay {
     position: fixed; inset: 0;
@@ -8154,6 +8195,23 @@ function mpFormatTime(sec) {
   return m + ':' + (s < 10 ? '0' : '') + s;
 }
 
+function mpUpdateProgress() {
+  const seek = document.getElementById('mp-seek');
+  if (!seek) return;
+  const duration = mpAudio.duration;
+  const available = Number.isFinite(duration) && duration > 0;
+  const current = available ? Math.max(0, Math.min(duration, mpAudio.currentTime || 0)) : 0;
+  const progress = available ? current / duration : 0;
+  seek.disabled = !available;
+  seek.value = String(Math.round(progress * 1000));
+  seek.parentElement.style.setProperty('--seek-progress', (progress * 100) + '%');
+  seek.setAttribute('aria-valuetext', available ? mpFormatTime(current) + ' of ' + mpFormatTime(duration) : 'Track not loaded');
+}
+
+['timeupdate', 'durationchange', 'loadedmetadata', 'seeking', 'emptied', 'error'].forEach(event => {
+  mpAudio.addEventListener(event, mpUpdateProgress);
+});
+
 // Formats a band's cutoff/center frequency for display inside its knob,
 // e.g. 180 -> "180hz", 1100 -> "1.1khz".
 function mpFormatFreq(freq) {
@@ -8288,6 +8346,7 @@ function mpLoadTrack(trackId, autoplay) {
   mpIndex = idx;
   const item = items[trackId];
   mpAudio.src = item.file;
+  mpUpdateProgress();
   const nowPlaying = document.getElementById('mp-now-playing');
   if (nowPlaying) nowPlaying.textContent = item.name;
   mpRenderPlaylist();
@@ -8454,6 +8513,7 @@ async function openMediaPlayerWindow(trackId) {
     const mpWidth = 380, mpHeight = 630;
     const win = document.createElement('div');
     win.className = 'face-window';
+    win.style.setProperty('--face-skin', 'url("' + FACE_SKIN_IMG + '")');
     const mpBaseLeft = window.innerWidth * 0.95 - mpWidth + mpWidth * 0.10;
     let mpBaseTop = window.innerHeight * 0.80 - mpHeight + mpHeight * 0.25;
     // On the nested "page within the page" (this site loaded inside its
@@ -8464,8 +8524,14 @@ async function openMediaPlayerWindow(trackId) {
 
     win.innerHTML = `
       <img class="face-head-img" src="${FACE_SKIN_IMG}" alt="Media player face" draggable="false">
-      <div class="face-nowplaying" id="face-nowplaying">
-        <span id="mp-now-playing">Ready</span>
+      <div class="face-drag-handle" title="Drag player"></div>
+      <div class="face-notch-cleanup top"></div>
+      <div class="face-notch-cleanup bottom"></div>
+      <div class="face-seek">
+        <div class="face-nowplaying" id="face-nowplaying"><span id="mp-now-playing">Ready</span></div>
+        <span class="face-seek-notch top"></span>
+        <span class="face-seek-notch bottom"></span>
+        <input type="range" id="mp-seek" min="0" max="1000" value="0" aria-label="Track progress" disabled>
       </div>
       <div class="face-hit face-hit-min" data-action="min" title="Minimize"></div>
       <div class="face-hit face-hit-close" data-action="close" title="Close"></div>
@@ -8498,24 +8564,21 @@ async function openMediaPlayerWindow(trackId) {
       </div>
       <div class="face-mouth-panel">
         <div class="face-mouth-playlist wmp-playlist" id="mp-playlist"></div>
-        <div class="face-volume-row">
-          <input type="range" id="mp-volume" min="0" max="100" value="80">
-        </div>
       </div>
     `;
 
     document.getElementById('desktop').appendChild(win);
 
-    const statusbar = document.getElementById('face-nowplaying');
+    const dragHandle = win.querySelector('.face-drag-handle');
 
     // Core window chrome (drag/close/minimize) is wired first and unconditionally,
     // so it keeps working even if something below throws.
     win.addEventListener('mousedown', () => bringToFront(id));
     win.querySelector('[data-action="close"]').addEventListener('click', () => closeWindow(id));
     win.querySelector('[data-action="min"]').addEventListener('click', () => toggleMinimize(id));
-    makeDraggable(win, statusbar);
+    makeDraggable(win, dragHandle);
 
-    openWindows[id] = { el: win, minimized: false, titlebarEl: statusbar };
+    openWindows[id] = { el: win, minimized: false, titlebarEl: dragHandle };
     addTaskbarEntry(id, 'Songs Player', imgIcon(MEDIA_PLAYER_TASKBAR_ICON, 14));
 
     mpSafe('visualizer', () => {
@@ -8528,11 +8591,16 @@ async function openMediaPlayerWindow(trackId) {
       document.getElementById('mp-next').addEventListener('click', () => mpNext());
       document.getElementById('mp-prev').addEventListener('click', mpPrev);
 
-      const volume = document.getElementById('mp-volume');
-      mpAudio.volume = 0.8;
-      volume.addEventListener('input', () => { mpAudio.volume = volume.value / 100; });
+      const seek = document.getElementById('mp-seek');
+      seek.addEventListener('input', () => {
+        if (!Number.isFinite(mpAudio.duration) || mpAudio.duration <= 0) return;
+        mpAudio.currentTime = (Number(seek.value) / 1000) * mpAudio.duration;
+        mpUpdateProgress();
+      });
+      mpUpdateProgress();
 
       const pauseMark = document.getElementById('mp-pause-mark');
+      pauseMark.classList.toggle('playing', !mpAudio.paused);
       mpAudio.addEventListener('play', () => pauseMark.classList.add('playing'));
       mpAudio.addEventListener('pause', () => pauseMark.classList.remove('playing'));
       mpAudio.addEventListener('timeupdate', () => {
@@ -8608,7 +8676,15 @@ async function openMediaPlayerWindow(trackId) {
     }
   })();
 
-  if (trackId) mpLoadTrack(trackId, true);
+  if (trackId) {
+    mpLoadTrack(trackId, true);
+  } else if (mpIndex === -1 && mpPlaylist.length) {
+    const defaultTrack = mpPlaylist.find(id => /\[track\s+3\b/i.test(items[id].name)) || mpPlaylist[0];
+    mpLoadTrack(defaultTrack, false);
+  } else if (mpIndex >= 0 && items[mpPlaylist[mpIndex]]) {
+    const nowPlaying = document.getElementById('mp-now-playing');
+    if (nowPlaying) nowPlaying.textContent = items[mpPlaylist[mpIndex]].name;
+  }
 }
 
 /* ---------- desktop icon ---------- */
@@ -9311,7 +9387,7 @@ function buildDesktopIcons() {
 
     desktopEl.addEventListener('mousedown', e => {
       if (e.button !== 0) return;
-      if (e.target.closest('.desktop-icon-item, #taskbar, .win98-window')) return;
+      if (e.target.closest('.desktop-icon-item, #taskbar, .win98-window, .face-window')) return;
       rubberActive = true;
       rubberMoved = false;
       rubberStartX = e.clientX;
@@ -9585,6 +9661,7 @@ document.getElementById('password-input').addEventListener('change', () => {
   function applyVolume() {
     const v = getEffectiveVol();
     document.querySelectorAll('audio, video').forEach(el => { el.volume = v; });
+    mpAudio.volume = v;
   }
 
   function updateIcon() {

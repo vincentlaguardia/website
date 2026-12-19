@@ -932,6 +932,11 @@
   .face-pause { left: 218px; }
   .face-play-selected { left: 252px; }
   .face-transport-feedback { border-radius: 50%; animation: face-transport-flash 400ms ease-out; }
+  .face-play-selected.face-transport-feedback { border-radius: 0; animation: none; }
+  .face-play-selected.face-transport-feedback::before {
+    content: ''; position: absolute; inset: 0; border-radius: 50%;
+    pointer-events: none; animation: face-transport-flash 400ms ease-out;
+  }
   @keyframes face-transport-flash {
     0% { box-shadow: inset 0 0 0 30px rgba(105,71,133,0.5), 0 0 8px 2px rgba(105,71,133,0.65); }
     100% { box-shadow: inset 0 0 0 30px rgba(105,71,133,0), 0 0 8px 2px rgba(105,71,133,0); }
@@ -5748,7 +5753,7 @@ function openWindow(id) {
 function openPaintWindow() {
   const id = 'paint';
   const PAINT_WINDOW_MIN_SIDE = 560;
-  const DEFAULT_PAINT_GRID_SIZE = 128;
+  const DEFAULT_PAINT_GRID_SIZE = 64;
   // To change Paint's default image, replace this file (any image format).
   const DEFAULT_PAINT_IMAGE_SOURCES = ['content/_assets/paint-default.jpg'];
   if (openWindows[id]) {
@@ -5826,12 +5831,11 @@ function openPaintWindow() {
           <option value="12">12 x 12</option>
           <option value="16">16 x 16</option>
           <option value="20">20 x 20</option>
-          <option value="24" selected>24 x 24</option>
+          <option value="24">24 x 24</option>
           <option value="30">30 x 30</option>
           <option value="32">32 x 32</option>
           <option value="48">48 x 48</option>
-          <option value="64">64 x 64</option>
-          <option value="128">128 x 128</option>
+          <option value="64" selected>64 x 64</option>
         </select>
       </div>
     </div>
@@ -5968,7 +5972,7 @@ function openPaintWindow() {
   });
 
   // Keep the displayed canvas size divisible by the grid size so dense
-  // modes (64/128) get consistent, even cell boundaries.
+  // modes get consistent, even cell boundaries.
   const canvasAreaEl = wrap.querySelector('.paint-canvas-area');
   const toolbarRowEl = wrap.querySelector('.paint-toolbar-row');
   const paletteRowEl = wrap.querySelector('.paint-palette-row');

@@ -62,6 +62,11 @@ File offers **Export to Desktop** for the site's virtual desktop and
 **Export to Your IRL Desktop** for a browser download to your computer.
 Virtual-desktop export requires opening the app inside the site. Browser
 downloads use your browser's configured download location.
+The toolbar's File dropdown also contains recent images, import, reset, About,
+and Quit; there is no separate top File/About menu row.
+
+RLD uses the same single File dropdown. On desktop, Randomize and Slide sit to
+the right of Color in the document row; mobile keeps its separate compact toolbar.
 
 ## Effects
 

@@ -422,25 +422,6 @@
       </div>
     </div>
 
-    <div class="menu-bar">
-      <div class="menu-item" data-menu="file">File
-        <div class="dropdown">
-          <div class="dropdown-header" id="recent-header" style="display:none;">Open Recent</div>
-          <div id="recent-list"></div>
-          <div class="dropdown-sep" id="recent-sep" style="display:none;"></div>
-          <div class="dropdown-item" id="mi-load">Load Image</div>
-          <div class="dropdown-sep"></div>
-          <div class="dropdown-item" id="mi-save">Export to Your IRL Desktop</div>
-          <div class="dropdown-item" id="mi-export">Export to Desktop</div>
-          <div class="dropdown-sep"></div>
-          <div class="dropdown-item" id="mi-reset">Reset</div>
-          <div class="dropdown-sep"></div>
-          <div class="dropdown-item" id="mi-quit">Quit</div>
-        </div>
-      </div>
-      <div class="menu-item" id="menu-about">About</div>
-    </div>
-
     <div class="toolbar">
       <div class="tb-dd" id="layers-dd">
         <button type="button" class="btn95" id="btn-layers" aria-haspopup="true" aria-expanded="false">Layers &#9662;</button>
@@ -453,12 +434,17 @@
       <div class="tb-dd" id="file-dd">
         <button type="button" class="btn95" id="btn-file" aria-haspopup="true" aria-expanded="false">File &#9662;</button>
         <div class="file-dd-menu" id="file-dd-menu" hidden>
+          <div class="dropdown-header" id="recent-header" style="display:none;">Open Recent</div>
+          <div id="recent-list"></div>
+          <div class="dropdown-sep" id="recent-sep" style="display:none;"></div>
           <div class="dropdown-item" id="fd-save">Export to Your IRL Desktop</div>
           <div class="dropdown-item" id="fd-export">Export to Desktop</div>
           <div class="dropdown-item" id="fd-save-video" aria-disabled="true">Save video</div>
           <div class="dropdown-item" id="fd-reset">Reset</div>
           <div class="dropdown-item" id="fd-off">Off</div>
           <div class="dropdown-item" id="fd-load">Load image</div>
+          <div class="dropdown-item" id="fd-about">About Echo Trail</div>
+          <div class="dropdown-item" id="fd-quit">Quit</div>
         </div>
       </div>
       <button class="btn95" id="btn-rec" title="Record an 8s loop of your changes (3s countdown)">&#9679; Rec GIF</button>
@@ -5015,10 +5001,6 @@
     loopModeMenu.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
   }
-  function closeMenus(){
-    document.querySelectorAll('.menu-item.open').forEach(i=>i.classList.remove('open'));
-  }
-
   function promptForImageFile(){
     $('file-input').click();
   }
@@ -5313,7 +5295,7 @@
       const color = samplePreviewColor(e.clientX, e.clientY);
       if(!color) return;
       setLastClickedColor(color.r, color.g, color.b);
-      closeMenus();
+      closeFileMenu();
       showAppCtxMenu(e, color);
     });
 
@@ -5337,36 +5319,21 @@
       }
     });
 
-    // Menus (only items with a dropdown toggle open/close; About opens directly)
-    document.querySelectorAll('.menu-item').forEach(item=>{
-      if(!item.querySelector('.dropdown')) return;
-      item.addEventListener('click', e=>{
-        e.stopPropagation();
-        const wasOpen = item.classList.contains('open');
-        closeMenus();
-        if(!wasOpen) item.classList.add('open');
-      });
-    });
     document.addEventListener('pointerdown', e => {
-      if(!e.target.closest('.menu-bar')) closeMenus();
       if(!e.target.closest('#btn-loop-mode, #loop-mode-menu')) closeLoopModeMenu();
     });
     $('btn-loop-mode').addEventListener('click', e=>{ e.stopPropagation(); toggleLoopModeMenu(); });
-    $('menu-about').addEventListener('click', e=>{
+    $('fd-about').addEventListener('click', e=>{
       e.stopPropagation();
-      closeMenus();
+      closeFileMenu();
       $('about-overlay').classList.add('show');
     });
 
-    $('mi-load').addEventListener('click', ()=>{ closeMenus(); promptForImageFile(); });
-    $('mi-save').addEventListener('click', ()=>{ closeMenus(); savePNGToDisk(); });
-    $('mi-export').addEventListener('click', ()=>{ closeMenus(); exportToVirtualDesktop(); });
-    $('mi-reset').addEventListener('click', ()=>{ closeMenus(); resetAll(); });
-    $('mi-quit').addEventListener('click', ()=>{ closeMenus(); $('exit-overlay').classList.add('show'); });
+    $('fd-quit').addEventListener('click', e=>{ e.stopPropagation(); closeFileMenu(); $('exit-overlay').classList.add('show'); });
     $('recent-list').addEventListener('click', e=>{
       const item = e.target.closest('.recent-item');
       if(!item) return;
-      closeMenus();
+      closeFileMenu();
       openRecent(parseInt(item.dataset.idx,10));
     });
     renderRecentMenu();

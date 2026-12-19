@@ -161,7 +161,7 @@
   /* Lives on <body> so the scrolling tab row can't clip it. */
   #file-dd-menu{ position:fixed; top:auto; right:auto; z-index:1000; }
   .doc-tabs #mode-fx-btn{ margin-left:6px; }
-  /* Randomize and the slide row share one line on the Both page. */
+  /* Mobile keeps Randomize and Slide in their own row on the Both page. */
   html body.combined-mode .toolbar{ flex-wrap:nowrap; }
   html body.combined-mode .toolbar #slide-control{ flex:1 1 0; min-width:0; gap:3px; }
   html body.combined-mode .toolbar #slide-control input[type=range]{ min-width:30px; }
@@ -183,7 +183,16 @@
   html body .doc-tabs > .layer-dd[data-kind="sleeve"]{ order:8; }
   html body .doc-tabs > .layer-dd[data-kind="label"]{ order:9; }
   html body .doc-tabs #color-btn{ order:10; }
+  html body .doc-tabs #btn-randomize{ order:11; margin-left:8px; font-size:11px; padding:3px 8px; }
+  html body .doc-tabs #slide-control{ order:12; flex:1 1 210px !important; min-width:210px; margin-left:6px; gap:3px; }
+  html body .doc-tabs #slide-control input[type=range]{ flex:1; min-width:60px; }
   html body .doc-tabs > .zoom-control{ order:11; }
+  @media (min-width:769px){
+    .toolbar{ display:none; }
+  }
+  @media (max-width:1024px) and (max-height:500px) and (pointer:coarse){
+    .toolbar{ display:flex; }
+  }
 
   .zoom-control[hidden]{ display:none; }
   .bg-select{ font:inherit; font-size:12px; height:26px; min-width:0; max-width:90px; }
@@ -563,25 +572,6 @@
       </div>
     </div>
 
-    <div class="menu-bar">
-      <div class="menu-item" data-menu="file">File
-        <div class="dropdown">
-          <div class="dropdown-header" id="recent-header" style="display:none;">Open Recent</div>
-          <div id="recent-list"></div>
-          <div class="dropdown-sep" id="recent-sep" style="display:none;"></div>
-          <div class="dropdown-item" id="mi-load">Load Image</div>
-          <div class="dropdown-sep"></div>
-          <div class="dropdown-item" id="mi-save">Export to Your IRL Desktop</div>
-          <div class="dropdown-item" id="mi-export">Export to Desktop</div>
-          <div class="dropdown-sep"></div>
-          <div class="dropdown-item" id="mi-reset">Reset</div>
-          <div class="dropdown-sep"></div>
-          <div class="dropdown-item" id="mi-quit">Quit</div>
-        </div>
-      </div>
-      <div class="menu-item" id="menu-about">About</div>
-    </div>
-
     <div class="toolbar">
       <button class="btn95" id="btn-randomize">Randomize</button>
       <div class="zoom-control" id="slide-control" hidden>
@@ -623,12 +613,17 @@
       <div class="file-dd quick-tool" id="file-dd">
         <button type="button" class="btn95" id="btn-file" aria-haspopup="true" aria-expanded="false">File &#9662;</button>
         <div class="file-dd-menu" id="file-dd-menu" hidden>
+          <div class="dropdown-header" id="recent-header" style="display:none;">Open Recent</div>
+          <div id="recent-list"></div>
+          <div class="dropdown-sep" id="recent-sep" style="display:none;"></div>
           <div class="dropdown-item" id="fd-save-desktop">Export to Desktop</div>
           <div class="dropdown-item" id="fd-save-irl">Export to Your IRL Desktop</div>
           <div class="dropdown-item" id="fd-load">Add photo</div>
           <div class="dropdown-item" id="fd-diary">Color diary</div>
           <div class="dropdown-item" id="fd-off">Off</div>
           <div class="dropdown-item" id="fd-reset">Reset</div>
+          <div class="dropdown-item" id="fd-about">About RLD</div>
+          <div class="dropdown-item" id="fd-quit">Quit</div>
         </div>
       </div>
       <input type="hidden" id="sleeve-color" value="#ffffff">
@@ -6226,10 +6221,6 @@
     });
   }
 
-  function closeMenus(){
-    document.querySelectorAll('.menu-item.open').forEach(i=>i.classList.remove('open'));
-  }
-
   function promptForImageFile(){
     $('file-input').click();
   }
@@ -6319,6 +6310,15 @@
     // Toolbar
     $('splat-rot-reset').addEventListener('click', () => resetPointCloudView());
     $('moire-rodeo-reset').addEventListener('click', () => resetPointCloudView());
+    const compactToolbar = window.matchMedia('(max-width:768px), (max-width:1024px) and (max-height:500px) and (pointer:coarse)');
+    const arrangeToolbar = ()=>{
+      const row = document.querySelector(compactToolbar.matches ? '.toolbar' : '.doc-tabs');
+      const anchor = compactToolbar.matches ? $('zoom-control') : null;
+      row.insertBefore($('btn-randomize'), anchor);
+      row.insertBefore($('slide-control'), anchor);
+    };
+    arrangeToolbar();
+    compactToolbar.addEventListener('change', arrangeToolbar);
     $('btn-randomize').addEventListener('click', ()=>withLocks(randomize));
     $('color-btn').addEventListener('click', ()=>{
       // Clicking Color dyes the layer and opens the wheel; clicking it again removes the dye.
@@ -6686,7 +6686,7 @@
       const color = samplePreviewColor(e.clientX, e.clientY);
       if(!color) return;
       setLastClickedColor(color.r, color.g, color.b);
-      closeMenus();
+      closeFileMenu();
       showAppCtxMenu(e, color);
     });
 
@@ -6710,34 +6710,17 @@
       }
     });
 
-    // Menus (only items with a dropdown toggle open/close; About opens directly)
-    document.querySelectorAll('.menu-item').forEach(item=>{
-      if(!item.querySelector('.dropdown')) return;
-      item.addEventListener('click', e=>{
-        e.stopPropagation();
-        const wasOpen = item.classList.contains('open');
-        closeMenus();
-        if(!wasOpen) item.classList.add('open');
-      });
-    });
-    document.addEventListener('pointerdown', e => {
-      if(!e.target.closest('.menu-bar')) closeMenus();
-    });
-    $('menu-about').addEventListener('click', e=>{
+    $('fd-about').addEventListener('click', e=>{
       e.stopPropagation();
-      closeMenus();
+      closeFileMenu();
       $('about-overlay').classList.add('show');
     });
 
-    $('mi-load').addEventListener('click', ()=>{ closeMenus(); promptForImageFile(); });
-    $('mi-save').addEventListener('click', ()=>{ closeMenus(); savePNGToDisk(); });
-    $('mi-export').addEventListener('click', ()=>{ closeMenus(); exportToVirtualDesktop(); });
-    $('mi-reset').addEventListener('click', ()=>{ closeMenus(); resetAll(); });
-    $('mi-quit').addEventListener('click', ()=>{ closeMenus(); $('exit-overlay').classList.add('show'); });
+    $('fd-quit').addEventListener('click', e=>{ e.stopPropagation(); closeFileMenu(); $('exit-overlay').classList.add('show'); });
     $('recent-list').addEventListener('click', e=>{
       const item = e.target.closest('.recent-item');
       if(!item) return;
-      closeMenus();
+      closeFileMenu();
       openRecent(parseInt(item.dataset.idx,10));
     });
     renderRecentMenu();

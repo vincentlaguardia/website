@@ -111,7 +111,7 @@ Animation exports retain their existing sizes for playback performance.</p>
       if(name === 'echo-trail'){
         for(const [w, h] of [[64, 64], [3000, 1500]]){
           await importImage(app, w, h);
-          const files = await exportsAfter(app, '#mi-export');
+          const files = await exportsAfter(app, '#fd-export');
           const file = files.find(f => f.type === 'image/png');
           check(name + ': ' + w + ' x ' + h + ' source exports with preserved aspect ratio',
             file?.width === 2500 && file?.height === Math.round(2500 * h / w));
@@ -139,7 +139,7 @@ Animation exports retain their existing sizes for playback performance.</p>
           crops.length > 0 && crops.every(value => value === true));
         proto.drawImage = drawImage;
         app.doc.getElementById('tab-sleeve').click(); await settle();
-        const files = await exportsAfter(app, '#mi-export');
+        const files = await exportsAfter(app, '#fd-save-desktop');
         check('rld: label, jacket and both export at 2500 x 2500',
           files.length === 3 && files.every(f => f.width === 2500 && f.height === 2500 && f.type === 'image/png'));
         check('rld: export restores the selected tab', app.doc.getElementById('tab-sleeve').classList.contains('active'));

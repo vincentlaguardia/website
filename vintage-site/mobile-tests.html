@@ -190,10 +190,10 @@
     win.eval('buildDesktopIcons()');
     await settle();
     check('Scatter stays stable when icons are rebuilt', initialScatter === [...doc.querySelectorAll('.desktop-icon-item')].map(el => el.style.getPropertyValue('--mobile-icon-left') + ',' + el.style.getPropertyValue('--mobile-icon-top')).join(';'));
-    const myComputer = [...doc.querySelectorAll('.desktop-icon-item')].find(el => el.textContent.includes('My Computer'));
-    myComputer.click();
+    const browserShortcut = doc.querySelector('.desktop-icon-item[data-item-id="ieshortcut"]');
+    browserShortcut.click();
     await settle();
-    check('One tap opens My Computer', !!doc.querySelector('.win98-window'));
+    check('One tap opens browser', !!doc.querySelector('.win98-window'));
     const app = doc.querySelector('.win98-window');
     const bounds = () => ['left', 'top', 'width', 'height'].map(key => app.style[key]).join(',');
     const originalBounds = bounds();
@@ -259,13 +259,13 @@
     check('Landscape keeps close control above taskbar', app.querySelector('[data-action="close"]').getBoundingClientRect().bottom < doc.getElementById('taskbar').getBoundingClientRect().top);
     frame.style.width = '1280px'; frame.style.height = '900px';
     await settle();
-    check('Desktop icon positioning restored', win.getComputedStyle(myComputer).left === myComputer.style.left);
+    check('Desktop icon positioning restored', win.getComputedStyle(browserShortcut).left === browserShortcut.style.left);
     check('Desktop titlebar height unchanged', app.querySelector('.win98-titlebar').getBoundingClientRect().height === 20);
     check('Desktop window bounds unchanged', bounds() === originalBounds);
     app.querySelector('[data-action="close"]').click();
-    myComputer.click();
+    browserShortcut.click();
     check('Desktop single click does not open app', !doc.querySelector('.win98-window'));
-    myComputer.dispatchEvent(new win.MouseEvent('dblclick', { bubbles: true }));
+    browserShortcut.dispatchEvent(new win.MouseEvent('dblclick', { bubbles: true }));
     check('Desktop double click still opens app', !!doc.querySelector('.win98-window'));
     frame.remove();
 

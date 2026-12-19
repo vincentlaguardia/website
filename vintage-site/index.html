@@ -1355,7 +1355,6 @@
         <div class="menu-item" id="menu-macro-diary">Color Diary</div>
         <!-- colormixer95 hidden: <div class="menu-item" id="menu-colormixer95">colormixer95</div> -->
         <div class="menu-item" id="menu-static">static coefficient calculator</div>
-        <div class="menu-item" id="menu-mycomputer">My Computer</div>
       </div>
     </div>
     <div class="menu-item" id="menu-documents">Documents</div>
@@ -1466,7 +1465,7 @@ const ABOUT_ME_ID = 'sync__content_desktop_miscinfo_aboutme_txt';
 const items = {
   // Content-synced root folders are no longer hardcoded here; they are
   // populated at startup by loadDesktopRootsFromManifest() from content/desktop/manifest.json.
-  desktop:      { type: 'folder', name: 'desktop',        iconType: 'folder',  children: ['mycomputershortcut', 'ieshortcut', 'paintshortcut', 'chromashortcut', 'echotrailshortcut', 'rldshortcut', DEXY_ALBUM_ID], modified: '2026-07-10' },
+  desktop:      { type: 'folder', name: 'desktop',        iconType: 'folder',  children: ['ieshortcut', 'paintshortcut', 'chromashortcut', 'echotrailshortcut', 'rldshortcut', DEXY_ALBUM_ID], modified: '2026-07-10' },
   [DEXY_ALBUM_ID]: { type: 'folder', name: DEXY_ALBUM_NAME, iconType: 'folder', syncFolder: DEXY_ALBUM_PATH, children: [], modified: '2026-12-19' },
 
   documents:    { type: 'folder', name: 'Documents',      iconType: 'document', children: [ABOUT_ME_ID], modified: '2026-05-14' },
@@ -1484,7 +1483,6 @@ const items = {
   notepadshortcut: { type: 'shortcut', name: 'Notes', customIcon: 'notepadshortcut', action: 'notepad', modified: '2026-07-09' },
   rldshortcut: { type: 'shortcut', name: 'RLD - Record Label Designer', customIcon: 'rldshortcut', action: 'rld', modified: '2026-07-10' },
   echotrailshortcut: { type: 'shortcut', name: 'Echo Trail', customIcon: 'echotrailshortcut', action: 'echotrail', modified: '2026-07-10' },
-  mycomputershortcut: { type: 'shortcut', name: 'My Computer', customIcon: 'mycomputershortcut', action: 'mycomputer', modified: '2026-07-10' },
 
   // Fully GitHub-driven: nothing under here is hardcoded. Adding an album
   // is just making a new folder inside content/desktop/easy/albums/ on GitHub;
@@ -1524,6 +1522,14 @@ const items = {
 // `site-custom-folders` storage key; it now holds all custom items, not just folders.
 let customFolders = {};
 try { customFolders = JSON.parse(localStorage.getItem('site-custom-folders') || '{}'); } catch (e) { customFolders = {}; }
+const removedComputerIds = new Set(['mycomputershortcut']);
+Object.keys(customFolders).forEach(id => {
+  if (customFolders[id] && customFolders[id].action === 'mycomputer') {
+    removedComputerIds.add(id);
+    delete customFolders[id];
+  }
+});
+if (removedComputerIds.size > 1) localStorage.setItem('site-custom-folders', JSON.stringify(customFolders));
 Object.keys(customFolders).forEach(id => { items[id] = customFolders[id]; });
 
 // Each entry is either the legacy plain array format (just a children list)
@@ -1531,14 +1537,22 @@ Object.keys(customFolders).forEach(id => { items[id] = customFolders[id]; });
 // handled generically below so old saved data still loads fine.
 let childrenOverrides = {};
 try { childrenOverrides = JSON.parse(localStorage.getItem('site-children-overrides') || '{}'); } catch (e) { childrenOverrides = {}; }
+let removedComputerOverride = false;
 Object.keys(childrenOverrides).forEach(pid => {
-  if (!items[pid]) return;
   const entry = childrenOverrides[pid];
-  const children = Array.isArray(entry) ? entry : entry.children;
-  if (children) items[pid].children = children.slice();
+  const children = Array.isArray(entry) ? entry : entry && entry.children;
+  const filtered = children && children.filter(id => !removedComputerIds.has(id));
+  if (filtered && filtered.length !== children.length) {
+    if (Array.isArray(entry)) childrenOverrides[pid] = filtered;
+    else entry.children = filtered;
+    removedComputerOverride = true;
+  }
+  if (!items[pid]) return;
+  if (filtered) items[pid].children = filtered.slice();
   if (!Array.isArray(entry) && entry && entry.modified) items[pid].modified = entry.modified;
 });
-items.desktop.children = items.desktop.children.filter(id => id !== 'solitaireshortcut');
+if (removedComputerOverride) localStorage.setItem('site-children-overrides', JSON.stringify(childrenOverrides));
+items.desktop.children = items.desktop.children.filter(id => id !== 'solitaireshortcut' && !removedComputerIds.has(id));
 const FOLDER_ICON_POS_KEY = 'site-folder-icon-positions';
 let folderIconPositions = {};
 try { folderIconPositions = JSON.parse(localStorage.getItem(FOLDER_ICON_POS_KEY) || '{}'); } catch (e) { folderIconPositions = {}; }
@@ -1832,6 +1846,7 @@ function trashIconMarkup(size, full) {
 
 let trashItems = [];
 try { trashItems = JSON.parse(localStorage.getItem('site-trash') || '[]'); } catch (e) { trashItems = []; }
+trashItems = trashItems.filter(entry => !removedComputerIds.has(entry.id));
 
 localStorage.setItem('site-trash', JSON.stringify(trashItems));
 
@@ -3757,7 +3772,6 @@ function openChildItem(childId, child, parentId) {
   else if (child.type === 'shortcut' && child.action === 'echotrail') openEchoTrailWindow();
   else if (child.type === 'shortcut' && child.action === 'rld') openRldWindow();
   else if (child.type === 'shortcut' && child.action === 'colormixer95') openColorMixer95Window();
-  else if (child.type === 'shortcut' && child.action === 'mycomputer') openMyComputerWindow();
   else if (child.type === 'shortcut' && child.action === 'browser-url' && child.url) openBrowserUrlItem(child.url);
   else if (child.type === 'shortcut' && child.action === 'external' && child.url) window.open(child.url, '_blank', 'noopener');
   else if (child.type === 'picture') openPictureWindow(childId, parentId);
@@ -4155,7 +4169,7 @@ async function loadDesktopRootsFromManifest() {
     });
     // Always keep the core shortcuts pinned to the desktop even if a stale
     // localStorage children-override removed them.
-    const PINNED_SHORTCUTS = ['ieshortcut', 'paintshortcut', 'chromashortcut', 'mycomputershortcut'];
+    const PINNED_SHORTCUTS = ['ieshortcut', 'paintshortcut', 'chromashortcut'];
     const fixedSet = new Set(fixed);
     for (const id of PINNED_SHORTCUTS) {
       if (!fixedSet.has(id)) { fixed.unshift(id); fixedSet.add(id); }
@@ -9975,11 +9989,6 @@ document.getElementById('menu-static').addEventListener('click', () => {
   document.getElementById('start-button').classList.remove('pressed');
   openStaticWindow();
 });
-document.getElementById('menu-mycomputer').addEventListener('click', () => {
-  document.getElementById('start-menu').style.display = 'none';
-  document.getElementById('start-button').classList.remove('pressed');
-  openMyComputerWindow();
-});
 /* ---------- login ---------- */
 let loginInProgress = false;
 const BAN_KEY = 'site-banned';
@@ -10323,7 +10332,6 @@ window.addEventListener('message', function(e) {
     { label: 'Echo Trail',       category: 'App',     keywords: ['echo', 'trail', 'draw', 'art'],         action: () => openEchoTrailWindow() },
     { label: 'Color Diary',      category: 'App',     keywords: ['macro', 'diary', 'color', 'palette', 'swatches'], action: () => openMacroDiaryWindow() },
     // { label: 'colormixer95',     category: 'App',     keywords: ['colormixer95', 'color', 'mixer', 'palette', 'mix'], action: () => openColorMixer95Window() }, // hidden
-    { label: 'My Computer',      category: 'App',     keywords: ['my computer', 'files', 'repo', 'browse', 'github'], action: () => openMyComputerWindow() },
     // Navigation / destinations
     { label: 'Documents',        category: 'Folder',  keywords: ['documents', 'files', 'folder'],         action: () => openWindow('documents') },
     { label: 'Settings',         category: 'Action',  keywords: ['settings', 'preferences', 'config'],    action: () => openSettingsWindow() },
@@ -10358,7 +10366,7 @@ window.addEventListener('message', function(e) {
       const raw = localStorage.getItem(RECENT_STORAGE_KEY);
       if (!raw) return [];
       const stored = JSON.parse(raw); // array of {label, category, iconKey, _recentMeta}
-      return stored.map(s => {
+      return stored.filter(s => s.label !== 'My Computer' || (s._recentMeta && s._recentMeta.type === 'file')).map(s => {
         let action;
         if (s._recentMeta && s._recentMeta.type === 'file') {
           const { folderId, filePath, fileName } = s._recentMeta;

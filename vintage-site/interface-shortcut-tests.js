@@ -22,6 +22,47 @@ const section = (start, end) => {
   assert(first >= 0 && last > first, 'Missing site function: ' + start);
   return html.slice(first, last);
 };
+assert.doesNotMatch(html, /id="menu-mycomputer"/, 'Programs menu omits My Computer');
+assert.doesNotMatch(html, /label: 'My Computer',\s+category: 'App'/, 'Search omits My Computer');
+const saved = {
+  'site-custom-folders': JSON.stringify({
+    copy: { type: 'shortcut', name: 'Copy', action: 'mycomputer' },
+    folder: { type: 'folder', name: 'Kept', children: [] }
+  }),
+  'site-children-overrides': JSON.stringify({
+    desktop: ['mycomputershortcut', 'copy', 'ieshortcut'],
+    folder: { children: ['copy', 'other'], modified: 'yesterday' }
+  }),
+  'site-trash': JSON.stringify([{ id: 'mycomputershortcut', parentId: 'desktop' }, { id: 'other', parentId: 'folder' }])
+};
+const migration = {
+  items: { desktop: { children: ['ieshortcut'] }, ieshortcut: {}, other: {} },
+  localStorage: { getItem: key => saved[key] || null, setItem: (key, value) => { saved[key] = value; } }
+};
+vm.createContext(migration);
+vm.runInContext(
+  section('let customFolders = {};', "\nconst FOLDER_ICON_POS_KEY") + '\n' +
+  section('let trashItems = [];', '\nfunction saveTrash()'),
+  migration
+);
+assert.deepEqual(Array.from(migration.items.desktop.children), ['ieshortcut'], 'Saved desktop removes old shortcuts');
+assert.deepEqual(Array.from(migration.items.folder.children), ['other'], 'Saved folders remove copied shortcuts');
+assert.deepEqual(JSON.parse(saved['site-children-overrides']).folder, { children: ['other'], modified: 'yesterday' });
+assert(!JSON.parse(saved['site-custom-folders']).copy, 'Copied shortcuts are not restored on a later visit');
+assert.deepEqual(JSON.parse(saved['site-trash']), [{ id: 'other', parentId: 'folder' }], 'Trash keeps unrelated items');
+const recent = {
+  localStorage: { getItem: () => JSON.stringify([
+    { label: 'My Computer', category: 'App' },
+    { label: 'My Computer', category: 'File', _recentMeta: { type: 'file' } },
+    { label: 'Paint', category: 'App' }
+  ]) },
+  SPOTLIGHT_COMMANDS: [{ label: 'Paint', action() {} }],
+  RECENT_STORAGE_KEY: 'spotlight-recent'
+};
+vm.createContext(recent);
+vm.runInContext(section('function loadRecentItems()', '\n  function saveRecentItem('), recent);
+assert.deepEqual(Array.from(recent.loadRecentItems(), item => item.category), ['File', 'App'],
+  'Recent search removes only the old command, not similarly named files');
 const scripts = [
   section('function imgIcon(', '\nfunction '),
   section('function getIcon(', '\nfunction getDesktopIconSize('),

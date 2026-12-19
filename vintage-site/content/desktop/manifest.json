@@ -1,5 +1,10 @@
 [
   {
+    "type": "folder",
+    "name": "album art",
+    "modified": "2026-12-19"
+  },
+  {
     "type": "file",
     "name": "avril.jpeg",
     "size": 93726,

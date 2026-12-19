@@ -29,53 +29,76 @@ function element() {
     focus() { this.focused = true; }
   };
 }
-const ids = ['vol-btn', 'vol-popup', 'vol-slider', 'vol-percent', 'vol-mute-btn', 'vol-wave1', 'vol-wave2', 'vol-x'];
+const ids = ['vol-btn', 'vol-popup', 'vol-slider', 'vol-joint-art', 'vol-ashes', 'vol-wave1', 'vol-wave2', 'vol-x'];
 const els = Object.fromEntries(ids.map(id => [id, element()]));
+els['vol-popup'].offsetWidth = 238;
+els['vol-joint-art'].getBoundingClientRect = () => ({ left: 100, top: 500, width: 200, height: 36 });
 els['vol-popup'].contains = target => target === els['vol-popup'] || target === els['vol-slider'];
 els['vol-btn'].contains = target => target === els['vol-btn'];
+const particles = [], animations = [];
+els['vol-ashes'].appendChild = particle => { particles.push(particle); };
+Object.defineProperty(els['vol-ashes'], 'childElementCount', { get: () => particles.length });
+Object.defineProperty(els['vol-ashes'], 'firstElementChild', { get: () => particles[0] });
+let reducedMotion = false;
 const handlers = {}, windowHandlers = {}, media = [{ volume: 1 }, { volume: 1 }], player = { volume: 1 };
 const context = {
   document: {
     getElementById: id => els[id],
     querySelectorAll: () => media,
+    createElement() {
+      const particle = element();
+      particle.animate = (frames, options) => {
+        const animation = { frames, options, particle };
+        animations.push(animation);
+        return animation;
+      };
+      particle.remove = () => {
+        const index = particles.indexOf(particle);
+        if (index >= 0) particles.splice(index, 1);
+      };
+      return particle;
+    },
     addEventListener: (type, handler) => { handlers[type] = handler; }
   },
-  window: { innerWidth: 420, addEventListener: (type, handler) => { windowHandlers[type] = handler; } },
+  window: {
+    innerWidth: 420, innerHeight: 600, matchMedia: () => ({ matches: reducedMotion }),
+    addEventListener: (type, handler) => { windowHandlers[type] = handler; }
+  },
   mpAudio: player
 };
 vm.runInNewContext(section('/* ---------- system volume ---------- */', '\n// Handle messages from the Technochrome'), context);
-const slider = els['vol-slider'], popup = els['vol-popup'], mute = els['vol-mute-btn'], btn = els['vol-btn'];
+const slider = els['vol-slider'], popup = els['vol-popup'], btn = els['vol-btn'];
 btn.listeners.click();
 assert.equal(popup.classList.contains('open'), true);
 assert.equal(btn.attributes['aria-expanded'], 'true');
-assert.equal(popup.style.left, '100px');
+assert.equal(popup.style.left, '162px');
 slider.value = '35';
 slider.listeners.input();
 assert.equal(player.volume, 0.35);
 assert(media.every(item => item.volume === 0.35));
 assert.equal(popup.styles['--vol-progress'], '35%');
-assert.equal(els['vol-percent'].textContent, '35%');
 assert.equal(slider.attributes['aria-valuetext'], '35 percent');
-mute.listeners.click();
-assert.equal(player.volume, 0);
-assert.equal(mute.attributes['aria-pressed'], 'true');
-assert.equal(popup.classList.contains('extinguished'), true);
-mute.listeners.click();
-assert.equal(player.volume, 0.35);
-mute.listeners.click();
+assert(animations.length > 0 && animations.every(animation => animation.options.direction === 'normal'),
+  'Lowering the volume makes ash fall');
+assert(animations.every(animation => animation.frames[1].transform.includes('94px')),
+  'Ash falls beyond the viewport bottom');
+const fallingCount = animations.length;
 slider.value = '70';
 slider.listeners.input();
 assert.equal(player.volume, 0.7);
-assert.equal(mute.attributes['aria-pressed'], 'false');
+assert(animations.slice(fallingCount).every(animation => animation.options.direction === 'reverse'),
+  'Raising the volume reverses the ash animation');
 slider.value = '0';
 slider.listeners.input();
 assert.equal(player.volume, 0);
-assert.equal(popup.classList.contains('extinguished'), true);
+assert.equal(slider.attributes['aria-valuetext'], '0 percent, muted');
+reducedMotion = true;
+const beforeReduced = animations.length;
 slider.value = '100';
 slider.listeners.input();
 assert.equal(player.volume, 1);
 assert.equal(popup.styles['--vol-progress'], '100%');
-assert.equal(popup.classList.contains('extinguished'), false);
+assert.equal(animations.length, beforeReduced, 'Reduced motion disables falling ash');
 handlers.keydown({ key: 'Escape' });
 assert.equal(popup.classList.contains('open'), false);
 assert.equal(btn.focused, true);
@@ -99,4 +122,4 @@ assert.equal(prevented, false, 'Desktop selection must not cancel slider interac
 desktopDown({ button: 0, target: { closest: () => false }, clientX: 10, clientY: 10, preventDefault() { prevented = true; } });
 assert.equal(prevented, true, 'Blank desktop selection still starts');
 
-console.log('Taskbar volume, mute, popup, and desktop pointer handling work.');
+console.log('Taskbar volume, reversible ash, popup, and desktop pointer handling work.');

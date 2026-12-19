@@ -68,6 +68,7 @@ const context = {
 };
 vm.runInNewContext(section('/* ---------- system volume ---------- */', '\n// Handle messages from the Technochrome'), context);
 const slider = els['vol-slider'], popup = els['vol-popup'], btn = els['vol-btn'];
+assert.equal(popup.styles['--vol-ember-height'], '24.72px', 'Ember wraps the wide end at full volume');
 btn.listeners.click();
 assert.equal(popup.classList.contains('open'), true);
 assert.equal(btn.attributes['aria-expanded'], 'true');
@@ -92,6 +93,9 @@ slider.value = '0';
 slider.listeners.input();
 assert.equal(player.volume, 0);
 assert.equal(slider.attributes['aria-valuetext'], '0 percent, muted');
+assert.equal(popup.styles['--vol-ember-height'], '12.36px', 'Ember fits the narrow end at the filter');
+assert(animations.every(animation => parseFloat(animation.particle.style.left) >= 100),
+  'Ash does not originate beyond the filter');
 reducedMotion = true;
 const beforeReduced = animations.length;
 slider.value = '100';

@@ -615,8 +615,13 @@
   }
   .vol-joint-art {
     position: absolute;
-    left: 11.9px; right: 11.9px; top: 13.6px; height: 35.7px;
+    left: 43.9px; right: 11.9px; top: 13.6px; height: 35.7px;
     pointer-events: none;
+  }
+  .vol-filter {
+    position: absolute; right: 100%; top: 0;
+    width: 32px; height: 100%;
+    overflow: visible;
   }
   .vol-joint {
     position: absolute; inset: 0;
@@ -628,12 +633,26 @@
   .vol-ember {
     position: absolute;
     left: var(--vol-progress, 100%); top: 50%;
-    width: 11px; height: 11px;
-    border: 2px solid #3c1538; border-radius: 40%;
-    background: radial-gradient(circle at 35% 30%, #fff1a6 0, #ff3b32 35%, #ae1628 75%);
-    box-shadow: 1px 2px 1px #222a5c, 0 0 6px 2px #ff643d;
+    width: 14px; height: var(--vol-ember-height, 24.72px);
+    filter: drop-shadow(0 0 3px #ff643d);
     transform: translate(-50%, -50%);
-    transition: left .3s linear;
+    transition: left .3s linear, height .3s linear;
+  }
+  .vol-ember svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .vol-smoke {
+    position: absolute;
+    left: var(--vol-progress, 100%);
+    bottom: calc(50% + var(--vol-smoke-lift, 9.36px));
+    width: 30px; height: 40px;
+    transform: translateX(-50%);
+    transition: left .3s linear, bottom .3s linear;
+  }
+  .vol-smoke svg { width: 100%; height: 100%; overflow: visible; }
+  .vol-smoke path { animation: vol-smoke-drift 3s ease-in-out infinite alternate; }
+  .vol-smoke path + path { animation-duration: 3.8s; animation-delay: -.8s; }
+  @keyframes vol-smoke-drift {
+    from { transform: translate(0, 0); opacity: .45; }
+    to { transform: translate(2px, -3px); opacity: .8; }
   }
   #vol-ashes {
     position: fixed; inset: 0; overflow: hidden;
@@ -646,11 +665,12 @@
     background: linear-gradient(135deg, #c0c8e1 0 45%, #7986ab 45% 100%);
   }
   @media (prefers-reduced-motion: reduce) {
-    .vol-joint, .vol-ember { transition: none; }
+    .vol-joint, .vol-ember, .vol-smoke { transition: none; }
+    .vol-smoke path { animation: none; }
   }
   #vol-slider {
-    position: absolute; inset: 0;
-    width: 100%; height: 100%;
+    position: absolute; left: 32px; top: 0;
+    width: calc(100% - 32px); height: 100%;
     margin: 0;
     appearance: none;
     -webkit-appearance: none;
@@ -1222,35 +1242,49 @@
   <div id="vol-popup">
     <div class="vol-joint-control">
       <div id="vol-joint-art" class="vol-joint-art" aria-hidden="true">
-        <svg class="vol-joint" viewBox="0 0 240 52" preserveAspectRatio="none">
+        <svg class="vol-filter" viewBox="0 0 44 52" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="vol-filter-shade" x1="0" y1="0" x2="0" y2="1">
+              <stop stop-color="#f8efc2"/><stop offset=".45" stop-color="#e4cc7b"/>
+              <stop offset="1" stop-color="#9d8243"/>
+            </linearGradient>
+          </defs>
+          <path d="M5 17 Q1 17 1 22 L1 30 Q1 35 5 35 L44 35 L44 17 Z" fill="url(#vol-filter-shade)" stroke="#26345e" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M7 19 L7 33 M12 19 L12 33 M37 17 L37 35" fill="none" stroke="#806d4a" stroke-width="1" opacity=".8"/>
+          <path d="M5 19 L33 19" stroke="#fff4c9" stroke-width="1.5" opacity=".8"/>
+        </svg>
+        <svg class="vol-joint" viewBox="0 0 200 52" preserveAspectRatio="none">
           <defs>
             <linearGradient id="vol-paper-shade" x1="0" y1="0" x2="0" y2="1">
               <stop stop-color="#455589"/><stop offset=".22" stop-color="#aab9e3"/>
               <stop offset=".42" stop-color="#d0d9f1"/><stop offset=".66" stop-color="#8597cf"/>
               <stop offset="1" stop-color="#293b72"/>
             </linearGradient>
-            <linearGradient id="vol-filter-shade" x1="0" y1="0" x2="0" y2="1">
-              <stop stop-color="#f8efc2"/><stop offset=".45" stop-color="#e4cc7b"/>
-              <stop offset="1" stop-color="#9d8243"/>
-            </linearGradient>
             <clipPath id="vol-paper-clip">
-              <path d="M37 18 Q75 17 205 8 Q218 8 220 15 L220 37 Q218 44 205 44 Q75 35 37 34 Z"/>
+              <path d="M0 17 Q45 16 188 8 Q198 8 200 15 L200 37 Q198 44 188 44 Q45 36 0 35 Z"/>
             </clipPath>
           </defs>
-          <path d="M220 16 L231 19 L226 25 L234 28 L220 37 Z" fill="#6174a7" stroke="#202d59" stroke-width="2.5" stroke-linejoin="round"/>
-          <path d="M37 18 Q75 17 205 8 Q218 8 220 15 L220 37 Q218 44 205 44 Q75 35 37 34 Z" fill="url(#vol-paper-shade)" stroke="#202d59" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M0 17 Q45 16 188 8 Q198 8 200 15 L200 37 Q198 44 188 44 Q45 36 0 35 Z" fill="url(#vol-paper-shade)" stroke="#202d59" stroke-width="2.5" stroke-linejoin="round"/>
           <g clip-path="url(#vol-paper-clip)">
-            <path d="M44 19 L93 14 L76 25 Z M104 14 L153 11 L137 26 Z M165 11 L209 8 L194 24 Z" fill="#e1e9ff" opacity=".22"/>
-            <path d="M45 32 L76 25 L103 36 Z M103 36 L137 26 L164 40 Z M164 40 L194 24 L218 42 Z" fill="#26396f" opacity=".22"/>
-            <path d="M55 19 L63 33 M103 16 L113 37 M153 13 L165 40 M200 10 L213 42" stroke="#536598" stroke-width=".8" opacity=".45"/>
+            <path d="M7 19 L56 14 L39 25 Z M67 14 L116 11 L100 26 Z M128 11 L172 8 L157 24 Z" fill="#e1e9ff" opacity=".22"/>
+            <path d="M8 32 L39 25 L66 36 Z M66 36 L100 26 L127 40 Z M127 40 L157 24 L198 42 Z" fill="#26396f" opacity=".22"/>
+            <path d="M18 19 L26 33 M66 16 L76 37 M116 13 L128 40 M163 10 L176 42" stroke="#536598" stroke-width=".8" opacity=".45"/>
           </g>
-          <path d="M39 21 Q115 20 205 12" fill="none" stroke="#e7edff" stroke-width="2" opacity=".8" stroke-linecap="round"/>
-          <path d="M39 31 Q110 32 205 40" fill="none" stroke="#35477e" stroke-width="1.5" opacity=".8" stroke-linecap="round"/>
-          <path d="M12 19 Q7 19 7 24 L7 29 Q7 34 12 34 L38 34 L38 18 Z" fill="url(#vol-filter-shade)" stroke="#26345e" stroke-width="2.5" stroke-linejoin="round"/>
-          <path d="M14 21 L14 32 M18 21 L18 32 M32 19 L32 34" fill="none" stroke="#806d4a" stroke-width="1" opacity=".8"/>
-          <path d="M11 21 L29 21" stroke="#fff4c9" stroke-width="1.5" opacity=".8"/>
+          <path d="M2 21 Q78 20 188 12" fill="none" stroke="#e7edff" stroke-width="2" opacity=".8" stroke-linecap="round"/>
+          <path d="M2 31 Q73 32 188 40" fill="none" stroke="#35477e" stroke-width="1.5" opacity=".8" stroke-linecap="round"/>
         </svg>
-        <span class="vol-ember"></span>
+        <span class="vol-ember"><svg viewBox="0 0 16 48" preserveAspectRatio="none">
+          <defs><linearGradient id="vol-ember-shade" x1="0" y1="0" x2="1" y2="0">
+            <stop stop-color="#471a28"/><stop offset=".3" stop-color="#df321d"/>
+            <stop offset=".55" stop-color="#ffac46"/><stop offset=".8" stop-color="#e52d1e"/><stop offset="1" stop-color="#4f1b2b"/>
+          </linearGradient></defs>
+          <path d="M5 1 Q1 4 2 12 L1 20 L2 27 L1 36 Q2 44 5 47 L11 47 Q15 43 14 35 L15 28 L14 19 L15 12 Q14 4 11 1 Z" fill="url(#vol-ember-shade)" stroke="#501723" stroke-width="1.5"/>
+          <path d="M5 7 L8 11 M9 17 L5 21 M10 28 L6 32 M5 39 L9 42" fill="none" stroke="#ffda87" stroke-width="1.3" opacity=".8"/>
+        </svg></span>
+        <span class="vol-smoke"><svg viewBox="0 0 30 40">
+          <path d="M13 39 C10 33 19 30 16 23 C13 18 7 16 12 10 C15 7 16 4 14 1" fill="none" stroke="#d7dded" stroke-width="1" stroke-linecap="round"/>
+          <path d="M17 39 C20 33 12 30 15 24 C18 19 23 17 19 12 C16 8 14 5 17 1" fill="none" stroke="#b8c5e0" stroke-width=".8" stroke-linecap="round"/>
+        </svg></span>
       </div>
       <input type="range" id="vol-slider" min="0" max="100" value="100" aria-label="Volume">
     </div>
@@ -9997,6 +10031,9 @@ document.getElementById('password-input').addEventListener('change', () => {
 
   function updateControl() {
     popup.style.setProperty('--vol-progress', sysVol + '%');
+    const emberHeight = 12.36 + sysVol * .1236;
+    popup.style.setProperty('--vol-ember-height', emberHeight.toFixed(2) + 'px');
+    popup.style.setProperty('--vol-smoke-lift', (emberHeight / 2 - 3).toFixed(2) + 'px');
     slider.setAttribute('aria-valuetext', sysVol + ' percent' + (sysVol === 0 ? ', muted' : ''));
     updateIcon();
   }

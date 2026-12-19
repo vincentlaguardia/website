@@ -140,3 +140,34 @@ for (const [width, height] of [[1280, 800], [800, 600], [2400, 1600]]) {
   assert.equal(state.pvState.pictureViewMode, 'fit');
 }
 console.log('Artwork preview sizing and playback synchronization passed.');
+
+const toolbar = {};
+const pictureGroup = { hidden: false, scrollWidth: 620 };
+state.window = { innerWidth: 1280, matchMedia: () => ({ matches: false }) };
+state.getComputedStyle = el => el === toolbar
+  ? { paddingLeft: '6px', paddingRight: '6px' }
+  : { borderLeftWidth: '2px', borderRightWidth: '2px' };
+win.querySelector = selector => selector === '.win98-menubar' ? toolbar
+  : selector === '[data-pv-menu="picture"]' ? pictureGroup : content;
+vm.runInContext(extract('function pvUpdateMinimumWidth(', "\nwindow.addEventListener('sitefontchange'"), state);
+desktopWidth = 1280; desktopHeight = 900;
+media.naturalWidth = 250; media.naturalHeight = 800;
+state.pvState = { albumArtPreview: false };
+win.style.width = '520px'; win.style.height = '460px';
+state.pvUpdateMinimumWidth(win);
+assert.equal(win.style.minWidth, '636px', 'Preview minimum fits the entire toolbar with padding and borders');
+state.pvApplyQuickPreviewLayout(win, {});
+assert(parseFloat(win.style.width) >= 636, 'Portrait quick previews keep toolbar controls on a single row');
+pictureGroup.scrollWidth = 850;
+state.pvUpdateMinimumWidth(win);
+assert.equal(win.style.minWidth, '866px', 'Minimum adapts to larger UI fonts');
+assert(parseFloat(win.style.width) >= 866);
+state.window.innerWidth = 800;
+state.pvUpdateMinimumWidth(win);
+assert.equal(win.style.minWidth, '772px', 'Minimum remains within the desktop viewport');
+state.window.matchMedia = () => ({ matches: true });
+state.pvUpdateMinimumWidth(win);
+assert.equal(win.style.minWidth, '260px', 'Mobile retains its responsive minimum');
+assert.match(html, /\.pv-view-option \{[^}]*white-space: nowrap; flex-shrink: 0;/,
+  'Toolbar labels neither wrap nor shrink');
+console.log('Portrait quick previews keep a single toolbar row at the selected UI font size.');

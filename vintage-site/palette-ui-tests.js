@@ -89,6 +89,7 @@ function fontElement() {
 }
 const fontState = {
   window: {},
+  openWindows: {},
   document: {
     documentElement: {
       style: { setProperty: (key, value) => { fontProperties[key] = value; } },

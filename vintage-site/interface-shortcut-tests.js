@@ -184,14 +184,14 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
   assert.equal(nodes['ie-frame'].src, 'https://en.wikipedia.org/wiki/Example', 'Opening browser without URL keeps its current page');
   const miscFolder = 'content/desktop/miscinfo';
   const miscManifest = JSON.parse(fs.readFileSync(path.join(root, miscFolder, 'manifest.json')));
-  const techSupportEntry = miscManifest.find(entry => entry.name === 'tech support.txt');
+  const techSupportEntry = miscManifest.find(entry => entry.name === 'tech_support.txt');
   assert(techSupportEntry && techSupportEntry.type === 'file', 'Tech support is published as a file');
   const techSupport = await state.buildSyncedFileItem(miscFolder, techSupportEntry, techSupportEntry.modified);
   const aboutMeEntry = miscManifest.find(entry => entry.name === 'aboutme.txt');
   const aboutMe = await state.buildSyncedFileItem(miscFolder, aboutMeEntry, aboutMeEntry.modified);
   assert.equal(techSupport.type, 'text');
   assert.equal(state.getIcon(techSupport, 32), state.getIcon(aboutMe, 32), 'Both text files use the same Notepad icon');
-  const techSupportText = fs.readFileSync(path.join(root, miscFolder, 'tech support.txt'), 'utf8');
+  const techSupportText = fs.readFileSync(path.join(root, miscFolder, 'tech_support.txt'), 'utf8');
   assert.equal(Buffer.byteLength(techSupportText), techSupportEntry.size);
   let openedText;
   browser.items = { techSupport };
@@ -203,7 +203,7 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
   browser.openChildItem('techSupport', techSupport, 'miscinfo');
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(openedText.text, techSupportText, 'Opening tech support loads the actual text');
-  assert.equal(openedText.name, 'tech support.txt', 'Tech support opens in Notepad');
+  assert.equal(openedText.name, 'tech_support.txt', 'Tech support opens in Notepad');
   console.log('Interface and tech support Notepad checks passed.');
 })().catch(error => {
   console.error(error);

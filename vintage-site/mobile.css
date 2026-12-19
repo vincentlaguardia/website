@@ -122,5 +122,6 @@
     transform: scale(var(--mobile-player-scale, 1));
     transform-origin: top center;
   }
+  #desktop .face-window .face-transport-button { min-height: 26px; }
   .solitaire-window .win98-content { background: #076324; }
 }

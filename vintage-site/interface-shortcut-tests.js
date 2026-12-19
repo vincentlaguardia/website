@@ -49,9 +49,9 @@ const state = {
   }
 };
 vm.createContext(state);
+vm.runInContext(scripts, state);
 assert(state.getIcon({ type: 'shortcut', customIcon: 'ieshortcut' }, 32).includes(browserIcon),
   'Desktop browser shortcut uses the new artwork');
-vm.runInContext(scripts, state);
 state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath, children: [] };
 
 (async () => {

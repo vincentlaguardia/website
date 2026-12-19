@@ -72,14 +72,23 @@ assert.equal(desktop.style.backgroundRepeat, 'no-repeat');
 
 const pickerState = {
   originalSrc: null, previewSrc: null, previewFit: 'tile', fitChosen: false,
+  resolveWallpaperUrl: state.resolveWallpaperUrl,
   clearSelectedThumbs() {}, applyWallpaper: (...args) => { pickerState.applied = args; },
   fitRow: { querySelector: () => pickerState.fillRadio }, fillRadio: { checked: false }
 };
 vm.createContext(pickerState);
 vm.runInContext(section('  function selectWallpaperChoice(', '\n  function buildChoiceThumb('), pickerState);
+pickerState.selectWallpaperChoice(null, 'content/_backgrounds/trinityneo.jpg');
+assert.equal(pickerState.applied[1], 'tile', 'The built-in default remains tiled');
 pickerState.selectWallpaperChoice(null, 'first.jpg');
 assert.deepEqual(pickerState.applied, ['first.jpg', 'fill', false], 'First custom selection defaults to fill');
 assert(pickerState.fillRadio.checked, 'Fill radio reflects the automatic fit');
+pickerState.originalSrc = 'content/_backgrounds/trinityneo.jpg';
+pickerState.previewSrc = pickerState.originalSrc;
+pickerState.previewFit = 'tile';
+pickerState.selectWallpaperChoice(null, 'first.jpg');
+assert.equal(pickerState.applied[1], 'fill', 'A saved built-in default also switches the first custom image to Fill');
+pickerState.originalSrc = null;
 pickerState.previewSrc = null;
 pickerState.previewFit = 'tile';
 pickerState.fitChosen = true;

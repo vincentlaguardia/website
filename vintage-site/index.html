@@ -3276,7 +3276,9 @@ async function openBackgroundPickerWindow() {
       thumb.setAttribute('data-bg-thumb-selected', '1');
       thumb.style.outline = '2px solid #000080';
     }
-    if (!originalSrc && !previewSrc && src && !fitChosen) {
+    if (!fitChosen && src && resolveWallpaperUrl(originalSrc) === resolveWallpaperUrl(null) &&
+        resolveWallpaperUrl(previewSrc) === resolveWallpaperUrl(null) &&
+        resolveWallpaperUrl(src) !== resolveWallpaperUrl(null)) {
       previewFit = 'fill';
       fitRow.querySelector('input[value="fill"]').checked = true;
     }

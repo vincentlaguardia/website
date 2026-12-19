@@ -927,15 +927,15 @@
     border: 0; padding: 0; cursor: pointer;
     background: var(--face-skin) -218px -119px / 380px 490px no-repeat;
   }
-  .face-stop { left: 218px; }
+  .face-pause { left: 218px; }
   .face-play-selected { left: 252px; }
-  .face-stop::before {
+  .face-pause::before {
     content: ''; position: absolute; left: 9px; top: 5px; width: 13px; height: 16px;
     background: #a1bbd1;
   }
-  .face-stop::after {
-    content: ''; position: absolute; left: 11px; top: 8px; width: 9px; height: 9px;
-    background: #0a1014;
+  .face-pause::after {
+    content: ''; position: absolute; left: 10px; top: 7px; width: 4px; height: 12px;
+    background: #0a1014; box-shadow: 6px 0 #0a1014;
   }
   .face-hit-next { left: 307px; top: 116px; width: 36px; height: 31px; }
   .face-hit-eq { left: 172px; top: 157px; width: 30px; height: 30px; }
@@ -8571,11 +8571,9 @@ function mpPlaySelected() {
   }
 }
 
-function mpStop() {
+function mpPause() {
   mpAudio.pause();
   mpSetRecordPlaying(false);
-  if (mpIndex >= 0) mpAudio.currentTime = 0;
-  mpUpdateProgress();
 }
 
 function mpNext(autoplay) {
@@ -8749,7 +8747,7 @@ async function openMediaPlayerWindow(trackId) {
       <div class="face-hit face-hit-min" data-action="min" title="Minimize"></div>
       <div class="face-hit face-hit-close" data-action="close" title="Close"></div>
       <div class="face-hit face-hit-prev" id="mp-prev" title="Previous"></div>
-      <button class="face-transport-button face-stop" id="mp-stop" type="button" aria-label="Stop" title="Stop"></button>
+      <button class="face-transport-button face-pause" id="mp-pause" type="button" aria-label="Pause" title="Pause"></button>
       <button class="face-transport-button face-play-selected" id="mp-play-selected" type="button" aria-label="Play selected track" title="Play selected track"></button>
       <div class="face-hit face-hit-next" id="mp-next" title="Next"></div>
       <div class="face-hit face-hit-eq" id="mp-eq-toggle" title="Equalizer"></div>
@@ -8814,7 +8812,7 @@ async function openMediaPlayerWindow(trackId) {
     });
 
     mpSafe('transport', () => {
-      document.getElementById('mp-stop').addEventListener('click', mpStop);
+      document.getElementById('mp-pause').addEventListener('click', mpPause);
       document.getElementById('mp-play-selected').addEventListener('click', mpPlaySelected);
       document.getElementById('mp-next').addEventListener('click', () => mpNext());
       document.getElementById('mp-prev').addEventListener('click', mpPrev);

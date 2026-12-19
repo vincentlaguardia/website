@@ -8,6 +8,20 @@ function extract(start, end) {
   assert(first >= 0 && last > first);
   return html.slice(first, last);
 }
+const positionState = {
+  window: { innerWidth: 1280, innerHeight: 900, matchMedia: () => ({ matches: false }) },
+  IS_NESTED_PAGE: false,
+  DESKTOP_TASKBAR_HEIGHT: 30, DESKTOP_TASKBAR_GAP: 4
+};
+vm.createContext(positionState);
+vm.runInContext(extract('function mediaPlayerDefaultPosition(', '\nfunction desktopIconPlacementBounds('), positionState);
+assert.equal(positionState.mediaPlayerDefaultPosition().top, 207.5, 'Desktop player starts 40px higher');
+assert.equal(positionState.desktopMediaPlayerExclusionRect().top, 189.5, 'Desktop icon exclusion follows the player');
+positionState.window.matchMedia = () => ({ matches: true });
+assert.equal(positionState.mediaPlayerDefaultPosition().top, 247.5, 'Mobile player position is unchanged');
+positionState.window.innerHeight = 600;
+positionState.window.matchMedia = () => ({ matches: false });
+assert.equal(positionState.mediaPlayerDefaultPosition().top, 0, 'Position remains on screen at short heights');
 let now = 1000;
 const list = {
   rows: [],

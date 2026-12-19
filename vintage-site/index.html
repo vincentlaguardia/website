@@ -350,6 +350,9 @@
     background: var(--acc-mid);
   }
   .grid-item.selected .label { color: #fff; }
+  .mc-grid-item [data-mc-label="1"] { color: #000; }
+  .mc-grid-item.mc-sel, .mc-grid-item.mc-sel [data-mc-label="1"] { background: var(--acc-mid); color: #fff; }
+  .icon-ie { filter: grayscale(1) sepia(1) saturate(4) hue-rotate(calc(var(--scheme-hue, 270deg) - 40deg)); }
   .grid-item.selected:focus, .details-row.selected:focus {
     /* When a grid/row item is both selected and focused, the blue .selected
        background already provides clear visual feedback; suppress the
@@ -628,7 +631,6 @@
     width: 100%; height: 100%;
     overflow: visible;
     clip-path: inset(0 calc(100% - var(--vol-progress, 100%)) 0 0);
-    transition: clip-path .3s linear;
   }
   .vol-ember {
     position: absolute;
@@ -636,7 +638,6 @@
     width: 14px; height: var(--vol-ember-height, 24.72px);
     filter: drop-shadow(0 0 3px #ff643d);
     transform: translate(-50%, -50%);
-    transition: left .3s linear, height .3s linear;
   }
   .vol-ember svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .vol-smoke {
@@ -645,14 +646,14 @@
     bottom: calc(50% + var(--vol-smoke-lift, 9.36px));
     width: 30px; height: 40px;
     transform: translateX(-50%);
-    transition: left .3s linear, bottom .3s linear;
   }
   .vol-smoke svg { width: 100%; height: 100%; overflow: visible; }
-  .vol-smoke path { animation: vol-smoke-drift 3s ease-in-out infinite alternate; }
-  .vol-smoke path + path { animation-duration: 3.8s; animation-delay: -.8s; }
-  @keyframes vol-smoke-drift {
-    from { transform: translate(0, 0); opacity: .45; }
-    to { transform: translate(2px, -3px); opacity: .8; }
+  .vol-smoke path { stroke-dasharray: 24 16; opacity: .8; }
+  #vol-popup.open .vol-smoke path { animation: vol-smoke-rise 2.8s linear infinite; }
+  #vol-popup.open .vol-smoke path + path { animation-duration: 3.6s; animation-delay: -.8s; }
+  @keyframes vol-smoke-rise {
+    from { stroke-dashoffset: 0; }
+    to { stroke-dashoffset: -40; }
   }
   #vol-ashes {
     position: fixed; inset: 0; overflow: hidden;
@@ -665,8 +666,7 @@
     background: linear-gradient(135deg, #c0c8e1 0 45%, #7986ab 45% 100%);
   }
   @media (prefers-reduced-motion: reduce) {
-    .vol-joint, .vol-ember, .vol-smoke { transition: none; }
-    .vol-smoke path { animation: none; }
+    #vol-popup.open .vol-smoke path { animation: none; stroke-dasharray: none; }
   }
   #vol-slider {
     position: absolute; left: 32px; top: 0;
@@ -2510,7 +2510,7 @@ function openBrowserWindow(landingUrlOverride) {
   makeDraggable(win, titlebar);
 
   openWindows[id] = { el: win, minimized: false, titlebarEl: titlebar };
-  addTaskbarEntry(id, 'enternet ixplorer', imgIcon(IE_SHORTCUT_ICON, 14));
+  addTaskbarEntry(id, 'enternet ixplorer', imgIcon(IE_SHORTCUT_ICON, 14, 'icon-ie'));
   bringToFront(id);
 
   // Render the page inside the iframe at a full "real desktop" size, then
@@ -4493,6 +4493,7 @@ function applyScheme(hex) {
   root.style.setProperty('--acc-mid',   mid);
   root.style.setProperty('--acc-card1', card1);
   root.style.setProperty('--acc-card2', card2);
+  root.style.setProperty('--scheme-hue', h + 'deg');
   localStorage.setItem('site-scheme-hex', hex);
 }
 // Restore saved scheme on load
@@ -7750,14 +7751,7 @@ function openMyComputerWindow() {
 
   function clearSelectedItems() {
     filePane.querySelectorAll('.mc-sel').forEach(el => {
-      el.classList.remove('mc-sel');
-      el.style.background = '';
-      el.style.color = '';
-      const label = el.querySelector('[data-mc-label="1"]');
-      if (label) {
-        label.style.background = '';
-        label.style.color = '#000';
-      }
+      el.classList.remove('mc-sel', 'selected');
     });
   }
 
@@ -7776,7 +7770,7 @@ function openMyComputerWindow() {
 
       const label = document.createElement('div');
       label.dataset.mcLabel = '1';
-      label.style.cssText = 'font-family:inherit;font-size:11px;text-align:center;word-break:break-word;max-width:103px;margin-top:3px;line-height:1.2;color:#000;';
+      label.style.cssText = 'font-family:inherit;font-size:11px;text-align:center;word-break:break-word;max-width:103px;margin-top:3px;line-height:1.2;';
       label.textContent = entry.name;
 
       el.appendChild(iconWrap);
@@ -7785,9 +7779,6 @@ function openMyComputerWindow() {
       el.addEventListener('mousedown', () => {
         clearSelectedItems();
         el.classList.add('mc-sel');
-        el.style.background = '#000080';
-        label.style.background = '#000080';
-        label.style.color = '#fff';
       });
 
       if (entry.type === 'dir') el.addEventListener('dblclick', () => navigateTo(entry.path));
@@ -7798,9 +7789,6 @@ function openMyComputerWindow() {
         e.stopPropagation();
         clearSelectedItems();
         el.classList.add('mc-sel');
-        el.style.background = '#000080';
-        label.style.background = '#000080';
-        label.style.color = '#fff';
         showContextMenu(e.clientX, e.clientY, buildMcItemContextMenu(entry));
       });
 
@@ -8798,17 +8786,12 @@ async function openMediaPlayerWindow(trackId) {
   }
 
   if (!openWindows[id]) {
-    const mpWidth = 380, mpHeight = 630;
     const win = document.createElement('div');
     win.className = 'face-window';
     win.style.setProperty('--face-skin', 'url("' + FACE_SKIN_IMG + '")');
-    const mpBaseLeft = window.innerWidth * 0.95 - mpWidth + mpWidth * 0.10;
-    let mpBaseTop = window.innerHeight * 0.80 - mpHeight + mpHeight * 0.25;
-    // On the nested "page within the page" (this site loaded inside its
-    // own in-site browser), start the player 30% higher up.
-    if (IS_NESTED_PAGE) mpBaseTop *= 0.7;
-    win.style.left = Math.max(0, Math.min(window.innerWidth - mpWidth, mpBaseLeft)) + 'px';
-    win.style.top = Math.max(0, Math.min(window.innerHeight - mpHeight, mpBaseTop)) + 'px';
+    const position = mediaPlayerDefaultPosition();
+    win.style.left = position.left + 'px';
+    win.style.top = position.top + 'px';
 
     win.innerHTML = `
       <img class="face-head-img" src="${FACE_SKIN_IMG}" alt="Media player face" draggable="false">
@@ -9024,13 +9007,20 @@ function clampValue(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
 
-function desktopMediaPlayerExclusionRect() {
+function mediaPlayerDefaultPosition() {
   const mpWidth = 380, mpHeight = 630;
   const mpBaseLeft = window.innerWidth * 0.95 - mpWidth + mpWidth * 0.10;
   let mpBaseTop = window.innerHeight * 0.80 - mpHeight + mpHeight * 0.25;
   if (IS_NESTED_PAGE) mpBaseTop *= 0.7;
   const left = Math.max(0, Math.min(window.innerWidth - mpWidth, mpBaseLeft));
-  const top = Math.max(0, Math.min(window.innerHeight - mpHeight, mpBaseTop));
+  const mobile = window.matchMedia && window.matchMedia('(max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse)').matches;
+  const top = Math.max(0, Math.min(window.innerHeight - mpHeight, mpBaseTop) - (mobile ? 0 : 40));
+  return { left, top };
+}
+
+function desktopMediaPlayerExclusionRect() {
+  const mpWidth = 380, mpHeight = 630;
+  const { left, top } = mediaPlayerDefaultPosition();
   return {
     left: Math.max(0, left - 18),
     top: Math.max(0, top - 18),

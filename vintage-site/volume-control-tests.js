@@ -8,6 +8,16 @@ function section(start, end) {
   assert(first >= 0 && last > first, 'Missing volume control code');
   return html.slice(first, last);
 }
+for (const [start, end] of [
+  ['  .vol-joint {', '  .vol-ember {'],
+  ['  .vol-ember {', '  .vol-ember svg'],
+  ['  .vol-smoke {', '  .vol-smoke svg']
+]) {
+  assert.doesNotMatch(section(start, end), /transition\s*:/, 'The burn edge follows the slider without lag');
+}
+assert.match(html, /#vol-popup\.open \.vol-smoke path \{ animation: vol-smoke-rise/);
+assert.match(html, /@keyframes vol-smoke-rise\s*\{[\s\S]*?stroke-dashoffset:\s*-40/);
+assert.match(html, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*#vol-popup\.open \.vol-smoke path \{ animation: none/);
 function element() {
   const listeners = {}, attributes = {}, classes = new Set(), styles = {};
   return {

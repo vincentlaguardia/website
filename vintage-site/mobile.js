@@ -31,47 +31,94 @@
   window.addEventListener('resize', scalePlayer);
   scalePlayer();
 
-  function scatterDesktopIcons() {
+  let mobileLayoutReady = false;
+  function scatterDesktopIcons(sort = false) {
     const desktop = document.getElementById('desktop-icons');
     if (!mobile.matches || !desktop || !desktop.clientWidth) return;
     const columns = Math.max(1, Math.floor((desktop.clientWidth - 16) / 110));
     const columnWidth = (desktop.clientWidth - 16) / columns;
     const bottoms = Array(columns).fill(44);
     const placed = [];
-    desktop.querySelectorAll('.desktop-icon-item').forEach(item => {
+    const items = Array.from(desktop.querySelectorAll('.desktop-icon-item'));
+    if (!items.length) return;
+    if (sort === true) {
+      items.sort((a, b) => parseFloat(a.style.left) - parseFloat(b.style.left) ||
+        parseFloat(a.style.top) - parseFloat(b.style.top));
+      items.forEach(item => localStorage.removeItem(positionKey(item)));
+    }
+    const pending = [];
+    const maxLeft = Math.max(0, desktop.clientWidth - 100);
+    const reserve = (item, left, top) => {
+      item.style.setProperty('--mobile-icon-left', left + 'px');
+      item.style.setProperty('--mobile-icon-top', top + 'px');
+      placed.push({ left, right: left + item.offsetWidth, top, bottom: top + item.offsetHeight });
+      localStorage.setItem(positionKey(item), JSON.stringify({ x: left / Math.max(1, maxLeft), top }));
+    };
+    items.forEach(item => {
+      const saved = JSON.parse(localStorage.getItem(positionKey(item)) || 'null');
+      if (saved) {
+        reserve(item, Math.max(8, Math.min(maxLeft, saved.x * maxLeft)), Math.max(44, saved.top));
+      } else {
+        pending.push(item);
+      }
+    });
+    const initialLayout = !mobileLayoutReady || sort === true;
+    if (!initialLayout) {
+      pending.sort((a, b) => Number(b.dataset.itemId === 'mycomputershortcut') - Number(a.dataset.itemId === 'mycomputershortcut'));
+    }
+    pending.forEach(item => {
       const seed = item.dataset.itemId || item.id;
       let hash = 2166136261;
       for (const char of seed) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
       const column = bottoms.indexOf(Math.min(...bottoms));
-      const left = 8 + column * columnWidth + (hash % 100) / 100 * (columnWidth - 92);
-      const top = bottoms[column] + (hash >>> 8) % 29;
-      const saved = JSON.parse(localStorage.getItem(positionKey(item)) || 'null');
-      const maxLeft = Math.max(0, desktop.clientWidth - 100);
-      const finalLeft = saved ? Math.max(8, Math.min(maxLeft, saved.x * maxLeft)) : left;
-      let finalTop = saved ? Math.max(44, saved.top) : top;
-      // Never stack on an earlier icon: push down below whatever it overlaps.
       const width = item.offsetWidth, height = item.offsetHeight;
-      let hit;
-      while ((hit = placed.find(r => finalLeft < r.right && finalLeft + width > r.left &&
-                                     finalTop < r.bottom && finalTop + height > r.top))) {
-        finalTop = hit.bottom + 8;
+      const fits = (left, top, gap) => !placed.some(r =>
+        left < r.right + gap && left + width + gap > r.left &&
+        top < r.bottom + gap && top + height + gap > r.top);
+      let pos = null;
+      if (initialLayout) {
+        const left = 8 + column * columnWidth + (hash % 100) / 100 * (columnWidth - 92);
+        let top = bottoms[column] + (hash >>> 8) % 29;
+        while (!fits(left, top, 8)) top += 8;
+        pos = { left, top };
+        bottoms[column] = top + height + 20;
+      } else {
+        [8, 0].some(gap => {
+          const xs = [8, ...placed.map(r => r.right + gap)];
+          const ys = [44, ...placed.map(r => r.bottom + gap)];
+          for (const top of ys) for (const left of xs) {
+            if (left + width <= desktop.clientWidth - 8 && top + height <= desktop.clientHeight &&
+                fits(left, top, gap)) {
+              pos = { left, top };
+              return true;
+            }
+          }
+          return false;
+        });
       }
-      placed.push({ left: finalLeft, right: finalLeft + width, top: finalTop, bottom: finalTop + height });
-      item.style.setProperty('--mobile-icon-left', finalLeft + 'px');
-      item.style.setProperty('--mobile-icon-top', finalTop + 'px');
-      bottoms[column] = Math.max(top, finalTop) + height + 20;
+      if (!pos) {
+        const anchor = items.find(el => el.dataset.itemId === 'mycomputershortcut') ||
+          items.find(el => el.id === 'trash-can-icon');
+        pos = anchor && anchor !== item
+          ? { left: parseFloat(anchor.style.getPropertyValue('--mobile-icon-left')) || 8,
+              top: parseFloat(anchor.style.getPropertyValue('--mobile-icon-top')) || 44 }
+          : { left: 8, top: 44 };
+      }
+      reserve(item, pos.left, pos.top);
     });
+    mobileLayoutReady = true;
     updateDesktopHeight();
   }
 
   const desktop = document.getElementById('desktop-icons');
   if (desktop) {
-    new MutationObserver(scatterDesktopIcons).observe(desktop, { childList: true });
-    new ResizeObserver(scatterDesktopIcons).observe(desktop);
-    document.fonts.ready.then(scatterDesktopIcons);
+    new MutationObserver(() => scatterDesktopIcons()).observe(desktop, { childList: true });
+    new ResizeObserver(() => scatterDesktopIcons()).observe(desktop);
+    document.fonts.ready.then(() => scatterDesktopIcons());
     // Thumbnails change icon heights once they load.
-    desktop.addEventListener('load', scatterDesktopIcons, true);
-    mobile.addEventListener('change', scatterDesktopIcons);
+    desktop.addEventListener('load', () => scatterDesktopIcons(), true);
+    mobile.addEventListener('change', () => scatterDesktopIcons());
+    window.addEventListener('desktop-icons-sorted', () => scatterDesktopIcons(true));
     scatterDesktopIcons();
   }
 

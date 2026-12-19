@@ -1743,14 +1743,10 @@ document.addEventListener('keydown', e => {
   performUndo();
 });
 
-// Snapshot the current DOM position of every desktop icon that doesn't already
-// have a manually-saved position into localStorage.  Call this before any
-// operation that removes or adds an icon from the desktop so that the remaining
-// icons don't jump around when buildDesktopIcons() recomputes default slots.
+// Preserve existing positions before rebuilding the desktop.
 function snapshotDesktopPositions() {
-  document.querySelectorAll('#desktop-icons .desktop-icon-item[data-item-id]').forEach(el => {
-    const itemId = el.dataset.itemId;
-    const key = 'desktop-icon-pos-' + itemId;
+  document.querySelectorAll('#desktop-icons .desktop-icon-item').forEach(el => {
+    const key = 'desktop-icon-pos-' + (el.id === 'trash-can-icon' ? 'trash' : el.dataset.itemId);
     if (!localStorage.getItem(key)) {
       const left = parseFloat(el.style.left) || 0;
       const top = parseFloat(el.style.top) || 0;
@@ -8984,11 +8980,11 @@ function desktopRectForPos(pos, item) {
   };
 }
 
-function canPlaceDesktopPos(pos, item, occupied, exclusionRect) {
+function canPlaceDesktopPos(pos, item, occupied, exclusionRect, gap = 8) {
   const rect = desktopRectForPos(pos, item);
   if (exclusionRect && rectsOverlap(rect, exclusionRect, 0)) return false;
   for (let i = 0; i < occupied.length; i++) {
-    if (rectsOverlap(rect, occupied[i], 8)) return false;
+    if (rectsOverlap(rect, occupied[i], gap)) return false;
   }
   return true;
 }
@@ -9461,38 +9457,54 @@ function cleanUpDesktopBySort(sortBy) {
     });
   }
   buildDesktopIcons();
+  window.dispatchEvent(new Event('desktop-icons-sorted'));
 }
 
-// Moves any desktop icon that overlaps an earlier one (e.g. from stale saved positions) to the nearest free spot.
-function resolveDesktopIconOverlaps(wrap) {
+// Place only icons without saved positions; existing overlaps may be intentional.
+function placeNewDesktopIcons(wrap) {
   const exclusion = desktopMediaPlayerExclusionRect();
   const placed = [];
   const metaFor = el => (el.id === 'trash-can-icon' ? { trash: true } : items[el.dataset.itemId]);
-  Array.from(wrap.querySelectorAll('.desktop-icon-item')).forEach(el => {
+  const keyFor = el => 'desktop-icon-pos-' + (el.id === 'trash-can-icon' ? 'trash' : el.dataset.itemId);
+  const icons = Array.from(wrap.querySelectorAll('.desktop-icon-item'));
+  const pending = [];
+  icons.forEach(el => {
     const item = metaFor(el);
     if (!item) return;
     const pos = { left: parseFloat(el.style.left) || 0, top: parseFloat(el.style.top) || 0 };
-    if (canPlaceDesktopPos(pos, item, placed, null)) { reserveDesktopPos(pos, item, placed); return; }
+    if (localStorage.getItem(keyFor(el))) reserveDesktopPos(pos, item, placed);
+    else pending.push({ el, item, pos });
+  });
+  // Ensure the overflow anchor is placed before other new icons.
+  pending.sort((a, b) => Number(b.el.dataset.itemId === 'mycomputershortcut') - Number(a.el.dataset.itemId === 'mycomputershortcut'));
+  pending.forEach(({ el, item, pos }) => {
     const b = desktopIconPlacementBounds(item);
-    const stepX = b.width + 12, stepY = b.height + 12;
     let best = null;
-    [exclusion, null].some(excl => {
-      for (let top = b.minTop; top <= b.maxTop; top += stepY) {
-        for (let left = b.minLeft; left <= b.maxLeft; left += stepX) {
-          const cand = { left: Math.round(left), top: Math.round(top) };
-          if (!canPlaceDesktopPos(cand, item, placed, excl)) continue;
-          const d = Math.hypot(cand.left - pos.left, cand.top - pos.top);
-          if (!best || d < best.d) best = { pos: cand, d };
+    [[exclusion, 8], [null, 8], [exclusion, 0], [null, 0]].some(([excl, gap]) => {
+      if (canPlaceDesktopPos(pos, item, placed, excl, gap)) { best = pos; return true; }
+      const xs = [b.minLeft, ...placed.map(rect => rect.right + gap)];
+      const ys = [b.minTop, ...placed.map(rect => rect.bottom + gap)];
+      for (const top of ys) {
+        for (const left of xs) {
+          if (left > b.maxLeft || top > b.maxTop) continue;
+          const cand = { left, top };
+          if (!canPlaceDesktopPos(cand, item, placed, excl, gap)) continue;
+          best = cand;
+          return true;
         }
       }
-      return !!best;
+      return false;
     });
-    if (!best) { reserveDesktopPos(pos, item, placed); return; }
-    el.style.left = best.pos.left + 'px';
-    el.style.top = best.pos.top + 'px';
-    const key = el.id === 'trash-can-icon' ? 'desktop-icon-pos-trash' : 'desktop-icon-pos-' + el.dataset.itemId;
-    localStorage.setItem(key, JSON.stringify(best.pos));
-    reserveDesktopPos(best.pos, item, placed);
+    if (!best) {
+      const anchor = wrap.querySelector('[data-item-id="mycomputershortcut"]') || wrap.querySelector('#trash-can-icon');
+      best = anchor && anchor !== el
+        ? { left: parseFloat(anchor.style.left) || 0, top: parseFloat(anchor.style.top) || 0 }
+        : { left: b.minLeft, top: b.minTop };
+    }
+    el.style.left = best.left + 'px';
+    el.style.top = best.top + 'px';
+    localStorage.setItem(keyFor(el), JSON.stringify(best));
+    reserveDesktopPos(best, item, placed);
   });
 }
 
@@ -9544,14 +9556,7 @@ function buildDesktopIcons() {
     el.innerHTML = getIcon(item, getDesktopIconSize(item)) + '<div class="label"></div>';
     const desktopLabel = el.querySelector('.label');
     if (desktopLabel) desktopLabel.textContent = getItemDisplayName(itemId, item);
-    let savedPos = JSON.parse(localStorage.getItem('desktop-icon-pos-' + itemId) || 'null');
-    if (itemId === INTERFACE_DESKTOP_SHORTCUT_ID && savedPos) {
-      const bounds = desktopIconPlacementBounds(item);
-      savedPos = {
-        left: clampValue(savedPos.left, bounds.minLeft, bounds.maxLeft),
-        top: clampValue(savedPos.top, bounds.minTop, bounds.maxTop)
-      };
-    }
+    const savedPos = JSON.parse(localStorage.getItem('desktop-icon-pos-' + itemId) || 'null');
     const defaultPos = defaultLayout.byId[itemId] || desktopDefaultPosition(itemId, item, index + 1);
     el.style.left = (savedPos ? savedPos.left : defaultPos.left) + 'px';
     el.style.top = (savedPos ? savedPos.top : defaultPos.top) + 'px';
@@ -9563,7 +9568,7 @@ function buildDesktopIcons() {
     });
     wrap.appendChild(el);
   });
-  resolveDesktopIconOverlaps(wrap);
+  placeNewDesktopIcons(wrap);
 
   // right-click on blank desktop space -> view/arrange options only (read-only mode)
   if (!wrap.dataset.newFolderBound) {

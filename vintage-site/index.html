@@ -17,13 +17,14 @@
     --acc-mid:   #694785;
     --acc-card1: #553172;
     --acc-card2: #643c86;
+    --ui-font-size: 12px;
   }
 
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0; height: 100%; width: 100%;
     font-family: var(--site-font-family, Tahoma, "MS Sans Serif", Geneva, sans-serif);
-    font-size: 12px;
+    font-size: var(--ui-font-size);
     overflow: hidden;
     -webkit-user-select: none; user-select: none;
   }
@@ -405,6 +406,21 @@
     .ctx-menu-item:hover { background: var(--acc-dark); color: #fff; }
   }
   .ctx-menu-item { -webkit-tap-highlight-color: transparent; }
+  .ctx-font-size { display: flex; align-items: center; gap: 8px; }
+  .ctx-font-size input { width: 100px; cursor: pointer; accent-color: var(--acc-mid); }
+  .ctx-font-size output { min-width: 3em; text-align: right; }
+  html[data-ui-font-size] :is(.title-text, .ctx-menu-item, .details-table, .win98-button,
+    #start-menu .menu-item, #programs-submenu .menu-item, .ie-address-input, #spotlight-input) {
+    font-size: var(--ui-font-size) !important;
+  }
+  html[data-ui-font-size] :is(.desktop-icon-item .label, .grid-item .label, [data-mc-label="1"],
+    .win98-menubar, .win98-statusbar, .mc-toolbar-btn, .mc-toolbar-select, .mc-addr,
+    #start-btn, .taskbar-item, #clock, .ie-address-label, .ie-fav-item) {
+    font-size: calc(var(--ui-font-size) - 1px) !important;
+  }
+  html[data-ui-font-size] :is(.win98-titlebar, .win98-menubar, .mc-toolbar-btn, .mc-toolbar-select) {
+    height: auto; min-height: calc(var(--ui-font-size) + 6px);
+  }
 
   /* ---- details list view ---- */
   .details-table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -2630,13 +2646,36 @@ function shouldUseDesktopContextMenu(event) {
   return !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.matchMedia('(hover: none)').matches);
 }
 
+let uiFontSize = 12;
+
+function applyUIFontSize(value) {
+  const size = Number(value);
+  if (!Number.isFinite(size)) {
+    console.warn('Invalid UI font size');
+    return;
+  }
+  uiFontSize = Math.round(Math.max(10, Math.min(18, size)));
+  document.documentElement.style.setProperty('--ui-font-size', uiFontSize + 'px');
+  document.documentElement.toggleAttribute('data-ui-font-size', uiFontSize !== 12);
+  localStorage.setItem('site-ui-font-size', String(uiFontSize));
+}
+
+(function() {
+  const saved = localStorage.getItem('site-ui-font-size');
+  if (saved !== null) applyUIFontSize(saved);
+})();
+
 function buildFontContextMenuEntries() {
+  const sizeEntry = {
+    label: 'Font Size',
+    slider: { min: 10, max: 18, value: uiFontSize, onInput: applyUIFontSize }
+  };
   const fontManager = window.SiteFontManager;
-  if (!fontManager) return [{ label: 'Font controls unavailable' }];
+  if (!fontManager) return [sizeEntry, { label: 'Font controls unavailable' }];
   const fonts = fontManager.getAvailableFonts();
   const activeFile = fontManager.getActiveFile();
   const defaultFontStack = fontManager.DEFAULT_FONT_STACK || 'Tahoma, "MS Sans Serif", Geneva, sans-serif';
-  const entries = [{
+  const entries = [sizeEntry, {
     label: (!activeFile ? '\u2713 ' : '    ') + 'Default',
     fontFamily: defaultFontStack,
     onClick: () => fontManager.reset()
@@ -2670,7 +2709,27 @@ function buildMenuRows(entries, menuEl, isSubmenu) {
   entries.forEach(entry => {
     const row = document.createElement('div');
     row.className = 'ctx-menu-item';
-    if (entry.color) {
+    if (entry.slider) {
+      row.classList.add('ctx-font-size');
+      const label = document.createElement('label');
+      label.textContent = entry.label;
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = entry.slider.min;
+      slider.max = entry.slider.max;
+      slider.value = entry.slider.value;
+      slider.setAttribute('aria-label', entry.label);
+      const output = document.createElement('output');
+      output.textContent = slider.value + 'px';
+      slider.addEventListener('input', () => {
+        entry.slider.onInput(slider.value);
+        output.textContent = slider.value + 'px';
+      });
+      row.addEventListener('click', e => e.stopPropagation());
+      row.appendChild(label);
+      row.appendChild(slider);
+      row.appendChild(output);
+    } else if (entry.color) {
       const swatch = document.createElement('span');
       swatch.style.cssText = 'display:inline-block;width:12px;height:12px;background:' + entry.color + ';border:1px solid #666;margin-right:5px;vertical-align:middle;flex-shrink:0;';
       row.style.display = 'flex';
@@ -4515,83 +4574,6 @@ function applyScheme(hex) {
   const saved = localStorage.getItem('site-scheme-hex');
   applyScheme(saved || '#9868c0');
 })();
-
-function openSchemeWindow() {
-  const id = 'scheme';
-  if (openWindows[id]) {
-    if (openWindows[id].minimized) toggleMinimize(id);
-    else bringToFront(id);
-    return;
-  }
-  const win = document.createElement('div');
-  win.className = 'win98-window bevel-out scheme-window';
-  cascade = (cascade + 1) % 8;
-  win.style.left = (160 + cascade * 24) + 'px';
-  win.style.top  = (130 + cascade * 22) + 'px';
-  win.style.width = '236px';
-
-  const titlebar = document.createElement('div');
-  titlebar.className = 'win98-titlebar';
-  titlebar.innerHTML = `
-    <span class="title-text">Color Scheme</span>
-    <div class="win-buttons">
-      <div class="win-btn" data-action="min">_</div>
-      <div class="win-btn" data-action="max" role="button" tabindex="0" aria-label="Maximize"><span aria-hidden="true">&#9633;</span></div>
-      <div class="win-btn" data-action="close">&times;</div>
-    </div>
-  `;
-
-  const content = document.createElement('div');
-  content.className = 'win98-content';
-  content.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px;';
-
-  const label = document.createElement('div');
-  label.style.cssText = 'font-size:11px;align-self:flex-start;';
-  label.textContent = 'Select a color scheme:';
-  content.appendChild(label);
-
-  const grid = document.createElement('div');
-  grid.style.cssText = 'display:grid;grid-template-columns:repeat(7,24px);grid-auto-rows:24px;gap:3px;';
-
-  const savedHex = localStorage.getItem('site-scheme-hex') || '';
-  PAINT_PALETTE.forEach(color => {
-    const sw = document.createElement('div');
-    sw.style.cssText = 'width:24px;height:24px;cursor:pointer;outline:1px solid #808080;outline-offset:-1px;box-sizing:border-box;';
-    sw.style.backgroundColor = color;
-    if (color === savedHex) sw.style.outline = '2px solid #000';
-    sw.title = color;
-    sw.addEventListener('click', () => {
-      grid.querySelectorAll('div').forEach(s => s.style.outline = '1px solid #808080');
-      sw.style.outline = '2px solid #000';
-      applyScheme(color);
-    });
-    grid.appendChild(sw);
-  });
-  content.appendChild(grid);
-
-  const btnRow = document.createElement('div');
-  btnRow.style.cssText = 'display:flex;justify-content:flex-end;width:100%;margin-top:4px;';
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'win98-button';
-  closeBtn.textContent = 'Close';
-  closeBtn.addEventListener('click', () => closeWindow(id));
-  btnRow.appendChild(closeBtn);
-  content.appendChild(btnRow);
-
-  win.appendChild(titlebar);
-  win.appendChild(content);
-  document.getElementById('desktop').appendChild(win);
-
-  win.addEventListener('mousedown', () => bringToFront(id));
-  titlebar.querySelector('[data-action="close"]').addEventListener('click', () => closeWindow(id));
-  titlebar.querySelector('[data-action="min"]').addEventListener('click', () => toggleMinimize(id));
-  attachMaximizeHandlers(titlebar, id);
-  makeDraggable(win, titlebar);
-
-  openWindows[id] = { el: win, minimized: false, titlebarEl: titlebar };
-  addTaskbarEntry(id, 'Color Scheme', genericIcon(14));
-  bringToFront(id);
-}
 
 const PV_AUDIO_TIME_PRESETS = [
   { id: 'soft', label: 'Soft', smoothing: 0.985 },
@@ -9682,7 +9664,7 @@ function buildDesktopIcons() {
       menuEntries.push(
         { label: 'Fonts', subMenu: buildFontContextMenuEntries() },
         { label: 'Change Background', onClick: openBackgroundPickerWindow },
-        { label: 'Palette', onClick: openSchemeWindow }
+        { label: 'Palette', onClick: openMacroDiaryWindow }
       );
       menuEntries.push({ label: 'Color Diary', onClick: openMacroDiaryWindow });
       showContextMenu(e.clientX, e.clientY, menuEntries);
@@ -10139,6 +10121,14 @@ window.addEventListener('message', function(e) {
 
   if (e.data.type === 'static-close' && isFromStatic) {
     closeWindow('static');
+    return;
+  }
+  if (e.data.type === 'macro-diary-use' && isFromMacroDiary) {
+    if (typeof e.data.hex !== 'string' || !/^#[0-9a-f]{6}$/i.test(e.data.hex)) {
+      console.warn('Color Diary sent an invalid palette color');
+      return;
+    }
+    applyScheme(e.data.hex);
     return;
   }
   if (e.data.type === 'macro-diary-close' && isFromMacroDiary) {

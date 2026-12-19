@@ -51,6 +51,80 @@ assert.match(html, /<feColorMatrix type="saturate" values="0"\/>/);
 assert.match(html, /imgIcon\(IE_SHORTCUT_ICON, size, 'icon-ie'\)/);
 assert.match(html, /imgIcon\(IE_SHORTCUT_ICON, 14, 'icon-ie'\)/);
 assert.match(html, /\.mc-grid-item\.mc-sel[^}]*background:\s*var\(--acc-mid\)/);
+let diaryOpened = false;
+const paletteEntry = html.match(/\{ label: 'Palette', onClick: \w+ \}/);
+assert(paletteEntry, 'Desktop retains the Palette menu item');
+vm.runInNewContext('(' + paletteEntry[0] + ').onClick()', {
+  openMacroDiaryWindow() { diaryOpened = true; }
+});
+assert(diaryOpened, 'Right-click Palette opens Color Diary');
+assert.doesNotMatch(html, /function openSchemeWindow\(/, 'The old swatch window is removed');
+const pickCode = '(function() {' + section("  if (e.data.type === 'macro-diary-use'", "  if (e.data.type === 'macro-diary-close'") + '})()';
+const picked = [], warnings = [];
+const pickState = {
+  e: { data: { type: 'macro-diary-use', hex: '#226870' } },
+  isFromMacroDiary: true,
+  applyScheme: color => picked.push(color),
+  console: { warn: message => warnings.push(message) }
+};
+vm.runInNewContext(pickCode, pickState);
+assert.deepEqual(picked, ['#226870'], 'Picking a Color Diary swatch changes the desktop palette');
+pickState.e.data.hex = 'invalid';
+vm.runInNewContext(pickCode, pickState);
+assert.equal(picked.length, 1, 'Invalid diary colors are not applied');
+assert.equal(warnings.length, 1, 'Invalid diary colors are reported');
+pickState.e.data.hex = '#ff0000';
+pickState.isFromMacroDiary = false;
+vm.runInNewContext(pickCode, pickState);
+assert.equal(picked.length, 1, 'Untrusted frames cannot change the palette');
+
+const fontProperties = {}, fontAttributes = {}, savedSizes = [];
+function fontElement() {
+  return {
+    children: [], listeners: {}, style: {}, classList: { add() {} },
+    appendChild(child) { this.children.push(child); },
+    setAttribute() {},
+    addEventListener(type, handler) { this.listeners[type] = handler; }
+  };
+}
+const fontState = {
+  window: {},
+  document: {
+    documentElement: {
+      style: { setProperty: (key, value) => { fontProperties[key] = value; } },
+      toggleAttribute: (key, enabled) => { fontAttributes[key] = enabled; }
+    },
+    createElement: fontElement
+  },
+  localStorage: {
+    getItem: () => '16',
+    setItem: (key, value) => savedSizes.push([key, value])
+  },
+  console: { warn() {} }
+};
+vm.createContext(fontState);
+vm.runInContext(section('let uiFontSize = 12;', '\nfunction closeSubmenu('), fontState);
+assert.equal(fontProperties['--ui-font-size'], '16px', 'Saved font size is restored');
+const sizeEntry = fontState.buildFontContextMenuEntries()[0];
+assert.equal(sizeEntry.label, 'Font Size', 'Font Size is available under Fonts even without custom fonts');
+const menu = fontElement();
+vm.runInContext(section('function buildMenuRows(', '\nfunction showContextMenu('), fontState);
+fontState.buildMenuRows([sizeEntry], menu, true);
+const sizeSlider = menu.children[0].children[1];
+sizeSlider.value = '14';
+sizeSlider.listeners.input();
+assert.equal(fontProperties['--ui-font-size'], '14px', 'Slider changes UI font size live');
+assert.equal(menu.children[0].children[2].textContent, '14px', 'Slider shows the selected size');
+assert.deepEqual(savedSizes.at(-1), ['site-ui-font-size', '14'], 'Selected size persists');
+let menuClickStopped = false;
+menu.children[0].listeners.click({ stopPropagation() { menuClickStopped = true; } });
+assert(menuClickStopped, 'Using the slider keeps the dropdown open');
+fontState.applyUIFontSize(12);
+assert.equal(fontAttributes['data-ui-font-size'], false, 'Default size restores the original UI sizing');
+fontState.applyUIFontSize(100);
+assert.equal(fontProperties['--ui-font-size'], '18px', 'Font size is bounded to avoid excessive UI growth');
+fontState.applyUIFontSize('invalid');
+assert.equal(fontProperties['--ui-font-size'], '18px', 'Invalid values do not change UI sizing');
 
 function element() {
   const classes = new Set();

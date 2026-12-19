@@ -63,9 +63,9 @@ for (const item of [
   { type: 'audio', name: singleName, file: 'audio/' + singleName },
   { type: 'audio', name: singleName, filePath: 'content/desktop/' + singleName }
 ]) {
-  assert.equal(decodeURIComponent(state.mpGetTrackArt(item)), 'content/desktop/uhoh8.jpg');
+  assert.equal(decodeURIComponent(state.mpGetTrackArt(item)), 'content/desktop/album art/uhoh8.jpg');
 }
-assert(fs.existsSync(path.join(__dirname, 'content/desktop/uhoh8.jpg')));
+assert(fs.existsSync(path.join(__dirname, 'content/desktop/album art/uhoh8.jpg')));
 check({ type: 'audio', name: 'monday.mp3', filePath: 'another album/monday.mp3' }, '');
 check({ type: 'audio', name: 'unknown.mp3' }, '');
 check({ type: 'picture', name: dexyTracks[0].name }, '');
@@ -89,8 +89,12 @@ assert(image.hidden && !classes.has('has-art'));
 
 const desktopManifest = JSON.parse(fs.readFileSync(path.join(__dirname, 'content/desktop/manifest.json')));
 assert(desktopManifest.some(entry => entry.type === 'folder' && entry.name === 'album art'));
+assert(!desktopManifest.some(entry => ['avril.jpeg', 'uhoh8.jpg'].includes(entry.name)), 'Removed images stay off the desktop');
+assert(!fs.existsSync(path.join(__dirname, 'content/desktop/avril.jpeg')));
+assert(!fs.existsSync(path.join(__dirname, 'content/desktop/uhoh8.jpg')));
 const artDir = path.join(__dirname, 'content/desktop/album art');
 const artManifest = JSON.parse(fs.readFileSync(path.join(artDir, 'manifest.json')));
+assert(artManifest.some(entry => entry.name === 'uhoh8.jpg'), 'Moved cover is visible in album art');
 const uploadedNames = fs.readdirSync(artDir).filter(name => !name.startsWith('.') && name !== 'manifest.json').sort();
 assert.deepEqual(artManifest.map(entry => entry.name).sort(), uploadedNames, 'Every upload is visible');
 for (const entry of artManifest) assert.equal(entry.size, fs.statSync(path.join(artDir, entry.name)).size);

@@ -68,6 +68,53 @@
       win.getComputedStyle(player.querySelector('.face-hit')).position === 'absolute');
     check('Mobile player fits above the taskbar', playerRect.left >= 0 && playerRect.right <= 390 &&
       playerRect.bottom <= doc.getElementById('taskbar').getBoundingClientRect().top + 1);
+    const artworkOverlay = player.querySelector('.face-smoothing-overlay');
+    await artworkOverlay.decode();
+    const artworkCanvas = doc.createElement('canvas');
+    artworkCanvas.width = artworkOverlay.naturalWidth;
+    artworkCanvas.height = artworkOverlay.naturalHeight;
+    const artworkContext = artworkCanvas.getContext('2d');
+    artworkContext.drawImage(artworkOverlay, 0, 0);
+    const artworkPixels = artworkContext.getImageData(0, 0, artworkCanvas.width, artworkCanvas.height).data;
+    const regions = [[89, 187, 279, 312], [199, 752, 241, 798], [509, 753, 563, 803], [282, 855, 446, 959]];
+    const regionCounts = regions.map(() => 0);
+    let outsidePixels = 0;
+    for (let y = 0; y < artworkCanvas.height; y++) {
+      for (let x = 0; x < artworkCanvas.width; x++) {
+        if (!artworkPixels[(y * artworkCanvas.width + x) * 4 + 3]) continue;
+        const region = regions.findIndex(([left, top, right, bottom]) =>
+          x >= left && x < right && y >= top && y < bottom);
+        if (region === -1) outsidePixels++;
+        else regionCounts[region]++;
+      }
+    }
+    check('Face smoothing is confined to the four requested areas', outsidePixels === 0 && regionCounts.every(Boolean));
+    const title = doc.getElementById('mp-now-playing');
+    const originalTitle = title.textContent;
+    title.textContent = 'A very long track title that must scroll back and forth across the entire player display';
+    win.eval('mpUpdateTitleScroll()');
+    const titleAnimation = title.getAnimations()[0];
+    let titleMoves = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (titleAnimation) {
+      const timing = titleAnimation.effect.getTiming();
+      titleAnimation.pause();
+      titleAnimation.currentTime = timing.delay;
+      const start = new win.DOMMatrix(win.getComputedStyle(title).transform).m41;
+      titleAnimation.currentTime = timing.delay + timing.duration;
+      const end = new win.DOMMatrix(win.getComputedStyle(title).transform).m41;
+      titleAnimation.currentTime = timing.delay + 2 * timing.duration;
+      const returned = new win.DOMMatrix(win.getComputedStyle(title).transform).m41;
+      titleMoves = timing.direction === 'alternate' && Math.abs(start) < 1 &&
+        Math.abs(end + parseFloat(title.style.getPropertyValue('--title-scroll-distance'))) < 1 && Math.abs(returned) < 1;
+    }
+    check('Long track titles scroll back and forth',
+      title.classList.contains('scrolling') && parseFloat(title.style.getPropertyValue('--title-scroll-distance')) > 0 && titleMoves);
+    title.textContent = 'Short title';
+    win.eval('mpUpdateTitleScroll()');
+    check('Short track titles remain still and left-aligned', !title.classList.contains('scrolling') &&
+      Math.abs(title.getBoundingClientRect().left - title.parentElement.getBoundingClientRect().left) < 1);
+    title.textContent = originalTitle;
+    win.eval('mpUpdateTitleScroll()');
     check('Player uses taskbar volume instead of a separate volume slider', !doc.getElementById('mp-volume'));
     const systemVolume = doc.getElementById('vol-slider');
     systemVolume.value = '35';
@@ -110,7 +157,16 @@
     check('Changing tracks resets progress', Number(seek.value) === 0);
     systemVolume.value = '100';
     systemVolume.dispatchEvent(new win.Event('input', { bubbles: true }));
-    win.eval("closeWindow('mediaplayer'); closeWindow('browser')");
+    const playerAudio = win.eval('mpAudio');
+    const originalPause = playerAudio.pause;
+    let pauseCalls = 0;
+    playerAudio.pause = function() { pauseCalls++; return originalPause.call(this); };
+    win.eval("toggleMinimize('mediaplayer'); toggleMinimize('mediaplayer')");
+    check('Minimizing the player does not stop audio', pauseCalls === 0);
+    doc.querySelector('.face-window [data-action="close"]').click();
+    check('Closing the player stops audio', pauseCalls === 1 && !doc.querySelector('.face-window'));
+    playerAudio.pause = originalPause;
+    win.eval("closeWindow('browser')");
     const icon = doc.querySelector('.desktop-icon-item');
     check('Mobile icons use scattered positions', win.getComputedStyle(icon).position === 'absolute' && !!icon.style.getPropertyValue('--mobile-icon-left'));
     const initialScatter = [...doc.querySelectorAll('.desktop-icon-item')].map(el => el.style.getPropertyValue('--mobile-icon-left') + ',' + el.style.getPropertyValue('--mobile-icon-top')).join(';');

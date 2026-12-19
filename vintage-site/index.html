@@ -63,7 +63,13 @@
   }
   #ban-box { background: #c0c0c0; width: min(320px, 92vw); }
   #ban-box p { margin: 0 0 8px 0; line-height: 1.4; text-transform: lowercase; }
-  #login-box .titlebar, #ban-box .titlebar {
+  #login-warning {
+    width: min(320px, 92vw); padding: 0 0 12px; border: 0; color: #000;
+  }
+  #login-warning::backdrop { background: rgba(0,0,0,.55); }
+  #login-warning-body { padding: 16px 14px 0; line-height: 1.4; }
+  #login-warning-body p { margin: 0; }
+  #login-box .titlebar, #ban-box .titlebar, #login-warning .titlebar {
     height: 20px;
     background: linear-gradient(90deg, var(--acc-dark), var(--acc-light) 90%);
     color: #fff; font-weight: bold; font-size: 12px;
@@ -89,7 +95,7 @@
   #login-hint-text {
     color: #000080; font-size: 11px; margin-top: 2px; font-style: italic;
   }
-  #login-buttons {
+  #login-buttons, .login-warning-buttons {
     display: flex; justify-content: center; gap: 8px; margin-top: 12px;
   }
   .win98-button {
@@ -1176,6 +1182,14 @@
     </div>
   </div>
 </div>
+
+<dialog id="login-warning" class="bevel-out" aria-labelledby="login-warning-title" aria-describedby="login-warning-message">
+  <div class="titlebar"><span id="login-warning-title">Warning</span></div>
+  <div id="login-warning-body">
+    <p id="login-warning-message">if you guess wrong again ur ip address will be banned 4 eternity</p>
+    <div class="login-warning-buttons"><button class="win98-button" id="login-warning-ok" type="button">OK</button></div>
+  </div>
+</dialog>
 
 <!-- ================= DESKTOP ================= -->
 <div id="desktop">
@@ -9878,7 +9892,9 @@ document.getElementById('menu-mycomputer').addEventListener('click', () => {
 /* ---------- login ---------- */
 let loginInProgress = false;
 const BAN_KEY = 'site-banned';
-// Only these answers grant access (Parker Posey, Carrie-Anne Moss); every other selection is a ban.
+const LOGIN_WARNING_KEY = 'site-login-warned';
+let loginWarningIssued = false;
+// Only these answers grant access; other selections count as incorrect guesses.
 const ALLOWED_GUESSES = [SITE_PASSWORD, 'Parker Posey'];
 // Static site: the ban is remembered in this browser (localStorage + cookie), not by IP address.
 function isBanned() {
@@ -9899,14 +9915,38 @@ function banUser() {
   document.cookie = BAN_KEY + '=1; max-age=315360000; path=/; SameSite=Lax';
   showBanPopup();
 }
+function hasLoginWarning() {
+  if (loginWarningIssued) return true;
+  try { if (localStorage.getItem(LOGIN_WARNING_KEY)) return true; } catch (e) {}
+  return document.cookie.split('; ').some(c => c.indexOf(LOGIN_WARNING_KEY + '=') === 0);
+}
+function setLoginWarning(warned) {
+  loginWarningIssued = warned;
+  try {
+    if (warned) localStorage.setItem(LOGIN_WARNING_KEY, '1');
+    else localStorage.removeItem(LOGIN_WARNING_KEY);
+  } catch (e) {}
+  document.cookie = LOGIN_WARNING_KEY + '=' + (warned ? '1; max-age=315360000' : '; max-age=0') + '; path=/; SameSite=Lax';
+}
 if (isBanned()) showBanPopup();
 async function tryLogin() {
   if (loginInProgress) return;
   if (isBanned()) { showBanPopup(); return; }
   const input = document.getElementById('password-input');
   const err = document.getElementById('login-error');
-  if (input.value && !ALLOWED_GUESSES.includes(input.value)) { banUser(); return; }
+  const warning = document.getElementById('login-warning');
+  if (warning.open) return;
+  if (input.value && !ALLOWED_GUESSES.includes(input.value)) {
+    if (hasLoginWarning()) banUser();
+    else {
+      setLoginWarning(true);
+      input.selectedIndex = 0;
+      warning.showModal();
+    }
+    return;
+  }
   if (ALLOWED_GUESSES.includes(input.value)) {
+    setLoginWarning(false);
     loginInProgress = true;
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('desktop').style.display = 'block';
@@ -9928,6 +9968,8 @@ async function tryLogin() {
     input.focus();
   }
 }
+document.getElementById('login-warning-ok').addEventListener('click', () => document.getElementById('login-warning').close());
+document.getElementById('login-warning').addEventListener('close', () => document.getElementById('password-input').focus());
 document.getElementById('login-ok').addEventListener('click', tryLogin);
 document.getElementById('login-hint').addEventListener('click', () => {
   document.getElementById('login-hint-text').textContent = 'the greatest actor of all time';

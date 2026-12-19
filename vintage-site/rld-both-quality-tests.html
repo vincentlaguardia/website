@@ -89,18 +89,22 @@
     doc.getElementById('tab-combined').click();
     await settle();
     let c = await setZoom(90);
-    const normalError = c.find(item => item.source === 700)?.error;
-    check('Normal zoom retains a lightweight 700px Both preview',
-      c.some(item => item.source === 700 && item.size === Math.round(700 * 4 / 12.375)));
+    const draftError = c.find(item => item.source === 700)?.error;
+    const normalError = c.find(item => item.source === 1400)?.error;
+    check('Normal zoom starts lightweight and refines the label after interaction',
+      c.some(item => item.source === 700) &&
+      c.some(item => item.source === 1400 && item.size === Math.round(1400 * 4 / 12.375)));
+    check('Refined label retains more fine detail than the draft',
+      Number.isFinite(draftError) && Number.isFinite(normalError) && normalError < draftError * 0.9);
     c = await setZoom(200);
     check('Zooming renders the Both surface and label from more source detail',
       c.some(item => item.source >= 1400 && item.size >= 450));
     c = await setZoom(300);
     check('Maximum zoom uses the bounded 1600px surface rather than stretching the 700px preview',
       c.some(item => item.source === 1600 && item.size === Math.round(1600 * 4 / 12.375)));
-    check('Zoomed label preserves fine artwork more accurately (' + normalError?.toFixed(1) + ' to ' +
+    check('Zoomed label preserves fine artwork more accurately (' + draftError?.toFixed(1) + ' to ' +
       c.find(item => item.source === 1600)?.error.toFixed(1) + ')',
-      c.some(item => item.source === 1600 && item.error < normalError * 0.9));
+      c.some(item => item.source === 1600 && item.error < draftError * 0.9));
     check('Ordinary image resampling remains smooth', c.every(item => item.smoothing));
     doc.getElementById('slide-slider').value = 100;
     doc.getElementById('slide-slider').dispatchEvent(new win.Event('input', { bubbles:true }));
@@ -108,8 +112,8 @@
     check('Zoomed Both mode still renders when the record slides out',
       doc.getElementById('preview-canvas').width > 0 && doc.getElementById('tab-combined').classList.contains('active'));
     c = await setZoom(90);
-    check('Zooming back out restores the lightweight preview',
-      c.some(item => item.source === 700));
+    check('Zooming back out restores the refined normal preview',
+      c.some(item => item.source === 700) && c.some(item => item.source === 1400));
     proto.drawImage = drawImage;
   } catch(err){
     check(err.stack || err.message, false);

@@ -23,9 +23,7 @@ vm.runInContext(section('function _hexToHsl(', '\n// Restore saved scheme on loa
 state.applyScheme('#ff0000');
 const red = { ...properties };
 const redChannels = { ...channels };
-assert.equal(red['--rld-label-color'], '#ff0000', 'RLD label uses the selected color');
 state.applyScheme('#00ff00');
-assert.equal(properties['--rld-label-color'], '#00ff00', 'RLD label updates when the palette changes');
 assert.notEqual(properties['--acc-mid'], red['--acc-mid'], 'Selection color follows the palette');
 assert.deepEqual(['r', 'g', 'b'].map(c => redChannels['ie-palette-' + c][0]), [1, 0, 0]);
 assert.deepEqual(['r', 'g', 'b'].map(c => channels['ie-palette-' + c][0]), [0, 1, 0],
@@ -52,14 +50,12 @@ assert.match(html, /<filter id="ie-palette-tint" color-interpolation-filters="sR
 assert.match(html, /<feColorMatrix type="saturate" values="0"\/>/);
 assert.match(html, /imgIcon\(IE_SHORTCUT_ICON, size, 'icon-ie'\)/);
 assert.match(html, /imgIcon\(IE_SHORTCUT_ICON, 14, 'icon-ie'\)/);
-assert.match(html, /\.icon-rld\s*\{ background: radial-gradient\(circle closest-side, var\(--rld-label-color/);
-assert.match(html, /imgIcon\(RLD_SHORTCUT_ICON, size, 'icon-rld'\)/);
-assert.match(html, /imgIcon\(RLD_SHORTCUT_ICON, 14, 'icon-rld'\)/);
-const rldIcon = fs.readFileSync(__dirname + '/content/_assets/private/rld-icon.svg', 'utf8');
-assert.match(rldIcon, /<circle cx="48" cy="48" r="16" fill="black"\/>/);
-assert.match(rldIcon, /mask="url\(#label-cutout\)"/);
-assert.match(rldIcon, /<rect x="1" y="1" width="94" height="94"/, 'RLD icon has a square jacket');
-assert.doesNotMatch(rldIcon, /M39 41|M37 57/, 'RLD label has no decorative half rings');
+assert.match(html, /RLD_SHORTCUT_ICON = 'content\/_assets\/private\/rld-icon\.png'/);
+assert.match(html, /imgIcon\(RLD_SHORTCUT_ICON, size\)/);
+assert.match(html, /imgIcon\(RLD_SHORTCUT_ICON, 14\)/);
+const rldIcon = fs.readFileSync(__dirname + '/content/_assets/private/rld-icon.png');
+assert.deepEqual(rldIcon.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+assert.equal(rldIcon.readUInt32BE(16), rldIcon.readUInt32BE(20), 'RLD artwork stays square');
 assert.match(html, /\.mc-grid-item\.mc-sel[^}]*background:\s*var\(--acc-mid\)/);
 let diaryOpened = false;
 const paletteEntry = html.match(/\{ label: 'Palette', onClick: \w+ \}/);

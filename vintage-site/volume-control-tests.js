@@ -39,7 +39,7 @@ assert.match(popupCss, /calc\(100vw - 16px\)/, 'Joint still fits narrow mobile v
 const paper = section('        <svg class="vol-joint"', '        <span class="vol-ember"');
 assert.equal((paper.match(/M4 6 L196 6 Q200 6/g) || []).length, 2, 'Wrapper and clipping share a constant-girth cylinder');
 assert.doesNotMatch(paper, /L198 10 L200 17/, 'Tip no longer narrows into the cherry');
-assert.match(paper, /ellipse cx="196" cy="26" rx="4" ry="20"/, 'Full-girth tip has an oval opening');
+assert.doesNotMatch(paper, /<ellipse/, 'No exposed oval remains behind the cherry at full volume');
 assert.equal((paper.match(/M18 46 Q45 32 57 6 M74 46 Q101 32 113 6 M130 46 Q157 32 169 6/g) || []).length, 2,
   'Overlapping leaf seam spirals around the cylinder with a raised edge');
 const char = section('        <svg class="vol-char"', '        <svg class="vol-joint"');

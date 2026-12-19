@@ -5748,12 +5748,9 @@ function openWindow(id) {
 function openPaintWindow() {
   const id = 'paint';
   const PAINT_WINDOW_MIN_SIDE = 560;
-  const DEFAULT_PAINT_GRID_SIZE = 24;
-  const DEFAULT_PAINT_IMAGE_SOURCES = [
-    // Requested default "pam nude pixel" artwork variants; we try each.
-    'https://github.com/user-attachments/assets/f8da11ef-63bc-4d8f-9dec-0c9a21fd509a',
-    'https://github.com/user-attachments/assets/06941b9b-7348-4c97-abb5-5dd5ade88cd6'
-  ];
+  const DEFAULT_PAINT_GRID_SIZE = 128;
+  // To change Paint's default image, replace this file (any image format).
+  const DEFAULT_PAINT_IMAGE_SOURCES = ['content/_assets/paint-default.jpg'];
   if (openWindows[id]) {
     if (openWindows[id].minimized) toggleMinimize(id);
     else bringToFront(id);

@@ -9,6 +9,11 @@ assert.match(html, /ieshortcut:\s*\{ type: 'shortcut', name: 'enternet ixplorer'
 assert.match(html, /id="menu-browser">enternet ixplorer<\/div>/, 'Programs menu uses the new name');
 assert.match(html, /<span class="title-text">enternet ixplorer<\/span>/, 'Browser window uses the new name');
 assert.match(html, /label: 'enternet ixplorer',category: 'App'/, 'Search uses the new name');
+assert.match(html, /const ABOUT_ME_PATH = 'content\/desktop\/miscinfo\/aboutme\.txt';/, 'About Me uses the misc info file path');
+assert.match(html, /const ABOUT_ME_ID = 'sync__content_desktop_miscinfo_aboutme_txt';/, 'About Me shares its synced file ID');
+assert.match(html, /documents:\s*\{[^}]*children: \[ABOUT_ME_ID\]/, 'Documents references the shared About Me file');
+assert.match(html, /\[ABOUT_ME_ID\]: \{ type: 'text', name: 'aboutme\.txt', iconType: 'text', filePath: ABOUT_ME_PATH, file: toAssetUrl\(ABOUT_ME_PATH\)/,
+  'Documents uses the same file URL as the misc info entry');
 const browserIcon = vm.runInNewContext(html.match(/const IE_SHORTCUT_ICON = [\s\S]*?;\n/)[0] + '\nIE_SHORTCUT_ICON');
 assert.match(browserIcon, /^data:image\/png;base64,/);
 assert.deepEqual(Buffer.from(browserIcon.split(',')[1], 'base64').subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));

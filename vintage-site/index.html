@@ -1460,17 +1460,19 @@ function getDesktopIconSize() {
 const DEXY_ALBUM_NAME = 'd  e    x       y [tzr001]';
 const DEXY_ALBUM_PATH = 'content/desktop/Talazuri/albums/' + DEXY_ALBUM_NAME;
 const DEXY_ALBUM_ID = 'sync__content_desktop_talazuri_albums_d_e_x_y_tzr001';
+const ABOUT_ME_PATH = 'content/desktop/miscinfo/aboutme.txt';
+const ABOUT_ME_ID = 'sync__content_desktop_miscinfo_aboutme_txt';
 const items = {
   // Content-synced root folders are no longer hardcoded here; they are
   // populated at startup by loadDesktopRootsFromManifest() from content/desktop/manifest.json.
   desktop:      { type: 'folder', name: 'desktop',        iconType: 'folder',  children: ['mycomputershortcut', 'ieshortcut', 'paintshortcut', 'chromashortcut', 'echotrailshortcut', 'rldshortcut', DEXY_ALBUM_ID], modified: '2026-07-10' },
   [DEXY_ALBUM_ID]: { type: 'folder', name: DEXY_ALBUM_NAME, iconType: 'folder', syncFolder: DEXY_ALBUM_PATH, children: [], modified: '2026-12-19' },
 
-  documents:    { type: 'folder', name: 'Documents',      iconType: 'document', children: ['readme'], modified: '2026-05-14' },
+  documents:    { type: 'folder', name: 'Documents',      iconType: 'document', children: [ABOUT_ME_ID], modified: '2026-05-14' },
   catscans:     { type: 'folder', name: 'cat scans',      iconType: 'folder',   syncFolder: 'content/desktop/catscans', children: [], modified: '2026-07-08' },
   miscbooks:    { type: 'folder', name: 'misc books',     iconType: 'document', syncFolder: 'content/desktop/miscbooks', children: [], modified: '2026-07-08' },
   coolstuff:    { type: 'folder', name: 'cool stuff',     iconType: 'picture',  syncFolder: 'content/coolstuff', children: [], modified: '2026-07-08' },
-  readme:       { type: 'text',   name: 'ABOUTME.txt',     iconType: 'document', customIcon: 'notepad', text: 'vincent laguarda is real person from brooklyn new yourk\n\nContact: q7mxf4k2pazn6vtrcdj9hslbeyw3u5g8o0i2n4x@protonmail.com', modified: '2026-05-14' },
+  [ABOUT_ME_ID]: { type: 'text', name: 'aboutme.txt', iconType: 'text', filePath: ABOUT_ME_PATH, file: toAssetUrl(ABOUT_ME_PATH) },
 
   miscinfo:     { type: 'folder', name: 'misc info',       iconType: 'folder',   syncFolder: 'content/desktop/miscinfo', children: [], modified: '2026-07-08' },
   sync__content_desktop_miscinfo_techno_mode_white_paper_txt: { type: 'text', name: 'techno-mode-white-paper.txt', iconType: 'text', filePath: 'content/desktop/miscinfo/techno-mode-white-paper.txt', file: 'content/desktop/miscinfo/techno-mode-white-paper.txt', size: 6388, modified: '2026-07-11' },
@@ -6499,7 +6501,7 @@ function openNotepadWindow(initialText, initialFilename) {
     const trashedIds = new Set(trashItems.map(t => t.id));
     const entries = Object.entries(items).filter(([id, it]) => {
       if (trashedIds.has(id) || it.type !== 'text') return false;
-      return id === 'readme' || it.name === 'ABOUTME.txt';
+      return id === ABOUT_ME_ID || it.name === 'ABOUTME.txt';
     });
     if (!entries.length) return [{ label: '(no .txt files on site)', onClick: () => {} }];
     return entries.map(([iid, it]) => ({

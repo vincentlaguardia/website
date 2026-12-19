@@ -469,7 +469,7 @@
   .pv-audio-sel-label select:focus { outline: none; box-shadow: none; }
   .win98-menubar .pv-zoom-label { margin-left: auto; color: #333; }
   .picture-window { resize: both; overflow: hidden; }
-  .picture-window .win98-menubar { overflow-x: auto; }
+  .picture-window .win98-menubar { height: auto; min-height: 18px; overflow-x: auto; }
 
   /* ---- WMP XP-style audio preview ---- */
   .pv-audio-viewer { width:100%; height:100%; display:flex; flex-direction:column; background:#111110; font-family:var(--site-font-family, Tahoma, "MS Sans Serif", sans-serif); }
@@ -2649,7 +2649,7 @@ function shouldUseDesktopContextMenu(event) {
 
 let uiFontSize = 12;
 
-function applyUIFontSize(value) {
+function applyUIFontSize(value, skipPreviewRefresh) {
   const size = Number(value);
   if (!Number.isFinite(size)) {
     console.warn('Invalid UI font size');
@@ -2659,12 +2659,12 @@ function applyUIFontSize(value) {
   document.documentElement.style.setProperty('--ui-font-size', uiFontSize + 'px');
   document.documentElement.toggleAttribute('data-ui-font-size', uiFontSize !== 12);
   localStorage.setItem('site-ui-font-size', String(uiFontSize));
-  if (openWindows.picviewer) pvUpdateMinimumWidth(openWindows.picviewer.el);
+  if (!skipPreviewRefresh && openWindows.picviewer) pvUpdateMinimumWidth(openWindows.picviewer.el);
 }
 
 (function() {
   const saved = localStorage.getItem('site-ui-font-size');
-  if (saved !== null) applyUIFontSize(saved);
+  if (saved !== null) applyUIFontSize(saved, true);
 })();
 
 function buildFontContextMenuEntries() {
@@ -3065,7 +3065,9 @@ const BG_6CATS = 'data:image/webp;base64,UklGRrKDAABXRUJQVlA4IKaDAAAQPAKdASrtAqY
 
 function applyBackgroundChoice(choice) {
   const desktopEl = document.getElementById('desktop');
+  wallpaperApplyVersion++;
   desktopEl.style.backgroundImage = 'url(' + (choice === '6' ? BG_6CATS : BG_7CATS) + ')';
+  applyWallpaperFitStyle(desktopEl, 'fill');
   localStorage.setItem('site-bg-choice', choice);
 }
 
@@ -3079,6 +3081,7 @@ function applyBackgroundChoice(choice) {
 // Allowed image extensions for the backgrounds manifest.
 const WALLPAPER_IMG_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.bmp', '.svg']);
 
+let wallpaperApplyVersion = 0;
 // Default wallpaper shown when no custom wallpaper has been chosen.
 const DEFAULT_WALLPAPER_SRC = 'content/_backgrounds/trinityneo.jpg';
 const DEFAULT_WALLPAPER_FIT = 'tile';
@@ -3128,7 +3131,7 @@ function applyWallpaperFitStyle(desktopEl, fit) {
   if (fit === 'tile') {
     desktopEl.style.backgroundRepeat = 'repeat';
     desktopEl.style.backgroundPosition = '0 0';
-    // backgroundSize is set asynchronously in applyWallpaper once image dimensions are known
+    // backgroundSize is set in applyWallpaper once image dimensions are known
   } else if (fit === 'stretch') {
     desktopEl.style.backgroundSize = '100% 100%';
     desktopEl.style.backgroundRepeat = 'no-repeat';
@@ -3147,14 +3150,18 @@ function applyWallpaperFitStyle(desktopEl, fit) {
 // persist: when false, only updates the visual without touching localStorage.
 function applyWallpaper(src, fit, persist) {
   const desktopEl = document.getElementById('desktop');
+  const applyVersion = ++wallpaperApplyVersion;
   const resolvedFit = fit || (src ? localStorage.getItem('site-wallpaper-fit') || 'fill' : DEFAULT_WALLPAPER_FIT);
   applyWallpaperFitStyle(desktopEl, resolvedFit);
   const resolvedSrc = resolveWallpaperUrl(src);
   desktopEl.style.backgroundImage = 'url(' + resolvedSrc + ')';
-  if (resolvedFit === 'tile') {
+  if (resolvedFit === 'tile' && resolvedSrc === resolveWallpaperUrl(DEFAULT_WALLPAPER_SRC)) {
+    desktopEl.style.backgroundSize = '360px 234px';
+  } else if (resolvedFit === 'tile') {
     // Shrink the image to 10% of its natural size and tile it across the desktop
     const tmpImg = new Image();
     tmpImg.onload = function() {
+      if (applyVersion !== wallpaperApplyVersion) return;
       desktopEl.style.backgroundSize =
         Math.round(tmpImg.naturalWidth * 0.1) + 'px ' +
         Math.round(tmpImg.naturalHeight * 0.1) + 'px';
@@ -3231,6 +3238,7 @@ async function openBackgroundPickerWindow() {
   // Track what the user has previewed (not yet applied)
   let previewSrc = originalSrc;
   let previewFit = originalFit;
+  let fitChosen = false;
 
   const win = document.createElement('div');
   win.className = 'win98-window bevel-out';
@@ -3267,6 +3275,10 @@ async function openBackgroundPickerWindow() {
     if (thumb) {
       thumb.setAttribute('data-bg-thumb-selected', '1');
       thumb.style.outline = '2px solid #000080';
+    }
+    if (!originalSrc && !previewSrc && src && !fitChosen) {
+      previewFit = 'fill';
+      fitRow.querySelector('input[value="fill"]').checked = true;
     }
     previewSrc = src;
     applyWallpaper(previewSrc, previewFit, false);
@@ -3335,6 +3347,7 @@ async function openBackgroundPickerWindow() {
     radioLabel.textContent = lbl;
     radioLabel.style.cssText = 'cursor:pointer;user-select:none;';
     radio.addEventListener('change', () => {
+      fitChosen = true;
       previewFit = val;
       applyWallpaper(previewSrc, previewFit, false);
     });
@@ -3575,6 +3588,7 @@ function toggleMinimize(id) {
     });
   } else {
     bringToFront(id);
+    if (id === 'picviewer') pvUpdateMinimumWidth(w.el);
     // Resume only the media elements that were playing before minimize
     w.el.querySelectorAll('video, audio').forEach(m => {
       if (m.dataset.wasPlaying === 'true') {
@@ -4720,6 +4734,7 @@ function pvApplyPictureLayout() {
 }
 
 function pvUpdateMinimumWidth(win) {
+  if (win.style.display === 'none') return;
   const mobile = window.matchMedia && window.matchMedia('(max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse)').matches;
   if (mobile) {
     win.style.minWidth = '260px';
@@ -4727,19 +4742,30 @@ function pvUpdateMinimumWidth(win) {
   }
   const toolbar = win.querySelector('.win98-menubar');
   const group = win.querySelector('[data-pv-menu="picture"]');
-  if (!toolbar || !group || group.hidden) return;
+  if (!toolbar || !group || group.hidden) {
+    win.style.minWidth = '260px';
+    return;
+  }
   const toolbarStyle = getComputedStyle(toolbar);
   const winStyle = getComputedStyle(win);
   const padding = parseFloat(toolbarStyle.paddingLeft) + parseFloat(toolbarStyle.paddingRight);
   const borders = parseFloat(winStyle.borderLeftWidth) + parseFloat(winStyle.borderRightWidth);
   const minWidth = Math.min(window.innerWidth - 28, Math.max(320, Math.ceil(group.scrollWidth + padding + borders)));
   win.style.minWidth = minWidth + 'px';
-  if (parseFloat(win.style.width) < minWidth) win.style.width = minWidth + 'px';
+  if (parseFloat(win.style.width) < minWidth) {
+    win.style.width = minWidth + 'px';
+    const desktop = document.getElementById('desktop');
+    const desktopWidth = desktop ? desktop.clientWidth : window.innerWidth;
+    const left = parseFloat(win.style.left) || 0;
+    if (left + minWidth > desktopWidth) win.style.left = Math.max(0, desktopWidth - minWidth) + 'px';
+  }
 }
 
-window.addEventListener('sitefontchange', () => {
+function pvRefreshFontMeasurement() {
   if (openWindows.picviewer) pvUpdateMinimumWidth(openWindows.picviewer.el);
-});
+}
+window.addEventListener('sitefontchange', pvRefreshFontMeasurement);
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', pvRefreshFontMeasurement);
 
 function pvApplyQuickPreviewLayout(win, item) {
   if (!win || !item) return;

@@ -10,6 +10,7 @@ function section(start, end) {
 }
 const saved = new Map();
 const desktop = { style: {} };
+const pendingImages = [];
 const state = {
   URL, console,
   document: { getElementById: () => desktop },
@@ -21,11 +22,11 @@ const state = {
   },
   Image: class {
     constructor() { this.naturalWidth = 3600; this.naturalHeight = 2338; }
-    set src(value) { this.onload(); }
+    set src(value) { pendingImages.push(this); }
   }
 };
 vm.createContext(state);
-vm.runInContext(section('const DEFAULT_WALLPAPER_SRC', '\nasync function openBackgroundPickerWindow('), state);
+vm.runInContext(section('let wallpaperApplyVersion', '\nasync function openBackgroundPickerWindow('), state);
 state.initWallpaper();
 assert.equal(desktop.style.backgroundImage, 'url(content/_backgrounds/trinityneo.jpg)', 'Default image stays the same');
 assert.equal(desktop.style.backgroundRepeat, 'repeat', 'Fresh desktops use tiled wallpaper');
@@ -49,4 +50,45 @@ assert.equal(desktop.style.backgroundSize, 'cover', 'New custom images still def
 state.applyWallpaper('custom.jpg', 'tile');
 state.initWallpaper();
 assert.equal(desktop.style.backgroundRepeat, 'repeat', 'Intentional saved tiling is preserved');
+pendingImages.at(-1).onload();
+assert.equal(desktop.style.backgroundSize, '360px 234px', 'Custom tile size follows image dimensions');
+state.applyWallpaper('old.jpg', 'tile');
+const oldImage = pendingImages.at(-1);
+state.applyWallpaper(null);
+assert.equal(desktop.style.backgroundSize, '360px 234px', 'Reset immediately restores the default tile size');
+state.applyWallpaper('new.jpg', 'fill');
+oldImage.onload();
+assert.equal(desktop.style.backgroundSize, 'cover', 'Stale image loads cannot override a newer fit');
+state.applyWallpaper('old.jpg', 'tile');
+const settingsImage = pendingImages.at(-1);
+state.BG_6CATS = 'six';
+state.BG_7CATS = 'seven';
+vm.runInContext(section('function applyBackgroundChoice(', '\n(function initBackgroundChoice()'), state);
+state.applyBackgroundChoice('6');
+settingsImage.onload();
+assert.equal(desktop.style.backgroundImage, 'url(six)');
+assert.equal(desktop.style.backgroundSize, 'cover', 'Settings wallpapers use fill and reject stale tile loads');
+assert.equal(desktop.style.backgroundRepeat, 'no-repeat');
+
+const pickerState = {
+  originalSrc: null, previewSrc: null, previewFit: 'tile', fitChosen: false,
+  clearSelectedThumbs() {}, applyWallpaper: (...args) => { pickerState.applied = args; },
+  fitRow: { querySelector: () => pickerState.fillRadio }, fillRadio: { checked: false }
+};
+vm.createContext(pickerState);
+vm.runInContext(section('  function selectWallpaperChoice(', '\n  function buildChoiceThumb('), pickerState);
+pickerState.selectWallpaperChoice(null, 'first.jpg');
+assert.deepEqual(pickerState.applied, ['first.jpg', 'fill', false], 'First custom selection defaults to fill');
+assert(pickerState.fillRadio.checked, 'Fill radio reflects the automatic fit');
+pickerState.previewSrc = null;
+pickerState.previewFit = 'tile';
+pickerState.fitChosen = true;
+pickerState.selectWallpaperChoice(null, 'first.jpg');
+assert.equal(pickerState.applied[1], 'tile', 'Explicit fit choices are preserved');
+pickerState.originalSrc = 'saved.jpg';
+pickerState.previewSrc = 'saved.jpg';
+pickerState.previewFit = 'stretch';
+pickerState.fitChosen = false;
+pickerState.selectWallpaperChoice(null, 'other.jpg');
+assert.equal(pickerState.applied[1], 'stretch', 'Saved custom fits remain selected');
 console.log('Default tiled wallpaper, reset, picker state, and custom preferences passed.');

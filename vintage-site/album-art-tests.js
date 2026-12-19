@@ -125,6 +125,7 @@ const content = { clientWidth: 512, clientHeight: 390, querySelector: () => medi
 const win = { style: { width: '520px', height: '460px' }, querySelector: () => content };
 let desktopWidth = 1280, desktopHeight = 800;
 state.document.getElementById = id => id === 'desktop' ? {
+  clientWidth: desktopWidth,
   getBoundingClientRect: () => ({ width: desktopWidth, height: desktopHeight })
 } : id === 'taskbar' ? { offsetHeight: 40 } : null;
 vm.runInContext(extract('function pvApplyQuickPreviewLayout(', '\nfunction pvSyncViewOptions('), state);
@@ -162,6 +163,20 @@ pictureGroup.scrollWidth = 850;
 state.pvUpdateMinimumWidth(win);
 assert.equal(win.style.minWidth, '866px', 'Minimum adapts to larger UI fonts');
 assert(parseFloat(win.style.width) >= 866);
+win.style.left = '700px';
+win.style.width = '636px';
+state.pvUpdateMinimumWidth(win);
+assert.equal(win.style.left, '414px', 'A growing preview stays inside the desktop');
+win.style.display = 'none';
+pictureGroup.scrollWidth = 0;
+state.pvUpdateMinimumWidth(win);
+assert.equal(win.style.minWidth, '866px', 'Minimized previews retain their measured width');
+win.style.display = 'flex';
+pictureGroup.scrollWidth = 850;
+pictureGroup.hidden = true;
+state.pvUpdateMinimumWidth(win);
+assert.equal(win.style.minWidth, '260px', 'Audio and video previews restore the smaller minimum');
+pictureGroup.hidden = false;
 state.window.innerWidth = 800;
 state.pvUpdateMinimumWidth(win);
 assert.equal(win.style.minWidth, '772px', 'Minimum remains within the desktop viewport');
@@ -170,4 +185,10 @@ state.pvUpdateMinimumWidth(win);
 assert.equal(win.style.minWidth, '260px', 'Mobile retains its responsive minimum');
 assert.match(html, /\.pv-view-option \{[^}]*white-space: nowrap; flex-shrink: 0;/,
   'Toolbar labels neither wrap nor shrink');
+assert.match(html, /\.picture-window \.win98-menubar \{[^}]*height: auto;[^}]*overflow-x: auto;/,
+  'The toolbar can grow to accommodate a scrollbar');
+assert.match(html, /if \(id === 'picviewer'\) pvUpdateMinimumWidth\(w\.el\)/,
+  'Restoring a preview remeasures the toolbar');
+assert.match(html, /document\.fonts\.addEventListener\('loadingdone', pvRefreshFontMeasurement\)/,
+  'Completed font loads trigger another measurement');
 console.log('Portrait quick previews keep a single toolbar row at the selected UI font size.');

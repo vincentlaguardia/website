@@ -89,7 +89,6 @@ function fontElement() {
 }
 const fontState = {
   window: {},
-  openWindows: {},
   document: {
     documentElement: {
       style: { setProperty: (key, value) => { fontProperties[key] = value; } },
@@ -104,7 +103,7 @@ const fontState = {
   console: { warn() {} }
 };
 vm.createContext(fontState);
-vm.runInContext(section('let uiFontSize = 12;', '\nfunction closeSubmenu('), fontState);
+vm.runInContext(section('let uiFontSize = 12;', '\nfunction closeSubmenu(') + '\nconst openWindows = {};', fontState);
 assert.equal(fontProperties['--ui-font-size'], '16px', 'Saved font size is restored');
 const sizeEntry = fontState.buildFontContextMenuEntries()[0];
 assert.equal(sizeEntry.label, 'Font Size', 'Font Size is available under Fonts even without custom fonts');

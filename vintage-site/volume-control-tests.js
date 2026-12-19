@@ -19,21 +19,26 @@ assert.match(html, /#vol-popup\.open \.vol-smoke path \{ animation: vol-smoke-ri
 assert.match(html, /@keyframes vol-smoke-rise\s*\{[\s\S]*?stroke-dashoffset:\s*-40/);
 assert.match(html, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*#vol-popup\.open \.vol-smoke path \{ animation: none/);
 const popupCss = section('  #vol-popup {', '  #vol-popup.open');
-const artCss = section('  .vol-joint-art {', '  .vol-filter {');
-const filterCss = section('  .vol-filter {', '  .vol-joint {');
+const artCss = section('  .vol-joint-art {', '  .vol-joint {');
 const popupWidth = Number(popupCss.match(/width: min\(([\d.]+)px/)[1]);
 const artLeft = Number(artCss.match(/left: ([\d.]+)px/)[1]);
 const artRight = Number(artCss.match(/right: ([\d.]+)px/)[1]);
-const filterWidth = Number(filterCss.match(/width: ([\d.]+)px/)[1]);
-assert(Math.abs(popupWidth - artLeft - artRight + filterWidth - 380) < .001,
-  'The complete joint including filter matches the 380px media player width');
-assert.equal(filterWidth, 40, 'Filter extends 8px farther left');
+assert(Math.abs(popupWidth - artLeft - artRight - 380) < .001,
+  'The full blunt matches the 380px media player width');
+assert.equal(artLeft, artRight, 'Blunt has balanced margins for centering');
+const sliderCss = section('  #vol-slider {', '  #vol-slider::-webkit');
+assert.match(sliderCss, /left: calc\(10% - 2\.38px\)/);
+assert.match(sliderCss, /width: calc\(90% \+ 2\.38px\)/);
+for (const width of [403.8, 304]) {
+  const nativeStart = width * .1 - 2.38 + 11.9;
+  const cherryStart = 11.9 + (width - 23.8) * .1;
+  assert(Math.abs(nativeStart - cherryStart) < .001, 'Native slider starts at the reserved stump edge');
+}
+assert.doesNotMatch(html, /class="vol-filter"/, 'Blunt has no filter');
 assert.match(popupCss, /calc\(100vw - 16px\)/, 'Joint still fits narrow mobile viewports');
 const paper = section('        <svg class="vol-joint"', '        <span class="vol-ember"');
-assert.equal((paper.match(/M0 14\.75 Q45 14/g) || []).length, 2, 'Paper and clipping share the thicker taper');
-assert.equal((37.25 - 14.75) / (35 - 17), 1.25, 'Filter-end girth increases exactly 25%');
-assert.match(section('        <svg class="vol-filter"', '        <svg class="vol-joint"'),
-  /L44 37\.25 L44 14\.75/, 'Filter meets the widened paper edge');
+assert.equal((paper.match(/M4 7 Q55 5/g) || []).length, 2, 'Leaf wrapper and clipping share the fat silhouette');
+assert.match(html, /\.extinguished \.vol-ember[^}]*\.vol-smoke \{ display: none/);
 function element() {
   const listeners = {}, attributes = {}, classes = new Set(), styles = {};
   return {
@@ -91,20 +96,21 @@ const context = {
     innerWidth: 420, innerHeight: 600, matchMedia: () => ({ matches: reducedMotion }),
     addEventListener: (type, handler) => { windowHandlers[type] = handler; }
   },
-  mpAudio: player, mpVolumeNode: null, mpSystemVolume: 1
+  mpAudio: player, mpVolumeNode: null, mpSystemVolume: 1,
+  openWindows: {}, mediaPlayerDefaultPosition: () => ({ left: 300 })
 };
 vm.runInNewContext(section('/* ---------- system volume ---------- */', '\n// Handle messages from the Technochrome'), context);
 const slider = els['vol-slider'], popup = els['vol-popup'], btn = els['vol-btn'];
-assert.equal(popup.styles['--vol-ember-height'], '24.72px', 'Ember wraps the wide end at full volume');
+assert.equal(popup.styles['--vol-ember-height'], '27.46px', 'Ember wraps the fat blunt');
 btn.listeners.click();
 assert.equal(popup.classList.contains('open'), true);
 assert.equal(btn.attributes['aria-expanded'], 'true');
-assert.equal(popup.style.left, '8px');
+assert(Math.abs(parseFloat(popup.style.left) - 8.2) < .001);
 slider.value = '35';
 slider.listeners.input();
 assert.equal(player.volume, 0.35);
 assert(media.every(item => item.volume === 0.35));
-assert.equal(popup.styles['--vol-progress'], '35%');
+assert.equal(popup.styles['--vol-progress'], '41.5%');
 assert.equal(slider.attributes['aria-valuetext'], '35 percent');
 assert(animations.length > 0 && animations.every(animation => animation.options.direction === 'normal'),
   'Lowering the volume makes ash fall');
@@ -132,15 +138,18 @@ slider.value = '0';
 slider.listeners.input();
 assert.equal(player.volume, 0);
 assert.equal(slider.attributes['aria-valuetext'], '0 percent, muted');
-assert.equal(popup.styles['--vol-ember-height'], '15.45px', 'Ember fits the 25% thicker end at the filter');
-assert(animations.every(animation => parseFloat(animation.particle.style.left) >= 100),
-  'Ash does not originate beyond the filter');
+assert.equal(popup.styles['--vol-ember-height'], '27.46px');
+assert.equal(popup.styles['--vol-progress'], '10%', 'Zero volume retains the last 10%');
+assert(popup.classList.contains('extinguished'), 'Zero volume extinguishes cherry and smoke');
+assert(animations.every(animation => parseFloat(animation.particle.style.left) >= 120),
+  'Ash never consumes the reserved 10%');
 reducedMotion = true;
 const beforeReduced = animations.length;
 slider.value = '100';
 slider.listeners.input();
 assert.equal(player.volume, 1);
 assert.equal(popup.styles['--vol-progress'], '100%');
+assert(!popup.classList.contains('extinguished'), 'Raising volume relights the blunt');
 assert.equal(animations.length, beforeReduced, 'Reduced motion disables falling ash');
 handlers.keydown({ key: 'Escape' });
 assert.equal(popup.classList.contains('open'), false);
@@ -155,7 +164,7 @@ assert.equal(popup.classList.contains('open'), false);
 btn.listeners.click();
 let touchPrevented = false;
 slider.listeners.pointerdown({
-  pointerType: 'touch', isPrimary: true, button: 0, pointerId: 7, clientX: 200,
+  pointerType: 'touch', isPrimary: true, button: 0, pointerId: 7, clientX: 210,
   preventDefault() { touchPrevented = true; }
 });
 assert(touchPrevented && slider.capturedPointer === 7, 'Touch slider captures the drag');
@@ -175,6 +184,18 @@ slider.listeners.input();
 assert.equal(context.mpVolumeNode.gain.value, 0.35, 'Web Audio gain controls mobile playback volume');
 assert.equal(player.volume, 1, 'Gain control avoids double attenuation');
 assert.equal(context.mpSystemVolume, 0.35, 'Volume is available when the audio graph initializes later');
+context.window.innerWidth = 1280;
+context.window.matchMedia = query => ({ matches: query.includes('reduced-motion') });
+context.openWindows.mediaplayer = {
+  el: { getBoundingClientRect: () => ({ left: 300, width: 380 }) }, minimized: false
+};
+windowHandlers.resize();
+assert(Math.abs(parseFloat(popup.style.left) + popupWidth / 2 - 490) < .001,
+  'Blunt centers beneath the actual media player position');
+context.openWindows.mediaplayer.el.getBoundingClientRect = () => ({ left: 600, width: 380 });
+windowHandlers.resize();
+assert(Math.abs(parseFloat(popup.style.left) + popupWidth / 2 - 790) < .001,
+  'Centering follows a moved player when the popup is positioned');
 
 let desktopDown;
 const desktopContext = {

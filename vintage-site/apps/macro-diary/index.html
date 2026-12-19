@@ -246,19 +246,19 @@
 <script>
 (function(){
   const MAX = 100;
-  // One shared diary: every app writes to its own source list, and each source gets a tab.
+  // Desktop colors remain in All Swatches without a separate source tab.
   const SOURCES = [
-    { id:'desktop', label:'Desktop',     key:'desktop.diary' },
-    { id:'chroma',  label:'technochrome', key:'chroma.diary' },
     { id:'echo',    label:'Echo Trail',   key:'echo-trail.diary' },
-    { id:'rld',     label:'RLD',          key:'rld.diary' }
+    { id:'rld',     label:'RLD',          key:'rld.diary' },
+    { id:'chroma',  label:'technochrome', key:'chroma.diary' }
   ];
+  const STORES = SOURCES.concat({ id:'desktop', label:'Desktop', key:'desktop.diary' });
   const ALL = { id:'all', label:'All Swatches', key:null };
-  const TABS = SOURCES.concat(ALL);
-  const byId = id => TABS.find(t => t.id === id);
+  const TABS = [ALL].concat(SOURCES);
+  const byId = id => TABS.find(t => t.id === id) || STORES.find(s => s.id === id);
   const params = new URLSearchParams(location.search);
   const hostApp = SOURCES.some(s => s.id === params.get('app')) ? params.get('app') : 'desktop';
-  let current = byId(params.get('tab') || params.get('app')) ? (params.get('tab') || params.get('app')) : 'desktop';
+  let current = 'all';
   const embedded = window.self !== window.top;
   const $ = id => document.getElementById(id);
 
@@ -298,7 +298,7 @@
   function colorsFor(tabId){
     if(tabId !== 'all') return load(byId(tabId).key).map((c, idx) => ({ c, idx }));
     const seen = new Set(), out = [];
-    SOURCES.forEach(s => load(s.key).forEach(c => {
+    STORES.forEach(s => load(s.key).forEach(c => {
       const hex = (c.hex || '').toLowerCase();
       if(hex && !seen.has(hex)){ seen.add(hex); out.push({ c, idx:-1, source:s }); }
     }));
@@ -422,7 +422,7 @@
 
   // ── adding colors ─────────────────────────────────────────────────────────
   function addColor(sourceId, hex, r, g, b){
-    const src = SOURCES.find(s => s.id === sourceId) || SOURCES[0];
+    const src = STORES.find(s => s.id === sourceId) || STORES.find(s => s.id === hostApp);
     const arr = load(src.key);
     if(arr.length >= MAX){ alert(src.label + ' diary is full (' + MAX + ' colors max). Delete some to add more.'); return false; }
     arr.push({ hex, r, g, b });
@@ -506,13 +506,13 @@
     if(e.origin !== window.location.origin || !e.data) return;
     if(e.data.type === 'macro-diary-add' && e.data.hex){
       addColor(e.data.target, e.data.hex, e.data.r || 0, e.data.g || 0, e.data.b || 0);
-    } else if(e.data.type === 'macro-diary-show' && byId(e.data.tab)){
+    } else if(e.data.type === 'macro-diary-show' && TABS.some(t => t.id === e.data.tab)){
       current = e.data.tab;
       render();
     }
   });
   window.addEventListener('storage', e => {
-    if(SOURCES.some(s => s.key === e.key)) render();
+    if(STORES.some(s => s.key === e.key)) render();
   });
 
   render();

@@ -3808,6 +3808,10 @@ function migrateDesktopSyncIdToDesktopPath(id) {
   return id;
 }
 
+function migrateDocumentsAboutMeId(parentId, childId) {
+  return parentId === 'documents' && childId === 'readme' ? ABOUT_ME_ID : childId;
+}
+
 function migrateDesktopSyncStorage() {
   // Keep existing user icon arrangement data when synced desktop folders moved
   // from content/<name> to content/desktop/<name>.
@@ -3820,7 +3824,10 @@ function migrateDesktopSyncStorage() {
     let entryChanged = migratedParentId !== parentId;
     if (sourceEntries && typeof sourceEntries === 'object') {
       Object.keys(sourceEntries).forEach(childId => {
-        const migratedChildId = migrateDesktopSyncIdToDesktopPath(childId);
+        const migratedChildId = migrateDocumentsAboutMeId(
+          migratedParentId,
+          migrateDesktopSyncIdToDesktopPath(childId)
+        );
         if (migratedChildId !== childId) entryChanged = true;
         if (!targetEntries[migratedChildId]) targetEntries[migratedChildId] = sourceEntries[childId];
       });
@@ -3844,11 +3851,14 @@ function migrateDesktopSyncStorage() {
       : (entry && Array.isArray(entry.children) ? entry.children : null);
     if (sourceChildren) {
       const seen = new Set();
-      const migratedChildren = sourceChildren.map(migrateDesktopSyncIdToDesktopPath).filter(id => {
-        if (seen.has(id)) return false;
-        seen.add(id);
-        return true;
-      });
+      const migratedChildren = sourceChildren
+        .map(migrateDesktopSyncIdToDesktopPath)
+        .map(childId => migrateDocumentsAboutMeId(migratedParentId, childId))
+        .filter(id => {
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
       const changed = migratedParentId !== parentId || migratedChildren.some((id, i) => id !== sourceChildren[i]) || migratedChildren.length !== sourceChildren.length;
       if (changed) childrenOverridesChanged = true;
       if (Array.isArray(targetEntry)) {

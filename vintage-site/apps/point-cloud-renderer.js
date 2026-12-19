@@ -1,5 +1,5 @@
 function paintPointCloud(data, width, height, points, dotSize = 1){
-  const size = Math.max(1, Math.round(dotSize));
+  const size = Math.min(2, Math.max(1, Math.round(dotSize)));
   data.fill(0);
   for(let i = 3; i < data.length; i += 4) data[i] = 255;
   for(let i = 0; i < points.length; i += 5){

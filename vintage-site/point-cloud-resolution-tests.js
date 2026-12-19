@@ -26,9 +26,13 @@ assert.equal(builds,1,'Export reuses the same geometry instead of creating a den
 assert.equal(count(large),2,'One-pixel dots stay one pixel at 2500px rather than being enlarged');
 for(const coordinate of [625,1875]) assert(large[(coordinate*2500+coordinate)*4+1] > 0);
 const thick = input();
-render(thick,100,100,{...options,dotSize:4},'layer');
+render(thick,100,100,{...options,dotSize:2},'layer');
 assert.equal(builds,1,'Dot size changes do not rebuild geometry');
-assert.equal(count(thick),32,'Two four-pixel-square dots cover exactly 32 pixels');
+assert.equal(count(thick),8,'Two two-pixel-square dots cover exactly 8 pixels');
+const legacy = input();
+render(legacy,100,100,{...options,dotSize:6},'layer');
+assert.equal(builds,1,'Clamping legacy dot size preserves cached geometry');
+assert.equal(count(legacy),8,'Saved larger dot sizes are clamped to two pixels');
 render(input(),100,100,{...options,density:80},'layer');
 assert.equal(builds,2,'Density remains independent of dot size and invalidates geometry');
 depthMap = {};

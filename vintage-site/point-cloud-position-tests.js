@@ -3,8 +3,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 for (const app of ['echo-trail', 'rld']) {
   const html = fs.readFileSync(__dirname + '/apps/' + app + '/index.html', 'utf8');
-  const start = html.indexOf('  function buildPointCloud(');
-  const end = html.indexOf('\n  function ', start + 1);
+  const start = html.indexOf('  function buildPointCloudBase(');
+  const end = html.indexOf('\n  // ---------- Vending Machine', start);
   const state = { PC_DEPTH: { map: null } };
   vm.createContext(state);
   const values = { 'splat-density':60, 'splat-rot-h':17, 'splat-rot-v':23,

@@ -120,7 +120,7 @@
     background:var(--rnd-bg-active, linear-gradient(180deg, #f3d250 0%, #e0bb35 100%));
   }
 
-  /* Toolbar buttons share RLD's purple-tinted tab look; FX/TEXT use its dark purple palette. */
+  /* Toolbar buttons share RLD's tab look. */
   .toolbar > .btn95:not(#btn-randomize):not(.mode-btn), .tb-dd > .btn95{
     font-size:11px; padding:3px 8px; color:#3b1c54; border:2px outset #fff; box-shadow:none; background:#c0c0c0; white-space:nowrap; min-width:0;
   }
@@ -128,9 +128,9 @@
   .toolbar > .btn95.recording{ color:#c00; }
   .toolbar > .btn95:disabled{ color:#3b1c54; }
   .toolbar .mode-btn{
-    font-size:11px; padding:3px 12px; min-width:44px; background:#3b1c54; color:var(--face); border:2px outset #fff; box-shadow:none;
+    font-size:11px; padding:3px 12px; min-width:44px; background:color-mix(in srgb, var(--scheme-color, #9868c0) 45%, black); color:var(--face); border:2px outset #fff; box-shadow:none;
   }
-  .toolbar .mode-btn.active{ background:#5a2d80; color:#fff; border-style:inset; box-shadow:none; font-weight:bold; }
+  .toolbar .mode-btn.active{ background:color-mix(in srgb, var(--scheme-color, #9868c0) 65%, black); color:#fff; border-style:inset; box-shadow:none; font-weight:bold; }
 
   .tb-dd{ position:relative; display:inline-flex; }
   .file-dd-menu, .layer-dd-menu{ position:fixed; z-index:1000; background:var(--face); color:#000; padding:3px;

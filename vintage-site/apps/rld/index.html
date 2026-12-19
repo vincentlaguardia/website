@@ -167,10 +167,11 @@
   html body.combined-mode .toolbar #slide-control input[type=range]{ min-width:30px; }
   /* mobile.css gives .mode-btn order:-2; keep the TEXT wrapper right after FX */
   .doc-tabs > #mode-text-btn{ order:-2; }
-  .doc-tabs .mode-btn, .doc-tabs .zoom-step{ background:#3b1c54; color:var(--face); }
+  .doc-tabs .mode-btn{ background:color-mix(in srgb, var(--scheme-color, #9868c0) 45%, black); color:var(--face); }
+  .doc-tabs .zoom-step{ background:#3b1c54; color:var(--face); }
   .doc-tabs #mode-fx-btn{ padding:3px 12px; min-width:44px; }
   .doc-tabs > #mode-text-btn{ margin-right:10px; }
-  .doc-tabs .mode-btn.active{ background:#5a2d80; color:#fff; }
+  .doc-tabs .mode-btn.active{ background:color-mix(in srgb, var(--scheme-color, #9868c0) 65%, black); color:#fff; }
   .doc-tab.active{ font-weight:bold; padding-top:5px; position:relative; z-index:1; }
   /* Toolbar order: File, Photo, FX, TEXT, Both, Unit, Jacket, Label, Color, +, - */
   html body .doc-tabs > #file-dd{ order:1; }

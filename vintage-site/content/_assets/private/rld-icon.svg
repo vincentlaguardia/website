@@ -4,12 +4,16 @@
       <stop offset="0" stop-color="#2a2a2a"/>
       <stop offset="1" stop-color="#0b0b0b"/>
     </radialGradient>
+    <mask id="label-cutout">
+      <rect x="-1" y="-1" width="98" height="98" fill="white"/>
+      <circle cx="48" cy="48" r="18" fill="black"/>
+    </mask>
   </defs>
-  <circle cx="48" cy="48" r="44" fill="url(#vinyl)" stroke="#000" stroke-width="1"/>
+  <circle cx="48" cy="48" r="44" fill="url(#vinyl)" stroke="#000" stroke-width="1" mask="url(#label-cutout)"/>
   <circle cx="48" cy="48" r="39" fill="none" stroke="#3a3a3a" stroke-width="0.8"/>
   <circle cx="48" cy="48" r="34" fill="none" stroke="#333" stroke-width="0.8"/>
   <circle cx="48" cy="48" r="29" fill="none" stroke="#3a3a3a" stroke-width="0.8"/>
-  <circle cx="48" cy="48" r="18" fill="#f4f4f0" stroke="#bbb" stroke-width="0.8"/>
+  <circle cx="48" cy="48" r="18" fill="none" stroke="#bbb" stroke-width="0.8"/>
   <circle cx="48" cy="48" r="2.5" fill="#0b0b0b"/>
   <path d="M39 41 q4 -3 8 0 M37 57 q5 3 10 0" fill="none" stroke="#999" stroke-width="1" stroke-linecap="round"/>
 </svg>

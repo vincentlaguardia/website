@@ -354,6 +354,7 @@
   .mc-grid-item [data-mc-label="1"] { color: #000; }
   .mc-grid-item.mc-sel, .mc-grid-item.mc-sel [data-mc-label="1"] { background: var(--acc-mid); color: #fff; }
   .icon-ie { filter: url(#ie-palette-tint); }
+  .icon-rld { background: radial-gradient(circle closest-side, var(--rld-label-color, #9868c0) 37%, transparent 37.1%); }
   .grid-item.selected:focus, .details-row.selected:focus {
     /* When a grid/row item is both selected and focused, the blue .selected
        background already provides clear visual feedback; suppress the
@@ -1437,7 +1438,7 @@ function getIcon(item, size) {
   if (item && item.customIcon === 'watchthisbaby') return imgIcon(WATCHTHISBABY_ICON, size);
   if (item && item.customIcon === 'paintshortcut') return imgIcon(PAINT_SHORTCUT_ICON, size, 'icon-paint');
   if (item && item.customIcon === 'chromashortcut') return imgIcon(CHROMA_SHORTCUT_ICON, size);
-  if (item && item.customIcon === 'rldshortcut') return imgIcon(RLD_SHORTCUT_ICON, size);
+  if (item && item.customIcon === 'rldshortcut') return imgIcon(RLD_SHORTCUT_ICON, size, 'icon-rld');
   if (item && item.customIcon === 'echotrailshortcut') return imgIcon(ECHO_TRAIL_SHORTCUT_ICON, size);
   if (item && item.customIcon === 'colormixer95shortcut') return imgIcon(COLORMIXER95_SHORTCUT_ICON, size);
   if (item && item.customIcon === 'mycomputershortcut') return imgIcon(MY_COMPUTER_ICON, size);
@@ -4612,6 +4613,7 @@ function applyScheme(hex) {
   root.style.setProperty('--acc-mid',   mid);
   root.style.setProperty('--acc-card1', card1);
   root.style.setProperty('--acc-card2', card2);
+  root.style.setProperty('--rld-label-color', hex);
   // Keep the dark letter in the main color; the ring and highlights complete the triad.
   const iconColors = [hex, hex, _hslToHex((h + 120) % 360, sat, 65), _hslToHex((h + 240) % 360, sat * .6, 85)];
   ['r', 'g', 'b'].forEach((channel, i) => {
@@ -7393,7 +7395,7 @@ function openRldWindow() {
   makeDraggable(win, titlebar);
 
   openWindows[id] = { el: win, minimized: false, titlebarEl: titlebar };
-  addTaskbarEntry(id, 'RLD - Record Label Designer', imgIcon(RLD_SHORTCUT_ICON, 14));
+  addTaskbarEntry(id, 'RLD - Record Label Designer', imgIcon(RLD_SHORTCUT_ICON, 14, 'icon-rld'));
   bringToFront(id);
 }
 

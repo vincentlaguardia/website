@@ -9,6 +9,11 @@ assert.match(html, /ieshortcut:\s*\{ type: 'shortcut', name: 'enternet ixplorer'
 assert.match(html, /id="menu-browser">enternet ixplorer<\/div>/, 'Programs menu uses the new name');
 assert.match(html, /<span class="title-text">enternet ixplorer<\/span>/, 'Browser window uses the new name');
 assert.match(html, /label: 'enternet ixplorer',category: 'App'/, 'Search uses the new name');
+assert.match(html, /const ABOUT_ME_PATH = 'content\/desktop\/miscinfo\/aboutme\.txt';/, 'About Me uses the misc info file path');
+assert.match(html, /const ABOUT_ME_ID = 'sync__content_desktop_miscinfo_aboutme_txt';/, 'About Me shares its synced file ID');
+assert.match(html, /documents:\s*\{[^}]*children: \[ABOUT_ME_ID\]/, 'Documents references the shared About Me file');
+assert.match(html, /\[ABOUT_ME_ID\]: \{ type: 'text', name: 'aboutme\.txt', iconType: 'text', filePath: ABOUT_ME_PATH, file: toAssetUrl\(ABOUT_ME_PATH\)/,
+  'Documents uses the same file URL as the misc info entry');
 const browserIcon = vm.runInNewContext(html.match(/const IE_SHORTCUT_ICON = [\s\S]*?;\n/)[0] + '\nIE_SHORTCUT_ICON');
 assert.match(browserIcon, /^data:image\/png;base64,/);
 assert.deepEqual(Buffer.from(browserIcon.split(',')[1], 'base64').subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
@@ -20,7 +25,7 @@ const section = (start, end) => {
 const scripts = [
   section('function imgIcon(', '\nfunction '),
   section('function getIcon(', '\nfunction getDesktopIconSize('),
-  section('function slugifyPath(', '\nfunction migrateDesktopSyncStorage('),
+  section('function slugifyPath(', '\nfunction toAssetUrl('),
   section('function normalizeManifestUrl(', '\nconst MP_LIBRARY_SOURCE_FOLDER_ID'),
   section('const MP_LIBRARY_SOURCE_FOLDER_ID', '\nasync function buildSyncedFileItem('),
   section('async function buildSyncedFileItem(', '\nasync function loadSyncChildren('),
@@ -29,12 +34,16 @@ const scripts = [
 ].join('\n');
 
 const calls = [];
+const migrationWrites = {};
 const albumName = 'd  e    x       y [tzr001]';
 const albumPath = 'content/desktop/Talazuri/albums/' + albumName;
 const albumId = 'sync__content_desktop_talazuri_albums_d_e_x_y_tzr001';
 const state = {
   URL, console, NOTEPAD_ICON: 'notepad', IE_SHORTCUT_ICON: browserIcon, items: { desktop: { children: [] } }, trashItems: [],
-  DEXY_ALBUM_ID: albumId, childrenOverrides: {},
+  DEXY_ALBUM_ID: albumId, ABOUT_ME_ID: 'sync__content_desktop_miscinfo_aboutme_txt',
+  childrenOverrides: {}, folderIconPositions: {},
+  localStorage: { setItem(key, value) { migrationWrites[key] = value; } },
+  saveFolderIconPositions() {},
   DESKTOP_FILE_DEFAULT_POSITIONS: {},
   migrateDesktopSyncStorage() {},
   toAssetUrl: value => value,
@@ -51,6 +60,18 @@ const state = {
 };
 vm.createContext(state);
 vm.runInContext(scripts, state);
+state.childrenOverrides = { documents: { children: ['readme', 'another-file'] } };
+state.folderIconPositions = { documents: { readme: { left: 10, top: 20 } } };
+state.migrateDesktopSyncStorage();
+const aboutMeId = 'sync__content_desktop_miscinfo_aboutme_txt';
+assert.deepEqual(Array.from(state.childrenOverrides.documents.children), [aboutMeId, 'another-file'],
+  'Saved Documents layouts migrate the legacy About Me reference');
+assert.equal(state.folderIconPositions.documents[aboutMeId].left, 10,
+  'Saved About Me icon positions migrate with the file reference');
+assert(!Object.hasOwn(state.folderIconPositions.documents, 'readme'),
+  'Migrated icon positions do not retain the old About Me ID');
+assert.equal(JSON.parse(migrationWrites['site-children-overrides']).documents.children[0], aboutMeId,
+  'The migrated Documents layout is persisted');
 assert(state.getIcon({ type: 'shortcut', customIcon: 'ieshortcut' }, 32).includes(browserIcon),
   'Desktop browser shortcut uses the new artwork');
 state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath, children: [] };
@@ -190,6 +211,12 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
   const techSupport = await state.buildSyncedFileItem(miscFolder, techSupportEntry, techSupportEntry.modified);
   const aboutMeEntry = miscManifest.find(entry => entry.name === 'aboutme.txt');
   const aboutMe = await state.buildSyncedFileItem(miscFolder, aboutMeEntry, aboutMeEntry.modified);
+  state.items.documents = { type: 'folder', name: 'Documents', children: [aboutMeId] };
+  state.items.miscinfo = { type: 'folder', name: 'misc info', syncFolder: miscFolder, children: [] };
+  await state.loadSyncChildren('miscinfo');
+  assert(state.items.documents.children.includes(aboutMeId), 'Documents points to the shared About Me item');
+  assert(state.items.miscinfo.children.includes(aboutMeId), 'Misc info points to the same About Me item');
+  assert.equal(state.items[aboutMeId].file, aboutMe.file, 'Both folders use the misc info file URL');
   assert.equal(techSupport.type, 'text');
   assert.equal(state.getIcon(techSupport, 32), state.getIcon(aboutMe, 32), 'Both text files use the same Notepad icon');
   const techSupportText = fs.readFileSync(path.join(root, miscFolder, 'tech_support.txt'), 'utf8');
@@ -205,6 +232,19 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(openedText.text, techSupportText, 'Opening tech support loads the actual text');
   assert.equal(openedText.name, 'tech_support.txt', 'Tech support opens in Notepad');
+  const aboutMeText = fs.readFileSync(path.join(root, miscFolder, 'aboutme.txt'), 'utf8');
+  browser.items = { [aboutMeId]: state.items[aboutMeId] };
+  browser.fetch = async url => {
+    assert.equal(url, state.items[aboutMeId].file);
+    return { text: async () => aboutMeText };
+  };
+  browser.openChildItem(aboutMeId, browser.items[aboutMeId], 'documents');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(openedText.text, aboutMeText, 'Documents opens the shared About Me file');
+  browser.openChildItem(aboutMeId, browser.items[aboutMeId], 'miscinfo');
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(openedText.text, aboutMeText, 'Misc info opens the same About Me file');
+  assert.equal(openedText.name, 'aboutme.txt', 'Both locations open the same About Me filename');
   console.log('Interface and tech support Notepad checks passed.');
 })().catch(error => {
   console.error(error);

@@ -235,10 +235,12 @@
       checkApp('re-enabling Point Cloud keeps the dismissed hint hidden and reset available',
         !tools.hidden && hint.hidden && !resetButton.hidden);
       const dotSize = doc.getElementById('splat-dot-size'), densityValue = doc.getElementById('splat-density').value;
-      dotSize.value = 4;
+      checkApp('Dot Size starts at the left end of the 1–2px range',
+        dotSize.min === '1' && dotSize.max === '2' && dotSize.value === dotSize.min);
+      dotSize.value = 2;
       dotSize.dispatchEvent(new win.Event('input', { bubbles:true }));
       checkApp('Dot Size updates independently of Density',
-        doc.getElementById('splat-dot-size-val').textContent === '4' &&
+        doc.getElementById('splat-dot-size-val').textContent === '2' &&
         doc.getElementById('splat-density').value === densityValue);
       doc.getElementById('splat-rot-reset').click();
       checkApp('Point Cloud reset restores one-pixel dots', dotSize.value === '1');

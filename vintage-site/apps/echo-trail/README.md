@@ -46,8 +46,9 @@ sliders change the effect itself in both apps, so their framing is included in
 exports. These are separate from preview navigation. Reset restores 100% effect
 zoom and zero offsets.
 
-Point Cloud's **Dot Size (px)** controls hard-edged dots from 1 to 6 output
+Point Cloud's **Dot Size (px)** controls hard-edged dots from 1 to 2 output
 pixels independently of **Density**, which controls how many points are sampled.
+The default is 1 pixel, at the slider's far left.
 Geometry is sampled at up to 700 pixels and cached per effect layer; changing
 dot size does not rebuild it. High-DPI previews render at up to 1400 pixels.
 Native-resolution exports redraw the cached points rather than enlarging a

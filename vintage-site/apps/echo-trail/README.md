@@ -41,6 +41,11 @@ rotation changes the effect and is included in exports. Switch to **TEXT** mode
 to drag text; Record Label Designer's path-drawing mode keeps its editing controls.
 Mobile touch, pinch, and rotation gestures are unchanged.
 
+Point Cloud's **Zoom** (25-300%), **Move X**, and **Move Y** (-100 to 100)
+sliders change the effect itself in both apps, so their framing is included in
+exports. These are separate from preview navigation. Reset restores 100% effect
+zoom and zero offsets.
+
 In Record Label Designer, plain dragging an imported jacket photo without Point
 Cloud keeps the existing image-layer move behavior. Its resize handles remain
 editable, including with Point Cloud enabled. These edits change exported artwork.
@@ -50,6 +55,13 @@ path editing keep their own drag controls.
 
 Serve `vintage-site/` and open `desktop-preview-tests.html` in a desktop browser
 to run the navigation regression checks for both apps.
+
+## Export destinations
+
+File offers **Export to Desktop** for the site's virtual desktop and
+**Export to Your IRL Desktop** for a browser download to your computer.
+Virtual-desktop export requires opening the app inside the site. Browser
+downloads use your browser's configured download location.
 
 ## Effects
 

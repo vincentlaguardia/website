@@ -26,6 +26,10 @@
     -webkit-font-smoothing:none;
   }
   #desktop{ height:100%; display:flex; }
+  .file-menu{ position:relative; padding:4px; }
+  .file-menu summary{ cursor:pointer; }
+  .file-menu-options{ position:absolute; top:100%; left:0; z-index:10; background:var(--face); border:1px solid #808080; padding:4px; min-width:220px; }
+  .file-menu-options button{ display:block; width:100%; text-align:left; margin:2px 0; }
   .window{
     position:relative;
     display:flex;
@@ -210,6 +214,13 @@
       <span>Color Diary</span>
       <div class="titlebar-btns"><div class="tbtn" id="btn-close" title="Close">X</div></div>
     </div>
+    <details class="file-menu" id="file-menu">
+      <summary>File</summary>
+      <div class="file-menu-options">
+        <button class="win-btn" id="export-desktop-btn">Export to Desktop</button>
+        <button class="win-btn" id="export-irl-btn">Export to Your IRL Desktop</button>
+      </div>
+    </details>
     <div class="tab-bar" id="tab-bar" role="tablist"></div>
     <div class="tab-divider"></div>
     <div class="body">
@@ -389,7 +400,11 @@
   }
 
   // ── export ────────────────────────────────────────────────────────────────
-  function exportJpg(){
+  function exportJpg(toDesktop = false){
+    if(toDesktop && window.self === window.top){
+      alert('Export to Desktop is only available inside the virtual desktop.');
+      return;
+    }
     const colors = colorsFor(current).map(e => e.c);
     if(!colors.length){ alert('Diary is empty.'); return; }
     const label = byId(current).label;
@@ -414,9 +429,15 @@
       cx.font = 'bold 12px Tahoma,Arial,sans-serif'; cx.fillText(color.hex, x+SW/2, y+SH/2 - 6);
       cx.font = '9px Tahoma,Arial,sans-serif'; cx.fillText(rgb.r + ',' + rgb.g + ',' + rgb.b, x+SW/2, y+SH/2 + 8);
     });
+    const name = 'color-diary-' + current + '-' + timestampTag() + '.jpg';
+    const dataUrl = c.toDataURL('image/jpeg', 1);
+    if(toDesktop){
+      window.parent.postMessage({ type:'macro-diary-save-to-desktop', name, dataUrl }, window.location.origin);
+      return;
+    }
     const link = document.createElement('a');
-    link.download = 'color-diary-' + current + '-' + timestampTag() + '.jpg';
-    link.href = c.toDataURL('image/jpeg', 1);
+    link.download = name;
+    link.href = dataUrl;
     link.click();
   }
 
@@ -496,7 +517,9 @@
     save(src.key, []);
     render();
   });
-  $('export-btn').addEventListener('click', exportJpg);
+  $('export-btn').addEventListener('click', () => exportJpg());
+  $('export-desktop-btn').addEventListener('click', () => { $('file-menu').open = false; exportJpg(true); });
+  $('export-irl-btn').addEventListener('click', () => { $('file-menu').open = false; exportJpg(); });
   $('btn-close').addEventListener('click', () => {
     if(embedded) window.parent.postMessage({ type:'macro-diary-close' }, window.location.origin);
     else window.close();

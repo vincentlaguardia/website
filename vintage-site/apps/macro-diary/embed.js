@@ -33,8 +33,15 @@
     overlay.addEventListener('mousedown', e => { if(e.target === overlay) api.close(); });
     overlay.querySelector('#shared-diary-close').addEventListener('click', () => api.close());
     window.addEventListener('message', e => {
-      if(!frame || e.source !== frame.contentWindow || !e.data) return;
+      if(e.origin !== window.location.origin || !frame || e.source !== frame.contentWindow || !e.data) return;
       if(e.data.type === 'macro-diary-close') api.close();
+      else if(e.data.type === 'macro-diary-save-to-desktop'){
+        if(window.self === window.top){
+          alert('Export to Desktop is only available inside the virtual desktop.');
+          return;
+        }
+        window.parent.postMessage(e.data, window.location.origin);
+      }
       else if(e.data.type === 'macro-diary-use' && onPick){
         onPick(e.data.hex);
         if(closeOnPick) api.close();

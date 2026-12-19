@@ -38,6 +38,18 @@
       if(app === 'rld'){ doc.getElementById('tab-sleeve').click(); await settle(); }
       const panel = doc.getElementById('canvas-panel'), canvas = doc.getElementById('preview-canvas');
       const zoom = doc.getElementById('zoom-slider');
+      for(const id of ['splat-zoom','splat-move-x','splat-move-y']){
+        const input = doc.getElementById(id);
+        check(app + ': Point Cloud has ' + id, !!input && !!doc.getElementById(id + '-val'));
+        input.value = id === 'splat-zoom' ? 150 : 25;
+        input.dispatchEvent(new win.Event('input', { bubbles:true }));
+        check(app + ': Point Cloud updates ' + id, doc.getElementById(id + '-val').textContent === input.value);
+      }
+      doc.getElementById('splat-rot-reset').click();
+      check(app + ': Point Cloud reset restores zoom and position',
+        doc.getElementById('splat-zoom').value === '100' &&
+        doc.getElementById('splat-move-x').value === '0' &&
+        doc.getElementById('splat-move-y').value === '0');
       const tools = panel.querySelector('.desktop-preview-tools');
       const checkApp = (name, condition) => check(app + ': ' + name, condition);
       const panIs = (x, y) => {

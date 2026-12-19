@@ -39,13 +39,15 @@ assert.match(popupCss, /calc\(100vw - 16px\)/, 'Joint still fits narrow mobile v
 const paper = section('        <svg class="vol-joint"', '        <span class="vol-ember"');
 assert.equal((paper.match(/M4 7 Q55 5/g) || []).length, 2, 'Leaf wrapper and clipping share the fat silhouette');
 const char = section('        <svg class="vol-char"', '        <svg class="vol-joint"');
-assert.match(char, /vol-char-specks/, 'Burned wrapper includes mottled ash');
+assert.match(char, /vol-char-specks/, 'Extinguished cherry includes mottled ash');
 const charCss = section('  .vol-char {', '  .vol-joint {');
-assert.match(charCss, /--char-edge: calc\(var\(--vol-progress, 100%\) \+ 3px\)/,
-  'Charred edge follows the burn position rather than remaining full length');
-assert.match(charCss, /clip-path: polygon/, 'Charred wrapper shortens with the burn');
-assert.match(html, /\.extinguished \.vol-joint \{ visibility: hidden/,
-  'Only the black ashy stump remains when extinguished');
+assert.match(charCss, /display: none/, 'Char is hidden while lit');
+assert.match(charCss, /left: var\(--vol-progress, 100%\)/, 'Char replaces the cherry at the burn position');
+assert.match(charCss, /width: 14px; height: var\(--vol-ember-height, 27\.46px\)/,
+  'Char is only cherry-sized, not a full stump');
+assert.match(html, /\.extinguished \.vol-char \{ display: block/,
+  'Only zero volume shows the charred cherry');
+assert.doesNotMatch(html, /\.extinguished \.vol-joint/, 'Brown bottom remains visible when extinguished');
 assert.match(paper, /vol-leaf-grain/, 'Darker leaf includes fine grain');
 assert.match(paper, /M22 31.*M182 19/, 'More raised leaf veins span the wrapper');
 assert.match(section('  .vol-joint {', '  .vol-ember {'), /clip-path: polygon/,

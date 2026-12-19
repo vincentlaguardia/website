@@ -638,17 +638,18 @@
     left: 11.9px; right: 11.9px; top: 13.6px; height: 35.7px;
     pointer-events: none;
   }
-  .vol-char, .vol-joint {
+  .vol-joint {
     position: absolute; inset: 0;
     width: 100%; height: 100%;
     overflow: visible;
   }
   .vol-char {
-    --char-edge: calc(var(--vol-progress, 100%) + 3px);
-    clip-path: polygon(0 0, var(--char-edge) 0,
-      calc(var(--char-edge) - 2px) 23%, calc(var(--char-edge) + 1px) 42%,
-      calc(var(--char-edge) - 1px) 63%, calc(var(--char-edge) + 2px) 81%,
-      var(--char-edge) 100%, 0 100%);
+    display: none;
+    position: absolute; z-index: 1;
+    left: var(--vol-progress, 100%); top: 50%;
+    width: 14px; height: var(--vol-ember-height, 27.46px);
+    transform: translate(-50%, -50%);
+    overflow: visible;
   }
   .vol-joint {
     clip-path: polygon(0 0, var(--vol-progress, 100%) 0,
@@ -657,8 +658,7 @@
       var(--vol-progress, 100%) 100%, 0 100%);
   }
   #vol-popup.fully-lit .vol-joint { clip-path: none; }
-  #vol-popup.fully-lit .vol-char { visibility: hidden; }
-  #vol-popup.extinguished .vol-joint { visibility: hidden; }
+  #vol-popup.extinguished .vol-char { display: block; }
   .vol-ember {
     position: absolute;
     left: var(--vol-progress, 100%); top: 50%;
@@ -1279,20 +1279,20 @@
   <div id="vol-popup">
     <div class="vol-joint-control">
       <div id="vol-joint-art" class="vol-joint-art" aria-hidden="true">
-        <svg class="vol-char" viewBox="0 0 200 52" preserveAspectRatio="none">
+        <svg class="vol-char" viewBox="0 0 16 48" preserveAspectRatio="none">
           <defs>
             <linearGradient id="vol-char-shade" x1="0" y1="0" x2="0" y2="1">
               <stop stop-color="#52504a"/><stop offset=".4" stop-color="#292824"/>
               <stop offset="1" stop-color="#171714"/>
             </linearGradient>
-            <pattern id="vol-char-specks" width="19" height="13" patternUnits="userSpaceOnUse">
-              <path d="M2 2 L5 1 L4 4 Z M12 8 L16 7 L14 10 Z" fill="#aaa79e" opacity=".6"/>
-              <path d="M8 3 L11 4 L9 6 Z M1 10 L4 9 L3 12 Z" fill="#090909" opacity=".7"/>
-              <path d="M15 2 L18 3 M6 8 L9 9" stroke="#77746b" stroke-width=".5"/>
+            <pattern id="vol-char-specks" width="7" height="11" patternUnits="userSpaceOnUse">
+              <path d="M2 2 L4 1 L3 4 Z" fill="#aaa79e" opacity=".6"/>
+              <path d="M1 8 L4 7 L3 10 Z" fill="#090909" opacity=".7"/>
+              <path d="M5 4 L7 5" stroke="#77746b" stroke-width=".5"/>
             </pattern>
           </defs>
-          <path d="M4 7 Q55 5 188 7 L198 10 L200 17 L198 40 L190 45 Q60 47 4 45 L0 39 L1 13 Z" fill="url(#vol-char-shade)" stroke="#24231f" stroke-width="1.5" stroke-linejoin="round"/>
-          <path d="M4 7 Q55 5 188 7 L198 10 L200 17 L198 40 L190 45 Q60 47 4 45 L0 39 L1 13 Z" fill="url(#vol-char-specks)"/>
+          <path d="M5 1 Q1 4 2 12 L1 20 L2 27 L1 36 Q2 44 5 47 L11 47 Q15 43 14 35 L15 28 L14 19 L15 12 Q14 4 11 1 Z" fill="url(#vol-char-shade)" stroke="#24231f" stroke-width="1.5"/>
+          <path d="M5 1 Q1 4 2 12 L1 20 L2 27 L1 36 Q2 44 5 47 L11 47 Q15 43 14 35 L15 28 L14 19 L15 12 Q14 4 11 1 Z" fill="url(#vol-char-specks)"/>
         </svg>
         <svg class="vol-joint" viewBox="0 0 200 52" preserveAspectRatio="none">
           <defs>

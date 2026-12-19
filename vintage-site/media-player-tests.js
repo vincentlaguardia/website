@@ -29,10 +29,11 @@ function makeRow() {
   return row;
 }
 const audio = {
-  src: 'first.mp3', paused: false, plays: 0, pauses: 0,
+  src: 'first.mp3', paused: false, currentTime: 0, plays: 0, pauses: 0,
   play() { this.plays++; this.paused = false; return Promise.resolve(); },
   pause() { this.pauses++; this.paused = true; }
 };
+let recordPlaying = null, progressUpdates = 0;
 const state = {
   items: {
     a: { name: 'first', file: 'first.mp3', type: 'audio' },
@@ -42,8 +43,9 @@ const state = {
   document: { getElementById: () => list, createElement: makeRow },
   mpAudio: audio,
   Date: { now: () => now },
-  mpUpdateProgress() {}, mpSetNowPlaying() {}, mpUpdateTrackArt() {},
-  mpSetRecordPlaying() {}, mpEnsureAudioReady() {}, mpFormatTime() { return '0:00'; },
+  mpUpdateProgress() { progressUpdates++; },
+  mpSetNowPlaying() {}, mpUpdateTrackArt() {},
+  mpSetRecordPlaying(playing) { recordPlaying = playing; }, mpEnsureAudioReady() {}, mpFormatTime() { return '0:00'; },
   mpPreloadDurations() {}
 };
 vm.createContext(state);
@@ -84,12 +86,24 @@ assert.equal(audio.src, 'first.mp3');
 assert.equal(audio.plays, 2);
 state.mpPlaySelected();
 assert.equal(audio.plays, 2, 'Play does not restart a playing track');
-state.mpTogglePlay();
-assert(audio.paused);
+audio.currentTime = 27;
+const updatesBeforeStop = progressUpdates;
+state.mpStop();
+assert(audio.paused, 'Stop pauses playback');
+assert.equal(audio.currentTime, 0, 'Stop rewinds the current track');
+assert.equal(recordPlaying, false, 'Stop stops the record animation');
+assert.equal(progressUpdates, updatesBeforeStop + 1, 'Stop refreshes progress');
+assert.equal(audio.src, 'first.mp3');
+assert.equal(value('mpSelectedTrackId'), 'a');
 state.mpPlaySelected();
 assert(!audio.paused);
-assert.equal(audio.plays, 3, 'Play resumes the current track');
+assert.equal(audio.plays, 3, 'Play starts the stopped track');
 row('b').listeners.click();
+audio.currentTime = 12;
+state.mpStop();
+assert.equal(audio.currentTime, 0);
+assert.equal(value('mpSelectedTrackId'), 'b', 'Stop preserves a different selection');
+assert.equal(audio.src, 'first.mp3', 'Stop does not load the selection');
 state.mpAddTrackToPlaylist('c');
 assert.equal(value('mpPlaylist[mpIndex]'), 'a', 'Adding a track preserves the current track');
 assert(row('b').classList.contains('active'), 'Selection survives playlist refresh');

@@ -57,7 +57,15 @@ weekdays.forEach((day, index) => check({
 weekdays.forEach((day, index) => check({
   type: 'audio', name: day + '.mp3', file: 'audio/' + day + '.mp3'
 }, covers[index]));
-check({ type: 'audio', name: 'i will literally kill myself in front of you if you ever leave me.mp3' }, 'takataka.png');
+const singleName = 'i will literally kill myself in front of you if you ever leave me.mp3';
+for (const item of [
+  { type: 'audio', name: singleName },
+  { type: 'audio', name: singleName, file: 'audio/' + singleName },
+  { type: 'audio', name: singleName, filePath: 'content/desktop/' + singleName }
+]) {
+  assert.equal(decodeURIComponent(state.mpGetTrackArt(item)), 'content/desktop/uhoh8.jpg');
+}
+assert(fs.existsSync(path.join(__dirname, 'content/desktop/uhoh8.jpg')));
 check({ type: 'audio', name: 'monday.mp3', filePath: 'another album/monday.mp3' }, '');
 check({ type: 'audio', name: 'unknown.mp3' }, '');
 check({ type: 'picture', name: dexyTracks[0].name }, '');

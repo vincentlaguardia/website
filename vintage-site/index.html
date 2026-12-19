@@ -8520,7 +8520,7 @@ function mpGetTrackArt(item) {
   const name = String(item.name || '').toLowerCase();
   const filePath = String(item.filePath || item.file || '').toLowerCase();
   if (name === 'i will literally kill myself in front of you if you ever leave me.mp3') {
-    return toAssetUrl('content/desktop/uhoh8.jpg');
+    return toAssetUrl('content/desktop/album art/uhoh8.jpg');
   }
   let art = '';
   if (filePath.startsWith(DEXY_ALBUM_PATH.toLowerCase() + '/') || /\[track\s+\d+\s*-\s*dexy\]/.test(name)) {

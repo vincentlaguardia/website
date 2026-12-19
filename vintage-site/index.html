@@ -178,7 +178,7 @@
     margin: 4px auto 0;
     color: #fff; font-size: 11px;
     text-shadow: 1px 1px 1px #000;
-    word-wrap: break-word;
+    word-wrap: break-word; white-space: pre-wrap;
   }
   .desktop-icon-item.selected .label {
     background: var(--acc-mid);
@@ -214,7 +214,7 @@
   .win98-titlebar.inactive {
     background: linear-gradient(90deg, #808080, #c0c0c0 92%);
   }
-  .win98-titlebar .title-text { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .win98-titlebar .title-text { flex: 1; overflow: hidden; white-space: pre; text-overflow: ellipsis; }
   .win98-titlebar .win-buttons { display: flex; gap: 2px; margin-left: 6px; }
   .win-btn {
     width: 16px; height: 14px; font-size: 10px; line-height: 12px;
@@ -337,7 +337,8 @@
     margin: 0;
   }
   .grid-item svg { width: 64px; height: 64px; }
-  .grid-item .label { font-size: 11px; margin-top: 4px; word-wrap: break-word; }
+  .grid-item .label { font-size: 11px; margin-top: 4px; word-wrap: break-word; white-space: pre-wrap; }
+  .details-name .label { white-space: pre-wrap; }
   .grid-item.selected {
     border: 1px dotted #000;
     background: var(--acc-mid);
@@ -806,7 +807,7 @@
   .wmp-playlist-row {
     display: flex; justify-content: space-between; gap: 6px; padding: 3px 4px; color: #dcdf00; cursor: default;
   }
-  .wmp-playlist-row .wmp-track-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wmp-playlist-row .wmp-track-name { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
   .wmp-playlist-row.active { background: #1a3a66; color: #dcdf00; }
   .wmp-playlist-row:hover { background: #13233f; }
   .wmp-transport-bar { background: #0008ff; padding: 6px 10px 8px; border-top: 1px solid rgba(255,255,255,0.25); flex: none; }
@@ -1234,10 +1235,14 @@ function getDesktopIconSize(item) {
 }
 
 /* ---------- site map ---------- */
+const DEXY_ALBUM_NAME = 'd  e    x       y [tzr001]';
+const DEXY_ALBUM_PATH = 'content/desktop/Talazuri/albums/' + DEXY_ALBUM_NAME;
+const DEXY_ALBUM_ID = 'sync__content_desktop_talazuri_albums_d_e_x_y_tzr001';
 const items = {
   // Content-synced root folders are no longer hardcoded here; they are
   // populated at startup by loadDesktopRootsFromManifest() from content/desktop/manifest.json.
-  desktop:      { type: 'folder', name: 'desktop',        iconType: 'folder',  children: ['mycomputershortcut', 'ieshortcut', 'paintshortcut', 'chromashortcut', 'echotrailshortcut', 'rldshortcut'], modified: '2026-07-10' },
+  desktop:      { type: 'folder', name: 'desktop',        iconType: 'folder',  children: ['mycomputershortcut', 'ieshortcut', 'paintshortcut', 'chromashortcut', 'echotrailshortcut', 'rldshortcut', DEXY_ALBUM_ID], modified: '2026-07-10' },
+  [DEXY_ALBUM_ID]: { type: 'folder', name: DEXY_ALBUM_NAME, iconType: 'folder', syncFolder: DEXY_ALBUM_PATH, children: [], modified: '2026-12-19' },
 
   documents:    { type: 'folder', name: 'Documents',      iconType: 'document', children: ['readme'], modified: '2026-05-14' },
   catscans:     { type: 'folder', name: 'cat scans',      iconType: 'folder',   syncFolder: 'content/desktop/catscans', children: [], modified: '2026-07-08' },
@@ -1268,7 +1273,7 @@ const items = {
   audio_thursday:  { type: 'audio', name: 'thursday.mp3',  iconType: 'audio', file: 'audio/thursday.mp3', modified: '2026-07-08' },
   audio_friday:    { type: 'audio', name: 'friday.mp3',    iconType: 'audio', file: 'audio/friday.mp3', modified: '2026-07-08' },
 
-  // Default Songs Player startup source: loads tracks from /audio only.
+  // Synced view of the original /audio library.
   mpaudio:      { type: 'folder', name: 'audio',           iconType: 'folder',   syncFolder: 'audio', children: [], modified: '2026-07-08' },
 
   watchthisbabyyyyyyyy: { type: 'folder', name: 'watches & jewelry', iconType: 'folder', syncFolder: 'content/desktop/watchthisbabyyyyyyyy', children: [], modified: '2026-07-08' },
@@ -3664,7 +3669,7 @@ function inferTypeFromExt(name) {
 }
 
 const MP_LIBRARY_SOURCE_FOLDER_ID = 'audio';
-const MP_DEFAULT_PLAYLIST_ROOT_ID = MP_LIBRARY_SOURCE_FOLDER_ID;
+const MP_DEFAULT_PLAYLIST_ROOT_ID = DEXY_ALBUM_ID;
 const MP_AUDIO_PLACEHOLDER_SIZE_THRESHOLD = 256;
 
 function mpFindLibraryTrackIdByName(name) {
@@ -3853,6 +3858,7 @@ async function loadDesktopRootsFromManifest() {
       if (id === hiddenDesktopFolder) return false;
       const item = items[id];
       if (!item) return true;
+      if (id === DEXY_ALBUM_ID) return true;
       if (item.syncFolder && item.syncFolder.startsWith('content/')) return false;
       if (item.filePath && item.filePath.startsWith('content/')) return false;
       return true;
@@ -3863,6 +3869,9 @@ async function loadDesktopRootsFromManifest() {
     const fixedSet = new Set(fixed);
     for (const id of PINNED_SHORTCUTS) {
       if (!fixedSet.has(id)) { fixed.unshift(id); fixedSet.add(id); }
+    }
+    if (!fixedSet.has(DEXY_ALBUM_ID) && !trashItems.some(entry => entry.id === DEXY_ALBUM_ID && entry.parentId === 'desktop')) {
+      fixed.push(DEXY_ALBUM_ID);
     }
     const contentIds = entries
       .filter(e => e.type === 'folder' && e.name !== hiddenDesktopFolder)
@@ -8172,6 +8181,13 @@ async function mpDiscoverAudioItems(id, visited) {
 
 async function mpBuildPlaylist() {
   mpPlaylist = await mpDiscoverAudioItems(MP_DEFAULT_PLAYLIST_ROOT_ID);
+  mpPlaylist.sort((a, b) => {
+    const trackNumber = id => {
+      const match = items[id].name.match(/\[track\s+(\d+)\b/i);
+      return match ? Number(match[1]) : Infinity;
+    };
+    return trackNumber(a) - trackNumber(b);
+  });
 }
 
 async function mpBuildAllPlaylist() {
@@ -8179,7 +8195,7 @@ async function mpBuildAllPlaylist() {
 }
 
 async function mpBuildPlaylistForTrack(trackId) {
-  // On first open (empty playlist), seed with the default audio folder.
+  // On first open (empty playlist), seed with the default album.
   // On subsequent opens, keep the existing playlist and only add the new track.
   // Data-only: callers are responsible for calling mpRenderPlaylist() and
   // mpPreloadDurations() afterwards (openMediaPlayerWindow does this).
@@ -8578,7 +8594,7 @@ async function openMediaPlayerWindow(trackId) {
     bringToFront(id);
   }
 
-  // On the first open (empty playlist), seeds the default /audio folder
+  // On the first open (empty playlist), seeds the default album
   // playlist. On subsequent opens, only adds the new trackId to the front
   // without rebuilding the whole list. Use mpBuildAllPlaylist() for a
   // full-site "browse all music" mode.
@@ -8599,7 +8615,8 @@ async function openMediaPlayerWindow(trackId) {
 const DESKTOP_LEFT_GRID_JITTER = 0;
 const DESKTOP_DEFAULT_LAYOUT_SEED = 'desktop-default-v3';
 const INTERFACE_DESKTOP_SHORTCUT_ID = 'content__i_n_t_e_r_f_a_c_e_url';
-const DESKTOP_LEFT_REQUIRED_IDS = [INTERFACE_DESKTOP_SHORTCUT_ID, 'chromashortcut', 'ieshortcut', 'paintshortcut', 'echotrailshortcut', 'rldshortcut'];
+const DESKTOP_MP3_ID = 'content__i_will_literally_kill_myself_in_front_of_you_if_you_ever_leave_me_mp3';
+const DESKTOP_LEFT_REQUIRED_IDS = [INTERFACE_DESKTOP_SHORTCUT_ID, 'chromashortcut', 'ieshortcut', 'paintshortcut', 'echotrailshortcut', DESKTOP_MP3_ID, 'rldshortcut'];
 const DESKTOP_LEFT_REQUIRED_LABELS = new Set(['applications', 'technochrome', 'online', 'paint']);
 
 function hashString32(seed) {
@@ -9209,6 +9226,13 @@ function buildDesktopIcons() {
   const desktopChildren = items.desktop.children.slice();
   const interfaceIndex = desktopChildren.indexOf(INTERFACE_DESKTOP_SHORTCUT_ID);
   if (interfaceIndex > 0) desktopChildren.unshift(desktopChildren.splice(interfaceIndex, 1)[0]);
+  const mp3Index = desktopChildren.indexOf(DESKTOP_MP3_ID);
+  if (mp3Index !== -1) {
+    desktopChildren.splice(mp3Index, 1);
+    const lastShortcut = desktopChildren.reduce((last, id, index) =>
+      items[id] && items[id].type === 'shortcut' ? index : last, -1);
+    desktopChildren.splice(lastShortcut + 1, 0, DESKTOP_MP3_ID);
+  }
   desktopChildren.forEach((itemId, index) => {
     const item = items[itemId];
     if (!item) return;

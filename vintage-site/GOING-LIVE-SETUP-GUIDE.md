@@ -40,6 +40,8 @@ If you own a domain name, Netlify's dashboard has a **Domain settings** section 
 4. Wait about 30 seconds — Netlify detects the change, runs the build script, and republishes automatically.
 5. Refresh your live site — your new files/folders are on the desktop.
 
+The Songs Player starts with `d  e    x       y [tzr001]` from `content/desktop/Talazuri/albums/`, ordered by the track numbers in the filenames. Its desktop folder opens the same album.
+
 No editing `index.html` required for any of this.
 
 ## One important limitation

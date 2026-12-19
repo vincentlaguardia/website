@@ -35,6 +35,7 @@
     -webkit-touch-callout: none;
     user-select: none;
   }
+  #desktop-icons .desktop-icon-item img { width: 80px !important; height: 80px !important; }
   #desktop-icons .mobile-dragging { z-index: 10; opacity: 0.8; }
   .desktop-icon-item .label, .grid-item .label { font-size: 13px; overflow-wrap: anywhere; }
   #desktop .win98-window {
@@ -72,11 +73,7 @@
     min-width: 0 !important;
   }
   .folder-freeform-layout .grid-item { position: static !important; width: auto !important; min-width: 0; }
-  /* Per-item iconSize overrides (inline styles) made explorer icons uneven; use one size on mobile (64px; padded folder icons 96px so they look the same size as thumbnails). */
   .grid-item img { width: 64px !important; height: 64px !important; object-fit: contain; }
-  .grid-item img.folder-icon { width: 96px !important; height: 96px !important; }
-  .grid-item img.icon-ie, .grid-item img.icon-paint { width: 104px !important; height: 104px !important; }
-  .grid-item img.icon-solitaire { width: 120px !important; height: 120px !important; }
   .details-row { height: 44px; }
   #taskbar {
     height: var(--mobile-taskbar-height);

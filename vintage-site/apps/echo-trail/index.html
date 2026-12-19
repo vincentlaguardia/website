@@ -618,6 +618,11 @@
             <span id="splat-density-val">60</span>
           </div>
           <div class="sub-group" style="--group-color:#75D1D1;">
+          <div class="control-row">
+            <button type="button" class="item-toggle" data-target="splat-dot-size" data-off="1">Dot Size (px)</button>
+            <input type="range" id="splat-dot-size" min="1" max="6" step="1" value="1">
+            <span id="splat-dot-size-val">1</span>
+          </div>
           <div class="control-row" style="--row-color:#71D6D6;">
             <button type="button" class="item-toggle" data-target="splat-rot-h" data-off="0">Rotate H</button>
             <input type="range" id="splat-rot-h" min="0" max="100" value="0">
@@ -917,6 +922,7 @@
 <script src="../macro-diary/embed.js"></script>
 <script src="../desktop-preview.js"></script>
 <script src="../screen-tear.js"></script>
+<script src="../point-cloud-renderer.js"></script>
 <script>
 (function(){
   "use strict";
@@ -1945,9 +1951,13 @@
   // lifted into depth by luminance, rotated, perspective-projected, and drawn as
   // tiny hard-edged dots far-to-near over a black void. Points are jittered and
   // dark areas are sampled more sparsely, like a scanned cloud. Density sets the grid
-  // spacing; every dot is 1px.
-  function applyPointCloud(data, width, height, density, rotH, rotV, panX = 0, panY = 0, zoom = 100) {
-    if (density <= 0) return;
+  // spacing; dot size is rasterized separately from geometry.
+  const pointCloudRenderer = createPointCloudRenderer(buildPointCloud, () => ({ map: PC_DEPTH.map, key: PC_DEPTH.cur }));
+  function applyPointCloud(data, width, height, density, rotH, rotV, panX = 0, panY = 0, zoom = 100, dotSize = 1, cacheKey = 'default', reuseGeometry = false){
+    pointCloudRenderer(data, width, height, { density, rotH, rotV, panX, panY, zoom, dotSize }, cacheKey, reuseGeometry);
+  }
+  function buildPointCloud(data, width, height, density, rotH, rotV, panX = 0, panY = 0, zoom = 100) {
+    if (density <= 0) return [];
     const cell = Math.max(1.2, 10 - (density / 100) * 7.5);
     const yaw = rotH / 100 * Math.PI * 2, pitch = rotV / 100 * Math.PI * 2;
     const cY = Math.cos(yaw), sY = Math.sin(yaw), cP = Math.cos(pitch), sP = Math.sin(pitch);
@@ -2059,21 +2069,14 @@
       for (const p of pts) { p.x += ox; p.y += oy; }
     }
     pts.sort((a, b) => a.z - b.z);
-    data.fill(0);
-    for (let i = 3; i < data.length; i += 4) data[i] = 255;
-    const paint = (px, py, ch, value) => {
-      const x = Math.floor(px), y = Math.floor(py);
-      if (x >= 0 && x < width && y >= 0 && y < height) data[(y * width + x) * 4 + ch] = value;
-    };
     for (const p of pts) {
       const fade = Math.max(0.75, Math.min(1, 0.9 + p.z / (depthScale * 4))) * p.dim;
       const r0 = src[p.i], g0 = src[p.i + 1], b0 = src[p.i + 2];
       const mean = (r0 + g0 + b0) / 3;
       const vivid = (v) => Math.max(0, Math.min(255, (mean + (v - mean) * 1.5) * 1.3)) * fade;
-      paint(p.x, p.y, 0, vivid(r0));
-      paint(p.x, p.y, 1, vivid(g0));
-      paint(p.x, p.y, 2, vivid(b0));
+      p.r = vivid(r0); p.g = vivid(g0); p.b = vivid(b0);
     }
+    return pts;
   }
 
   // ---------- Vending Machine ----------
@@ -3579,7 +3582,8 @@
         rotV: rowVal('splat-rot-v'),
         panX: pcPanValue('splat-pan-x') + rowVal('splat-move-x'),
         panY: pcPanValue('splat-pan-y') + rowVal('splat-move-y'),
-        zoom: rowVal('splat-zoom')
+        zoom: rowVal('splat-zoom'),
+        dotSize: rowVal('splat-dot-size')
       },
       distort:{
         stretch: rowVal('fx-stretch'),
@@ -3716,7 +3720,7 @@
     return out;
   }
 
-  function renderToCanvas(srcCanvas, destCanvas, liveOpts){
+  function renderToCanvas(srcCanvas, destCanvas, liveOpts, reuseCloud = false){
     const w=srcCanvas.width, h=srcCanvas.height;
     if(w===0||h===0) return;
     let cur = drawPhotoLayers(srcCanvas);
@@ -3726,7 +3730,7 @@
       if(!o) return;
       if(l.opacity > 0 && o.splat.density > 0) pointCloud = true;
       const out = document.createElement('canvas');
-      applyFxPass(cur, out, o);
+      applyFxPass(cur, out, o, l.id, reuseCloud);
       cur = mixLayer(cur, out, l.opacity, l.blendMode);
     });
     destCanvas.width=w; destCanvas.height=h;
@@ -3739,7 +3743,7 @@
     });
   }
 
-  function applyFxPass(srcCanvas, destCanvas, opts){
+  function applyFxPass(srcCanvas, destCanvas, opts, cloudKey = 'default', reuseCloud = false){
     const w=srcCanvas.width, h=srcCanvas.height;
     destCanvas.width=w; destCanvas.height=h;
     const sctx = srcCanvas.getContext('2d');
@@ -3764,7 +3768,7 @@
     applyMoire(data,w,h,opts.moire);
     // Vending Machine dot-grid overlay applied after all other effects.
     applyVendingMachine(data,w,h,opts.vm.amount,opts.vm.dotSize,opts.vm.spacing,opts.vm.glow,opts.vm.chroma);
-    applyPointCloud(data,w,h,opts.splat.density,opts.splat.rotH,opts.splat.rotV,opts.splat.panX,opts.splat.panY,opts.splat.zoom);
+    applyPointCloud(data,w,h,opts.splat.density,opts.splat.rotH,opts.splat.rotV,opts.splat.panX,opts.splat.panY,opts.splat.zoom,opts.splat.dotSize,cloudKey,reuseCloud);
     dctx.putImageData(imgData,0,0);
   }
 
@@ -3802,9 +3806,27 @@
     renderPending=true;
     requestAnimationFrame(()=>{ renderPending=false; doRender(); });
   }
+  const pointCloudPreviewSource = document.createElement('canvas');
   function doRender(){
     ensurePointCloudDepth();
-    renderToCanvas(workingCanvas, previewCanvas, getOpts());
+    const opts = getOpts();
+    const cloud = fxLayers.some(layer => layer.enabled && layer.opacity > 0 &&
+      (layer.id === selectedFxId ? opts : layer.opts)?.splat.density > 0);
+    const maxSize = 700 * Math.min(2, window.devicePixelRatio || 1);
+    let source = workingCanvas;
+    if(cloud && maxSize > Math.max(workingCanvas.width, workingCanvas.height)){
+      const scale = maxSize / Math.max(originalCanvas.width, originalCanvas.height);
+      const width = Math.max(1, Math.round(originalCanvas.width * scale));
+      const height = Math.max(1, Math.round(originalCanvas.height * scale));
+      if(pointCloudPreviewSource.width !== width || pointCloudPreviewSource.height !== height){
+        pointCloudPreviewSource.width = width; pointCloudPreviewSource.height = height;
+      }
+      const context = pointCloudPreviewSource.getContext('2d');
+      context.clearRect(0, 0, width, height);
+      context.drawImage(originalCanvas, 0, 0, width, height);
+      source = pointCloudPreviewSource;
+    }
+    renderToCanvas(source, previewCanvas, opts);
   }
 
   function clearOnboardingState(){
@@ -4056,7 +4078,7 @@
 
   // ---------- UI wiring ----------
   function updateAllSpans(){
-    ['splat-zoom','splat-move-x','splat-move-y'].forEach(id => { $(id+'-val').textContent = $(id).value; });
+    ['splat-dot-size','splat-zoom','splat-move-x','splat-move-y'].forEach(id => { $(id+'-val').textContent = $(id).value; });
     ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(id=>{
       const span = $(id+'-val');
       if(span) span.textContent = $(id).value;
@@ -4506,7 +4528,7 @@
     'moire-amount':['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v'],
     'scan-tear':['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average'],
     'vm-amount':['vm-dot-size','vm-spacing','vm-glow','vm-chroma'],
-    'splat-density':['splat-rot-h','splat-rot-v','splat-zoom','splat-move-x','splat-move-y'],
+    'splat-density':['splat-dot-size','splat-rot-h','splat-rot-v','splat-zoom','splat-move-x','splat-move-y'],
     'pixel-size':['pixel-strange']
   };
   // Palette and Strength are one switch: setting either sets both.
@@ -4725,6 +4747,7 @@
     // Resets orientation, position and size (zoom) of the view.
     resetPointCloudView = () => {
       $('splat-zoom').value = 100;
+      $('splat-dot-size').value = 1;
       ['splat-move-x','splat-move-y'].forEach(id => { $(id).value = 0; });
       updateAllSpans();
       ['splat-pan-x', 'splat-pan-y'].forEach(id => { $(id).value = 0; });
@@ -4870,6 +4893,7 @@
     $('splat-rot-h').value=0;                 setRowActive('splat-rot-h', false);
     $('splat-rot-v').value=0;                 setRowActive('splat-rot-v', false);
     $('splat-zoom').value=100;                setRowActive('splat-zoom', false);
+    $('splat-dot-size').value=1;              setRowActive('splat-dot-size', false);
     ['splat-move-x','splat-move-y'].forEach(id => { $(id).value = 0; setRowActive(id, false); });
     ['splat-pan-x','splat-pan-y'].forEach(id => { if($(id)) $(id).value = 0; });
 
@@ -4906,8 +4930,12 @@
     }
     const temp = document.createElement('canvas');
     if(renderPending && (view3d() || previewCanvas.classList.contains('pixel-preview'))) doRender();
-    if(view3d() || previewCanvas.classList.contains('pixel-preview')){
-      // Flatten the visible 3D pose without rebuilding a much denser cloud at export resolution.
+    if(previewCanvas.classList.contains('pixel-preview')){
+      renderToCanvas(originalCanvas, temp, getOpts(), true);
+      return temp;
+    }
+    if(view3d()){
+      // Flatten the visible Rodeo pose without rerendering it at export resolution.
       temp.width = originalCanvas.width; temp.height = originalCanvas.height;
       const ctx = temp.getContext('2d');
       ctx.imageSmoothingEnabled = !previewCanvas.classList.contains('pixel-preview');
@@ -5070,7 +5098,7 @@
     });
 
     $('zoom-slider').addEventListener('input', ()=>{ setZoom(parseInt($('zoom-slider').value,10)); });
-    ['splat-zoom','splat-move-x','splat-move-y'].forEach(bindRange);
+    ['splat-dot-size','splat-zoom','splat-move-x','splat-move-y'].forEach(bindRange);
 
     ['image-exposure','pixel-size','pixel-strange','topo-levels','topo-spacing','topo-thickness','topo-strength','dither-levels','grain-intensity','grain-size','scan-intensity','scan-spacing','scan-chroma','scan-tracking','scan-vignette','scan-tear','scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average','scan-vmisalign','echo-amount','echo-bg','moire-amount','moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v','vm-amount','vm-dot-size','vm-spacing','vm-glow','vm-chroma','fx-stretch','fx-warp','fx-vtear','fx-htear','fx-opacity','fx-glitch','fx-dissolve','fx-txtgrain','text-size','text-scale-x','text-scale-y','text-rotation','text-opacity','splat-density','splat-rot-h','splat-rot-v','tc-a','tc-b'].forEach(bindRange);
     $('topo-palette').addEventListener('input', scheduleRender);
@@ -5092,7 +5120,7 @@
         if(LINKED_ROWS[targetId]) setRowActive(targetId, isActive);
         if(EFFECT_PARAMS[targetId]) EFFECT_PARAMS[targetId].forEach(id => setRowActive(id, isActive));
                 if(isActive){
-          if(['splat-rot-h','splat-rot-v','splat-zoom','splat-move-x','splat-move-y'].includes(targetId)) setRowActive('splat-density', true);
+          if(['splat-dot-size','splat-rot-h','splat-rot-v','splat-zoom','splat-move-x','splat-move-y'].includes(targetId)) setRowActive('splat-density', true);
           if(['topo-palette','topo-levels','topo-spacing','topo-thickness'].includes(targetId)) setRowActive('topo-strength', true);
           if(['moire-scale','moire-rotate','moire-zoom','moire-opacity','moire-rodeo','moire-rodeo-h','moire-rodeo-v'].includes(targetId)) setRowActive('moire-amount', true);
           if(['scan-tear-shift','scan-tear-position','scan-tear-density','scan-tear-variance','scan-tear-asymmetry','scan-tear-lineweight','scan-tear-average'].includes(targetId)) setRowActive('scan-tear', true);

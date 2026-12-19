@@ -46,6 +46,14 @@ sliders change the effect itself in both apps, so their framing is included in
 exports. These are separate from preview navigation. Reset restores 100% effect
 zoom and zero offsets.
 
+Point Cloud's **Dot Size (px)** controls hard-edged dots from 1 to 6 output
+pixels independently of **Density**, which controls how many points are sampled.
+Geometry is sampled at up to 700 pixels and cached per effect layer; changing
+dot size does not rebuild it. High-DPI previews render at up to 1400 pixels.
+Native-resolution exports redraw the cached points rather than enlarging a
+preview bitmap, retaining the current pose with genuinely finer one-pixel dots.
+Preview zoom and RLD's inherited label crop can still magnify those dots.
+
 In Record Label Designer, plain dragging an imported jacket photo without Point
 Cloud keeps the existing image-layer move behavior. Its resize handles remain
 editable, including with Point Cloud enabled. These edits change exported artwork.
@@ -64,7 +72,7 @@ Virtual-desktop export requires opening the app inside the site. Browser
 downloads use your browser's configured download location.
 Echo Trail's computer export opens the native Save dialog before rendering when
 supported. Point Cloud and Rodeo exports flatten the visible 3D pose into a PNG
-at the document's output size; Point Cloud preserves its hard-edged dots.
+at the document's output size; Point Cloud redraws cached geometry with hard-edged dots.
 File export always saves a still image, even with a recorded loop. Use the
 dedicated loop export controls for animations.
 The toolbar's File dropdown also contains recent images, import, reset, About,

@@ -102,6 +102,12 @@ Animation exports retain their existing sizes for playback performance.</p>
     keys.forEach(key => localStorage.setItem(key, JSON.stringify(swatches)));
     for(const name of ['echo-trail', 'rld']){
       app = await load('apps/' + name + '/');
+      Object.defineProperty(app.win, 'devicePixelRatio', { configurable:true, value:2 });
+      const cloudWidths = [], originalPaint = app.win.paintPointCloud;
+      app.win.paintPointCloud = function(data,width,height,points,size){
+        cloudWidths.push(width);
+        return originalPaint(data,width,height,points,size);
+      };
       if(name === 'rld') app.doc.getElementById('tab-sleeve').click();
       await settle();
       const canvas = app.doc.getElementById('preview-canvas');
@@ -130,27 +136,36 @@ Animation exports retain their existing sizes for playback performance.</p>
         app.doc.getElementById('splat-rot-h').dispatchEvent(new app.win.Event('input', { bubbles:true }));
         await settle();
         const proto = app.win.CanvasRenderingContext2D.prototype, drawImage = proto.drawImage;
-        let flattened = false, hardEdges = false, pickerFirst = false, saved, expectedPixels;
+        let flattened = false, hardEdges = false, pickerFirst = false, saved, nativePoints;
+        const paint = app.win.paintPointCloud;
+        app.win.paintPointCloud = function(data,width,height,points,size){
+          if(width === 2500) nativePoints = { count:points.length/5, size };
+          return paint(data,width,height,points,size);
+        };
+        const coverage = pixels => {
+          let count=0, minX=Infinity, maxX=-Infinity, minY=Infinity, maxY=-Infinity;
+          for(let i=0;i<pixels.data.length;i+=4){
+            if(!pixels.data[i] && !pixels.data[i+1] && !pixels.data[i+2]) continue;
+            const x=(i/4)%pixels.width, y=Math.floor(i/4/pixels.width);
+            count++; minX=Math.min(minX,x); maxX=Math.max(maxX,x); minY=Math.min(minY,y); maxY=Math.max(maxY,y);
+          }
+          return { fraction:count/(pixels.width*pixels.height), bounds:[minX/pixels.width,maxX/pixels.width,minY/pixels.height,maxY/pixels.height] };
+        };
+        const previewCoverage = coverage(canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height));
         proto.drawImage = function(...args){
           if(args[0] === canvas && this.canvas !== canvas){
             flattened = true; hardEdges = this.imageSmoothingEnabled === false;
-            const expected = app.doc.createElement('canvas');
-            expected.width = this.canvas.width; expected.height = this.canvas.height;
-            const context = expected.getContext('2d');
-            context.imageSmoothingEnabled = this.imageSmoothingEnabled;
-            drawImage.call(context, ...args);
-            expectedPixels = context.getImageData(0, 0, expected.width, expected.height).data;
           }
           return drawImage.apply(this, args);
         };
         app.win.showSaveFilePicker = async () => {
-          pickerFirst = app.captures.length === 0 && !flattened;
+          pickerFirst = app.captures.length === 0 && !nativePoints;
           return { createWritable:async()=>({ write:async blob=>{ saved = blob; }, close:async()=>{} }) };
         };
         try{
           const files = await exportsAfter(app, '#fd-save');
           check('echo-trail: native Save opens before encoding the 3D image', pickerFirst);
-          check('echo-trail: computer export flattens the visible Point Cloud with hard edges', flattened && hardEdges);
+          check('echo-trail: computer export redraws one-pixel dots at native resolution', nativePoints?.count > 0 && nativePoints.size === 1 && !flattened);
           check('echo-trail: native destination receives a full-size still PNG',
             saved?.type === 'image/png' && files.length === 1 && files[0].width === 2500 && files[0].height === 1250);
           const bitmap = await createImageBitmap(saved);
@@ -158,9 +173,11 @@ Animation exports retain their existing sizes for playback performance.</p>
           decoded.width = bitmap.width; decoded.height = bitmap.height;
           const context = decoded.getContext('2d');
           drawImage.call(context, bitmap, 0, 0);
-          const actualPixels = context.getImageData(0, 0, decoded.width, decoded.height).data;
-          check('echo-trail: saved PNG exactly preserves the flattened 3D frame',
-            expectedPixels.length === actualPixels.length && expectedPixels.every((value,index)=>value === actualPixels[index]));
+          const actual = coverage(context.getImageData(0, 0, decoded.width, decoded.height));
+          check('echo-trail: native dots are substantially finer than an enlarged preview',
+            actual.fraction < previewCoverage.fraction / 2);
+          check('echo-trail: native redraw preserves the current normalized 3D pose',
+            actual.bounds.every((value,index)=>Math.abs(value-previewCoverage.bounds[index]) < .01));
           bitmap.close();
           toggle.click();
           const moire = app.doc.querySelector('[data-target="moire-amount"]');
@@ -178,7 +195,7 @@ Animation exports retain their existing sizes for playback performance.</p>
           const rodeoFiles = await exportsAfter(app, '#fd-save');
           check('echo-trail: Rodeo 3D pose also flattens smoothly into a still PNG',
             flattened && !hardEdges && saved?.type === 'image/png' && rodeoFiles.length === 1);
-        } finally { proto.drawImage = drawImage; app.win.showSaveFilePicker = undefined; }
+        } finally { proto.drawImage = drawImage; app.win.paintPointCloud = paint; app.win.showSaveFilePicker = undefined; }
       } else {
         const proto = app.win.CanvasRenderingContext2D.prototype, drawImage = proto.drawImage;
         const crops = [];
@@ -207,6 +224,7 @@ Animation exports retain their existing sizes for playback performance.</p>
           files.length === 3 && files.every(f => f.width === 2500 && f.height === 2500 && f.type === 'image/png'));
         check('rld: export restores the selected tab', app.doc.getElementById('tab-sleeve').classList.contains('active'));
       }
+      check(name + ': Point Cloud previews use 1400-pixel rendering on high-DPI displays', cloudWidths.includes(1400));
       app.frame.remove(); app = null;
     }
     app = await load('apps/chroma/');

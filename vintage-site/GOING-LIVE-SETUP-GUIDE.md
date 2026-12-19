@@ -42,7 +42,7 @@ If you own a domain name, Netlify's dashboard has a **Domain settings** section 
 
 The Songs Player starts with `d  e    x       y [tzr001]` from `content/desktop/Talazuri/albums/`, ordered by the track numbers in the filenames. Track 3 is selected initially; press Play to start it. The track display is also a seek bar and scrolls long titles. The taskbar controls volume, and closing the player stops playback. Its desktop folder opens the same album.
 
-The uploaded covers now live in `content/desktop/album art/`, visible as an **album art** desktop folder. Upload future covers there. The player displays mapped covers as circular crops rotating at 33 RPM (one revolution every 60/33 seconds), unless reduced motion is enabled. All Dexy tracks use `tzr001 [d e x y].png`; Livvy AM's Monday-Friday tracks use `livvy am.jpg`, `livvy am 5.jpg`, `livvvy am 3.jpg`, `livva am2.jpg`, and `livva am 4.jpg`, respectively. The desktop track “i will literally kill myself in front of you if you ever leave me” uses `takataka.png`. Unmapped tracks retain the original eye visualizer.
+The uploaded covers now live in `content/desktop/album art/`, visible as an **album art** desktop folder. Upload future covers there. The player displays mapped covers as circular crops rotating at 21.45 RPM (one revolution every 60/21.45 seconds), unless reduced motion is enabled. All Dexy tracks use `tzr001 [d e x y].png`; Livvy AM's Monday-Friday tracks use `livvy am.jpg`, `livvy am 5.jpg`, `livvvy am 3.jpg`, `livva am2.jpg`, and `livva am 4.jpg`, respectively. The desktop track “i will literally kill myself in front of you if you ever leave me” uses `takataka.png`. Unmapped tracks retain the original eye visualizer.
 
 No editing `index.html` required for any of this.
 

@@ -392,7 +392,17 @@
   .modal-text h3{ margin:0 0 6px 0; font-size:14px; }
   .modal-text p{ margin:4px 0; font-size:11px; line-height:1.5; }
   .export-pick-row{ display:flex; align-items:center; gap:8px; margin:8px 0 0; font-size:12px; cursor:pointer; }
-  .export-pick-row input{ margin:0; }
+  #export-pick-overlay .title-bar{ background:linear-gradient(90deg,#3b1c54,#cebade 90%); }
+  /* Win98-style checkbox: square sunken box with a hard-edged tick. */
+  .export-pick-row input{
+    -webkit-appearance:none; appearance:none; margin:0; flex:0 0 auto; width:16px; height:16px; border-radius:0;
+    background:#fff; border:2px solid; border-color:#808080 #fff #fff #808080; box-shadow:inset 1px 1px 0 #000;
+    position:relative; cursor:pointer;
+  }
+  .export-pick-row input:checked::after{
+    content:''; position:absolute; left:4px; top:0; width:4px; height:8px;
+    border:solid #000; border-width:0 2px 2px 0; transform:rotate(45deg);
+  }
   .modal-actions{ display:flex; gap:8px; justify-content:flex-end; padding:0 16px 14px; }
 
   /* ---- Advanced text overlay + distortion additions ---- */

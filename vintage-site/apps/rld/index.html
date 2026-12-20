@@ -5759,17 +5759,26 @@
     jc.fillStyle = g; jc.fillRect(0,0,S,S);
     jc.restore();
   }
-  // Barely raised ring around the spindle hole, rendered as a faint hairline groove.
+  // A single raised ring under the label: a tiny shadow on the side away from the light (lower-right, matching the
+  // jacket's shadow direction) and a barely-there catch-light on the near side, so it fades around the ring.
   function addLabelTexture(c, cx, cy, lr){
     c.save();
     c.beginPath(); c.arc(cx, cy, lr, 0, Math.PI*2); c.clip();
-    // The step is a tiny fraction of a mm: just a hairline crease with a barely-there highlight beside it.
-    const rr = lr * 0.33, lw = Math.max(1, lr * 0.004);
-    c.lineWidth = lw;
-    c.strokeStyle = 'rgba(0,0,0,0.10)';
-    c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI*2); c.stroke();
-    c.strokeStyle = 'rgba(255,255,255,0.18)';
-    c.beginPath(); c.arc(cx - lw*0.7, cy - lw*0.7, rr, 0, Math.PI*2); c.stroke();
+    const rr = lr * 0.33, lw = Math.max(1, lr * 0.005);
+    const k = rr * Math.SQRT1_2;
+    const side = (rgb, a, lightSide) => {
+      const g = c.createLinearGradient(cx - k, cy - k, cx + k, cy + k);
+      g.addColorStop(0, rgb + (lightSide ? a : 0) + ')');
+      g.addColorStop(0.5, rgb + '0)');
+      g.addColorStop(1, rgb + (lightSide ? 0 : a) + ')');
+      return g;
+    };
+    c.lineWidth = lw * 1.6;
+    c.strokeStyle = side('rgba(255,255,255,', 0.06, true);
+    c.beginPath(); c.arc(cx - lw * 0.8, cy - lw * 0.8, rr, 0, Math.PI*2); c.stroke();
+    c.lineWidth = lw * 1.4;
+    c.strokeStyle = side('rgba(0,0,0,', 0.28, false);
+    c.beginPath(); c.arc(cx + lw * 0.7, cy + lw * 0.7, rr, 0, Math.PI*2); c.stroke();
     c.restore();
   }
   // A touch of age on the printed label: faint grain and a soft diagonal sheen (no light rim band at the window edge).
@@ -5952,17 +5961,11 @@
   }
 
   // Saved single-document files share the composed view's label wear, paper and cut-edge rim.
-  // Near-black spindle hole with a soft shadowed edge.
+  // Near-black spindle hole with a crisp edge.
   function drawSpindleHole(c, cx, cy, r){
     c.save();
-    const g = c.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.25);
-    g.addColorStop(0, 'rgba(4,4,4,1)');
-    g.addColorStop(0.8, 'rgba(8,8,8,1)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = g;
-    c.beginPath(); c.arc(cx, cy, r * 1.25, 0, Math.PI*2); c.fill();
-    c.strokeStyle = 'rgba(0,0,0,0.6)'; c.lineWidth = Math.max(1, r * 0.12);
-    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI*2); c.stroke();
+    c.fillStyle = 'rgb(8,8,8)';
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI*2); c.fill();
     c.restore();
   }
   // Cut edge of the jacket window as seen on a flatbed scan: a crisp dark crescent on the upper-left

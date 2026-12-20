@@ -394,6 +394,8 @@
   .export-pick-row{ display:flex; align-items:center; gap:8px; margin:8px 0 0; font-size:12px; cursor:pointer; }
   #export-pick-overlay .title-bar{ background:linear-gradient(90deg,#3b1c54,#cebade 90%); }
   /* Win98-style checkbox: square sunken box with a hard-edged tick. */
+  .export-pick-opt{ margin-top:14px; padding-top:10px; border-top:1px solid #808080; }
+  .export-pick-hint{ font-size:11px; color:#444; margin:4px 0 0 24px; }
   .export-pick-row input{
     -webkit-appearance:none; appearance:none; margin:0; flex:0 0 auto; width:16px; height:16px; border-radius:0;
     background:#fff; border:2px solid; border-color:#808080 #fff #fff #808080; box-shadow:inset 1px 1px 0 #000;
@@ -1103,9 +1105,11 @@
       <div class="modal-body">
         <div class="modal-text">
           <h3>Which versions do you want to download?</h3>
-          <label class="export-pick-row"><input type="checkbox" value="both" checked> Both (jacket over label)</label>
-          <label class="export-pick-row"><input type="checkbox" value="jacket" checked> Jacket</label>
-          <label class="export-pick-row"><input type="checkbox" value="label" checked> Label</label>
+          <label class="export-pick-row"><input type="checkbox" data-version value="both" checked> Both (jacket over label)</label>
+          <label class="export-pick-row"><input type="checkbox" data-version value="jacket" checked> Jacket</label>
+          <label class="export-pick-row"><input type="checkbox" data-version value="label" checked> Label</label>
+          <label class="export-pick-row export-pick-opt"><input type="checkbox" id="export-shadows" checked> Include shadows &amp; wear</label>
+          <div class="export-pick-hint">Untick for a clean print file: no vignette, window shadow, label ring or paper wear.</div>
         </div>
       </div>
       <div class="modal-actions">
@@ -6010,23 +6014,29 @@
     c.fillRect(0, 0, S, S);
     c.restore();
   }
+  // When false, exports skip the aesthetic shading (wear, vignette, window shadow, label ring) for a clean print file.
+  let exportShadows = true;
   function renderExportCanvas(){
     const out = renderOutputCanvas();
     if(!out || docMode === 'combined') return out;
     const c = out.getContext('2d'), S = out.width;
     if(docMode === 'label'){
-      addLabelTexture(c, S/2, S/2, S/2);
-      addLabelWear(c, S/2, S/2, S/2);
+      if(exportShadows){
+        addLabelTexture(c, S/2, S/2, S/2);
+        addLabelWear(c, S/2, S/2, S/2);
+      }
       drawSpindleHole(c, S/2, S/2, S/2 * LABEL_HOLE_RATIO);
     } else if(docMode === 'sleeve'){
-      addJacketTexture(c, S, S/2, S/2, S * (12 / 12.375) / 2, getExportLook().wear);
+      if(exportShadows) addJacketTexture(c, S, S/2, S/2, S * (12 / 12.375) / 2, getExportLook().wear);
       // Window edge and spindle as in the unit view, rendered like a flatbed scan.
       const lr = S * (4 / 12.375) / 2, holeR = lr + Math.max(4, S * 0.007);
-      drawWindowShadow(c, S/2, S/2, holeR, S, getExportLook().shadow);
-      addLabelTexture(c, S/2, S/2, lr);
+      if(exportShadows){
+        drawWindowShadow(c, S/2, S/2, holeR, S, getExportLook().shadow);
+        addLabelTexture(c, S/2, S/2, lr);
+      }
       drawSpindleHole(c, S/2, S/2, lr * LABEL_HOLE_RATIO);
     }
-    addExportVignette(c, S);
+    if(exportShadows) addExportVignette(c, S);
     return out;
   }
 
@@ -6043,8 +6053,10 @@
       cv.width = cv.height = S;
       const jc = cv.getContext('2d');
       jc.drawImage(parts.sleeve, 0, 0, S, S);
-      addJacketTexture(jc, S, S/2, S/2, vr, getExportLook().wear);
-      addExportVignette(jc, S);
+      if(exportShadows){
+        addJacketTexture(jc, S, S/2, S/2, vr, getExportLook().wear);
+        addExportVignette(jc, S);
+      }
       jc.globalCompositeOperation = 'destination-out';
       jc.beginPath(); jc.arc(S/2, S/2, holeR, 0, Math.PI*2); jc.fill();
       return cv;
@@ -6059,22 +6071,25 @@
     c.fillStyle = '#0c0c0c';
     c.beginPath(); c.arc(S/2, S/2, holeR * LABEL_HOLE_RATIO * 1.3, 0, Math.PI*2); c.fill();
     c.drawImage(parts.label, S/2 - holeR, S/2 - holeR, holeR*2, holeR*2);
-    addLabelTexture(c, S/2, S/2, holeR);
-    addLabelWear(c, S/2, S/2, holeR);
+    if(exportShadows){
+      addLabelTexture(c, S/2, S/2, holeR);
+      addLabelWear(c, S/2, S/2, holeR);
+    }
     drawSpindleHole(c, S/2, S/2, holeR * LABEL_HOLE_RATIO);
     c.drawImage(mkJacket(), 0, 0);
-    drawWindowShadow(c, S/2, S/2, holeR, S, getExportLook().shadow);
+    if(exportShadows) drawWindowShadow(c, S/2, S/2, holeR, S, getExportLook().shadow);
     return { jacket, both };
   }
 
   // Export always produces the label, the jacket (with its hole) and the jacket over the label, whatever tab is open.
-  function renderAllExports(wanted = ['label', 'jacket', 'both']){
+  function renderAllExports(wanted = ['label', 'jacket', 'both'], shadows = true){
     if(!originalCanvas.width || !originalCanvas.height) throw new Error('Load an image first.');
     if(renderPending) doRender();
     const start = docMode;
     const out = [];
     const previousReuse = reusePointCloudGeometry;
     reusePointCloudGeometry = true;
+    exportShadows = shadows;
     try{
       if(wanted.includes('label')){
         switchDoc('label');
@@ -6095,6 +6110,7 @@
       }
     } finally{
       reusePointCloudGeometry = previousReuse;
+      exportShadows = true;
       switchDoc(start);
       exportLook = null;
       scheduleRender();
@@ -6106,7 +6122,8 @@
   function chooseExportVersions(){
     return new Promise(resolve=>{
       const overlay = $('export-pick-overlay'), go = $('export-pick-go');
-      const boxes = [...overlay.querySelectorAll('input[type=checkbox]')];
+      const boxes = [...overlay.querySelectorAll('input[type=checkbox][data-version]')];
+      const shadowsBox = $('export-shadows');
       const sync = ()=>{ go.disabled = !boxes.some(b=>b.checked); };
       const close = value=>{
         overlay.classList.remove('show');
@@ -6117,7 +6134,7 @@
         document.removeEventListener('keydown', onKey);
         resolve(value);
       };
-      const onGo = ()=>close(boxes.filter(b=>b.checked).map(b=>b.value));
+      const onGo = ()=>close({ versions: boxes.filter(b=>b.checked).map(b=>b.value), shadows: shadowsBox.checked });
       const onCancel = ()=>close(null);
       const onBackdrop = e=>{ if(e.target === overlay) close(null); };
       const onKey = e=>{ if(e.key === 'Escape') close(null); };
@@ -6133,8 +6150,8 @@
   }
 
   async function savePNGToDisk(){
-    const wanted = await chooseExportVersions();
-    if(!wanted) return;
+    const choice = await chooseExportVersions();
+    if(!choice) return;
     let directory;
     if(typeof window.showDirectoryPicker === 'function'){
       try{
@@ -6145,7 +6162,7 @@
       }
     }
     const tag = timestampTag();
-    const files = renderAllExports(wanted);
+    const files = renderAllExports(choice.versions, choice.shadows);
     for(const f of files){
       const blob = await canvasToBlob(f.canvas, 'image/png');
       if(!blob) throw new Error('Could not encode the ' + f.name + ' image.');

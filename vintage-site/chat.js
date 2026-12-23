@@ -13,6 +13,7 @@ if (!myName) {
   try { sessionStorage.setItem('chat-name', myName); } catch (e) {}
 }
 
+const CHAT_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13v8h-7l-3 3v-3h-3z" fill="#fff" stroke="#000"/><rect x="4" y="5" width="8" height="1.2" fill="#000080"/><rect x="4" y="7.5" width="5" height="1.2" fill="#000080"/></svg>';
 const peers = new Map();   // peerId -> { name, unread, messages: [{mine, text, t}] }
 let activePeer = null;
 let ui = null;
@@ -191,7 +192,7 @@ function openChatWindow() {
   makeDraggable(win, titlebar);
 
   openWindows[id] = { el: win, minimized: false, titlebarEl: titlebar, cleanup: () => { ui = null; } };
-  addTaskbarEntry(id, 'chat', genericIcon(14));
+  addTaskbarEntry(id, 'chat', CHAT_ICON);
   bringToFront(id);
   renderUsers();
   renderLog();

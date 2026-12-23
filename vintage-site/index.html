@@ -1159,6 +1159,7 @@
   </style>
 <link rel="stylesheet" href="mobile.css">
 <script src="mobile.js" defer></script>
+<script type="module" src="chat.js"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none;">
@@ -1354,6 +1355,7 @@
         <div class="menu-item" id="menu-macro-diary">Color Diary</div>
         <!-- colormixer95 hidden: <div class="menu-item" id="menu-colormixer95">colormixer95</div> -->
         <div class="menu-item" id="menu-static">static coefficient calculator</div>
+        <div class="menu-item" id="menu-chat">chat - who's online</div>
       </div>
     </div>
     <div class="menu-item" id="menu-documents">Documents</div>
@@ -10042,6 +10044,11 @@ document.getElementById('menu-static').addEventListener('click', () => {
   document.getElementById('start-menu').style.display = 'none';
   document.getElementById('start-button').classList.remove('pressed');
   openStaticWindow();
+});
+document.getElementById('menu-chat').addEventListener('click', () => {
+  document.getElementById('start-menu').style.display = 'none';
+  document.getElementById('start-button').classList.remove('pressed');
+  if (window.openChatWindow) openChatWindow();
 });
 /* ---------- login ---------- */
 let loginInProgress = false;

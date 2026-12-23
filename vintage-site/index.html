@@ -1355,7 +1355,7 @@
         <div class="menu-item" id="menu-macro-diary">Color Diary</div>
         <!-- colormixer95 hidden: <div class="menu-item" id="menu-colormixer95">colormixer95</div> -->
         <div class="menu-item" id="menu-static">static coefficient calculator</div>
-        <div class="menu-item" id="menu-chat">chat - who's online</div>
+        <div class="menu-item" id="menu-chat">chat</div>
       </div>
     </div>
     <div class="menu-item" id="menu-documents">Documents</div>
@@ -10117,9 +10117,11 @@ async function tryLogin() {
     updateClock();
     setInterval(updateClock, 30000);
     // Keep startup apps in the taskbar so the desktop is visible on mobile.
+    // Taskbar order: chat, songs player, internet.
+    if (window.openChatWindow) { openChatWindow(); toggleMinimize('chat'); }
+    await openMediaPlayerWindow();
     openBrowserWindow('https://en.wikipedia.org/wiki/United_States_involvement_in_regime_change');
     toggleMinimize('browser');
-    openMediaPlayerWindow();
     if (window.matchMedia('(max-width: 768px), (max-width: 1024px) and (max-height: 500px) and (pointer: coarse)').matches) {
       toggleMinimize('mediaplayer');
     }

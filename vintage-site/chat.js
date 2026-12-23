@@ -41,6 +41,11 @@ style.textContent = `
   .chat-btn:active{box-shadow:inset 1px 1px 0 #0a0a0a,inset -1px -1px 0 var(--acc-light);padding:4px 13px 2px 15px}
   .chat-btn:disabled{background:#a0a0a0;color:#666;cursor:default;box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #808080}
   .chat-form input{border:2px inset #808080;font:inherit;padding:3px}
+  .taskbar-item[data-id="chat"]{position:relative}
+  .chat-taskbar-bubble{position:absolute;top:-6px;right:-4px;min-width:16px;height:16px;line-height:16px;box-sizing:border-box;
+    padding:0 4px;border-radius:8px;background:#e00;color:#fff;font:bold 10px Tahoma,Arial,sans-serif;text-align:center;
+    border:1px solid #fff;pointer-events:none;animation:chat-pop .4s ease-out}
+  @keyframes chat-pop{0%{transform:scale(0)}70%{transform:scale(1.3)}100%{transform:scale(1)}}
   .chat-empty{color:#555;padding:6px}
   .chat-toast{position:fixed;right:12px;bottom:46px;z-index:2147483000;width:240px;background:#c0c0c0;
     border:2px outset #fff;box-shadow:2px 2px 0 #000;font:12px Tahoma,Arial,sans-serif;color:#000;cursor:pointer}
@@ -93,6 +98,7 @@ function selectPeer(id) {
   if (p) p.unread = 0;
   renderUsers();
   renderLog();
+  updateTaskbarBadge();
   if (ui && ui.input) ui.input.focus();
 }
 
@@ -106,8 +112,17 @@ function toast(id, text) {
 }
 
 function updateTaskbarBadge() {
-  const label = document.querySelector('.taskbar-item[data-id="chat"] span');
-  if (label) label.textContent = 'chat' + (totalUnread() ? ' (' + totalUnread() + ')' : '');
+  const item = document.querySelector('.taskbar-item[data-id="chat"]');
+  if (!item) return;
+  let b = item.querySelector('.chat-taskbar-bubble');
+  const n = totalUnread();
+  if (!n) { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement('span');
+    b.className = 'chat-taskbar-bubble';
+    item.appendChild(b);
+  }
+  b.textContent = n > 9 ? '9+' : n;
 }
 
 function onMessage(text, id) {

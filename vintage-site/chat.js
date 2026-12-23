@@ -28,16 +28,22 @@ style.textContent = `
   .chat-me{padding:2px 4px}
   .chat-users{flex:1;overflow:auto;background:#fff;border:2px inset #808080}
   .chat-user{padding:3px 5px;cursor:pointer;display:flex;justify-content:space-between}
-  .chat-user.sel{background:#000080;color:#fff}
+  .chat-user.sel{background:var(--acc-dark);color:#fff}
   .chat-badge{background:#c00;color:#fff;border-radius:8px;padding:0 5px;font-size:10px}
   .chat-main{flex:1;display:flex;flex-direction:column;padding:4px;gap:4px;min-width:0}
   .chat-log{flex:1;overflow:auto;background:#fff;border:2px inset #808080;padding:4px}
-  .chat-line{margin:2px 0;word-wrap:break-word}.chat-line.me b{color:#000080}.chat-line.them b{color:#800000}
+  .chat-line{margin:2px 0;word-wrap:break-word}.chat-line.me b{color:var(--acc-dark)}.chat-line.them b{color:#800000}
   .chat-form{display:flex;gap:4px}.chat-form input{flex:1;min-width:0}
+  .chat-btn{font:inherit;padding:3px 14px;color:#fff;cursor:pointer;border:0;
+    background:linear-gradient(180deg,var(--acc-mid),var(--acc-dark));
+    box-shadow:inset 1px 1px 0 var(--acc-light),inset -1px -1px 0 #0a0a0a,inset 2px 2px 0 rgba(255,255,255,.25),inset -2px -2px 0 rgba(0,0,0,.35)}
+  .chat-btn:active{box-shadow:inset 1px 1px 0 #0a0a0a,inset -1px -1px 0 var(--acc-light);padding:4px 13px 2px 15px}
+  .chat-btn:disabled{background:#a0a0a0;color:#666;cursor:default;box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #808080}
+  .chat-form input{border:2px inset #808080;font:inherit;padding:3px}
   .chat-empty{color:#555;padding:6px}
   .chat-toast{position:fixed;right:12px;bottom:46px;z-index:2147483000;width:240px;background:#c0c0c0;
     border:2px outset #fff;box-shadow:2px 2px 0 #000;font:12px Tahoma,Arial,sans-serif;color:#000;cursor:pointer}
-  .chat-toast .t{background:#000080;color:#fff;padding:2px 5px;font-weight:bold}
+  .chat-toast .t{background:linear-gradient(90deg,var(--acc-dark),var(--acc-light));color:#fff;padding:2px 5px;font-weight:bold}
   .chat-toast .b{padding:6px;word-wrap:break-word}
   @media (max-width:600px){.chat-side{width:110px}}
 `;
@@ -141,7 +147,7 @@ function openChatWindow() {
   const titlebar = document.createElement('div');
   titlebar.className = 'win98-titlebar';
   titlebar.innerHTML = `
-    <span class="title-text">chat - who's online <span id="chat-count"></span></span>
+    <span class="title-text">chat <span id="chat-count"></span></span>
     <div class="win-buttons">
       <div class="win-btn" data-action="min">_</div>
       <div class="win-btn" data-action="max" role="button" tabindex="0" aria-label="Maximize"><span aria-hidden="true">&#9633;</span></div>
@@ -156,7 +162,7 @@ function openChatWindow() {
       <div class="chat-side"><div class="chat-me"></div><div class="chat-users"></div></div>
       <div class="chat-main">
         <div class="chat-log"></div>
-        <form class="chat-form"><input type="text" maxlength="500" placeholder="Type a message..." autocomplete="off"><button class="btn95" type="submit">Send</button></form>
+        <form class="chat-form"><input type="text" maxlength="500" placeholder="Type a message..." autocomplete="off"><button class="chat-btn" type="submit">Send</button></form>
       </div>
     </div>`;
   win.appendChild(titlebar);

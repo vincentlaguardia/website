@@ -50,10 +50,10 @@ assert.match(html, /<filter id="ie-palette-tint" color-interpolation-filters="sR
 assert.match(html, /<feColorMatrix type="saturate" values="0"\/>/);
 assert.match(html, /imgIcon\(IE_SHORTCUT_ICON, size, 'icon-ie'\)/);
 assert.match(html, /imgIcon\(IE_SHORTCUT_ICON, 14, 'icon-ie'\)/);
-assert.match(html, /RLD_SHORTCUT_ICON = 'content\/_assets\/private\/rld-icon\.png'/);
+assert.match(html, /RLD_SHORTCUT_ICON = 'content\/_assets\/private\/rld-shortcut-icon\.svg'/);
 assert.match(html, /imgIcon\(RLD_SHORTCUT_ICON, size\)/);
 assert.match(html, /imgIcon\(RLD_SHORTCUT_ICON, 14\)/);
-const rldIcon = fs.readFileSync(__dirname + '/content/_assets/private/rld-icon.png');
+const rldIcon = fs.readFileSync(__dirname + '/content/_assets/private/rld-icon.png'); // RLD default artwork
 assert.deepEqual(rldIcon.subarray(0, 8), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
 assert.equal(rldIcon.readUInt32BE(16), rldIcon.readUInt32BE(20), 'RLD artwork stays square');
 assert.match(html, /\.mc-grid-item\.mc-sel[^}]*background:\s*var\(--acc-mid\)/);

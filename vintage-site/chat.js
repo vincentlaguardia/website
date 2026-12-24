@@ -42,10 +42,12 @@ style.textContent = `
   .chat-btn:disabled{background:#a0a0a0;color:#666;cursor:default;box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #808080}
   .chat-form input{border:2px inset #808080;font:inherit;padding:3px}
   .taskbar-item[data-id="chat"]{position:relative}
-  .chat-taskbar-bubble{position:absolute;top:-6px;right:-4px;min-width:16px;height:16px;line-height:16px;box-sizing:border-box;
-    padding:0 4px;border-radius:8px;background:#e00;color:#fff;font:bold 10px Tahoma,Arial,sans-serif;text-align:center;
-    border:1px solid #fff;pointer-events:none;animation:chat-pop .4s ease-out}
-  @keyframes chat-pop{0%{transform:scale(0)}70%{transform:scale(1.3)}100%{transform:scale(1)}}
+  .chat-status-dot{position:absolute;left:14px;top:2px;width:8px;height:8px;border-radius:50%;box-sizing:border-box;
+    border:1px solid #000;pointer-events:none}
+  .chat-status-dot[data-state="alone"]{background:#ffd500}
+  .chat-status-dot[data-state="online"]{background:#1fd12f}
+  .chat-status-dot[data-state="unread"]{background:#e00;animation:chat-pop .4s ease-out}
+  @keyframes chat-pop{0%{transform:scale(0)}70%{transform:scale(1.4)}100%{transform:scale(1)}}
   .chat-empty{color:#555;padding:6px}
   .chat-toast{position:fixed;right:12px;bottom:46px;z-index:2147483000;width:240px;background:#c0c0c0;
     border:2px outset #fff;box-shadow:2px 2px 0 #000;font:12px Tahoma,Arial,sans-serif;color:#000;cursor:pointer}
@@ -111,18 +113,20 @@ function toast(id, text) {
   setTimeout(() => t.remove(), 7000);
 }
 
+// Status dot on the taskbar icon: red = unread, green = someone online, yellow = alone.
 function updateTaskbarBadge() {
   const item = document.querySelector('.taskbar-item[data-id="chat"]');
   if (!item) return;
-  let b = item.querySelector('.chat-taskbar-bubble');
-  const n = totalUnread();
-  if (!n) { if (b) b.remove(); return; }
-  if (!b) {
-    b = document.createElement('span');
-    b.className = 'chat-taskbar-bubble';
-    item.appendChild(b);
+  let d = item.querySelector('.chat-status-dot');
+  if (!d) {
+    d = document.createElement('span');
+    d.className = 'chat-status-dot';
+    item.appendChild(d);
   }
-  b.textContent = n > 9 ? '9+' : n;
+  const state = totalUnread() ? 'unread' : peers.size ? 'online' : 'alone';
+  if (d.dataset.state === state) return;
+  d.dataset.state = state;
+  d.title = { unread: 'New message', online: 'Someone is online', alone: 'Nobody else online' }[state];
 }
 
 function onMessage(text, id) {
@@ -228,12 +232,14 @@ try {
     p.name = name.slice(0, 32);
     peers.set(id, p);
     renderUsers();
+    updateTaskbarBadge();
   });
   onMsg(onMessage);
   room.onPeerJoin(id => sendHello(myName, id));
   room.onPeerLeave(id => {
     peers.delete(id);
     renderUsers();
+    updateTaskbarBadge();
     if (id === activePeer) renderLog();
   });
 } catch (e) {

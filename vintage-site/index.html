@@ -10109,6 +10109,7 @@ async function tryLogin() {
   if (ALLOWED_GUESSES.includes(input.value)) {
     setLoginWarning(false);
     loginInProgress = true;
+    if (window.startChatMedia) window.startChatMedia();
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('desktop').style.display = 'block';
     await loadDesktopRootsFromManifest();

@@ -11,6 +11,7 @@ const code = html.slice(start, end);
 
 function setup(store = new Map(), cookies = new Map(), blockedStorage = false) {
   const elements = {};
+  let mediaStarts = 0;
   function element(id) {
     const listeners = {};
     return {
@@ -45,11 +46,14 @@ function setup(store = new Map(), cookies = new Map(), blockedStorage = false) {
     document, localStorage, SITE_PASSWORD: 'test-only-correct-answer',
     loadDesktopRootsFromManifest: async () => {}, buildDesktopIcons() {}, initWallpaper() {},
     updateClock() {}, setInterval() {}, openBrowserWindow() {}, toggleMinimize() {},
-    openMediaPlayerWindow() {}, window: { matchMedia: () => ({ matches: false }) }
+    openMediaPlayerWindow() {}, window: {
+      startChatMedia() { mediaStarts++; },
+      matchMedia: () => ({ matches: false })
+    }
   };
   vm.createContext(context);
   vm.runInContext(code, context);
-  return { context, elements, store, cookies };
+  return { context, elements, store, cookies, get mediaStarts() { return mediaStarts; } };
 }
 
 (async () => {
@@ -85,6 +89,7 @@ function setup(store = new Map(), cookies = new Map(), blockedStorage = false) {
   success.elements['password-input'].value = 'test-only-correct-answer';
   await success.context.tryLogin();
   assert.equal(success.elements.desktop.style.display, 'block', 'A correct second guess logs in');
+  assert.equal(success.mediaStarts, 1, 'A successful login joins the media room');
   assert.equal(success.store.has('site-login-warned'), false, 'A successful login resets the warning');
   assert.equal(success.cookies.has('site-login-warned'), false);
   const nextSession = setup(success.store, success.cookies);

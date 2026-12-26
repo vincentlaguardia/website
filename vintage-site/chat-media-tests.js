@@ -90,7 +90,8 @@ function loadChat(id = 'local-peer', joinedAt = Date.now(), loggedIn = false) {
     Promise
   };
   vm.createContext(context);
-  vm.runInContext(source.replace(/^import .*;\s*$/m, ''), context, { filename: 'chat.js' });
+  vm.runInContext(fs.readFileSync(__dirname + '/apps/color-effects.js', 'utf8'), context, { filename: 'color-effects.js' });
+  vm.runInContext(source.replace(/^import .*;\s*$/gm, ''), context, { filename: 'chat.js' });
   return { context, rooms, listeners, mediaElements, get captureRequests() { return captureRequests; } };
 }
 
@@ -216,17 +217,21 @@ function loadChat(id = 'local-peer', joinedAt = Date.now(), loggedIn = false) {
   live.context.navigator.mediaDevices.getUserMedia = async () => camera;
   const createElement = live.context.document.createElement;
   let processedFrames = 0;
+  let canvasCount = 0;
   let failDraw = false;
   live.context.document.createElement = tag => {
     if (tag === 'video') return { readyState: 2, play: async () => {}, pause() {} };
-    if (tag === 'canvas') return {
-      getContext: () => ({
-        drawImage() { if (failDraw) throw new Error('draw failed'); },
-        getImageData: () => ({ data: new Uint8ClampedArray(16).fill(100) }),
-        putImageData() { processedFrames++; }
-      }),
-      captureStream: () => output
-    };
+    if (tag === 'canvas') {
+      const isColor = ++canvasCount % 2 === 0;
+      return {
+        getContext: () => ({
+          drawImage() { if (failDraw) throw new Error('draw failed'); },
+          getImageData: () => ({ data: new Uint8ClampedArray(16).fill(100) }),
+          putImageData() { if (!isColor) processedFrames++; }
+        }),
+        captureStream: () => output
+      };
+    }
     return createElement(tag);
   };
   await vm.runInContext("toggleLocalMedia('video')", live.context);
@@ -241,6 +246,34 @@ function loadChat(id = 'local-peer', joinedAt = Date.now(), loggedIn = false) {
   assert.equal(processedFrames, 1, 'turning effects off keeps video flowing without pixel processing');
   vm.runInContext('randomizeVideoEffects()', live.context);
   assert.equal(vm.runInContext('videoEffects.enabled', live.context), true);
+  vm.runInContext(`
+    globalThis.effectCalls = [];
+    const colorEffects = globalThis.EchoColorEffects;
+    const originalTopo = colorEffects.applyTopographic;
+    const originalTechno = colorEffects.applyTechnochrome;
+    colorEffects.applyTopographic = (...args) => { effectCalls.push(['palette', args[3].paletteName]); originalTopo(...args); };
+    colorEffects.applyTechnochrome = (...args) => { effectCalls.push(['techno', args[3], args[4]]); originalTechno(...args); };
+    videoEffects.palette = 'thermal';
+    videoEffects.techno = true;
+    videoEffects.technoA = 33;
+    videoEffects.technoB = 91;
+  `, live.context);
+  await new Promise(resolve => setTimeout(resolve, 70));
+  assert(live.context.effectCalls.some(call => call[0] === 'palette' && call[1] === 'thermal'), 'selected palette is applied to live frames');
+  assert(live.context.effectCalls.some(call => call[0] === 'techno' && call[1] === 33 && call[2] === 91), 'Technochrome receives both slider values');
+  vm.runInContext("effectCalls.length = 0; videoEffects.palette = 'none'; videoEffects.techno = false;", live.context);
+  await new Promise(resolve => setTimeout(resolve, 70));
+  assert.equal(live.context.effectCalls.length, 0, 'disabled palette and Technochrome skip both effects');
+  assert.equal(sent[0].item, output, 'changing effects keeps the shared stream');
+  const { applyTopographic, applyTechnochrome } = live.context.EchoColorEffects;
+  const pixels = () => new Uint8ClampedArray(Array(4).fill([130, 90, 50, 255]).flat());
+  const original = pixels();
+  const thermal = pixels();
+  applyTopographic(thermal, 2, 2, { paletteName: 'thermal', levels: 4, spacing: 14, thickness: 1, strength: 75 });
+  assert.notDeepEqual(thermal, original, 'thermal palette changes frame colors');
+  const techno = (a, b) => { const data = pixels(); applyTechnochrome(data, 2, 2, a, b); return data; };
+  assert.notDeepEqual(techno(60, 20), techno(100, 20), 'Techno A changes the output');
+  assert.notDeepEqual(techno(60, 20), techno(60, 150), 'Techno B changes the output');
   await vm.runInContext("toggleLocalMedia('video')", live.context);
   assert.equal(liveRoom.removed, output);
   assert(cameraTrack.stopped && outputTrack.stopped, 'camera and processed track both stop');

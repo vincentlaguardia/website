@@ -1,6 +1,7 @@
 // Anonymous presence + direct messages between visitors who are online at the same time.
 // Serverless: peers find each other through Trystero (WebRTC, signalled over public Nostr relays).
 import { joinRoom, selfId } from 'https://esm.sh/trystero@0.21.5/nostr';
+import './apps/color-effects.js';
 
 const ADJ = ['Sleepy', 'Neon', 'Fuzzy', 'Velvet', 'Cosmic', 'Dusty', 'Lucky', 'Quiet', 'Pixel', 'Mellow', 'Crimson', 'Turbo'];
 const NOUN = ['Otter', 'Comet', 'Moth', 'Walrus', 'Pigeon', 'Cactus', 'Ghost', 'Falcon', 'Noodle', 'Badger', 'Lantern', 'Gecko'];
@@ -36,7 +37,7 @@ const localMedia = new Map();
 const remoteMedia = new Map();
 let videoProcessor = null;
 let pendingCamera = null;
-const videoEffects = { enabled: true, grain: 15, scanlines: 25, color: 0 };
+const videoEffects = { enabled: true, grain: 15, scanlines: 25, color: 0, palette: 'none', techno: false, technoA: 60, technoB: 20 };
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const peerName = id => (peers.get(id) || {}).name || 'someone';
@@ -84,7 +85,7 @@ style.textContent = `
   .chat-media-effects{margin:5px 0}
   .chat-media-effects-controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:5px}
   .chat-media-effects-controls label{display:flex;align-items:center;gap:4px}
-  .chat-media-effects-controls input{width:85px}
+  .chat-media-effects-controls input[type=range]{width:85px}
   .chat-media-participants{margin:4px 0;line-height:1.4;overflow-wrap:anywhere}
   .chat-media-videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:5px}
   .chat-media-tile{min-width:0;background:#000;color:#fff;text-align:center}
@@ -188,6 +189,10 @@ function randomizeVideoEffects() {
   videoEffects.grain = 8 + Math.floor(Math.random() * 23);
   videoEffects.scanlines = 10 + Math.floor(Math.random() * 41);
   videoEffects.color = Math.floor(Math.random() * 61) - 30;
+  videoEffects.palette = ['none', 'survey', 'classic', 'thermal', 'mono'][Math.floor(Math.random() * 5)];
+  videoEffects.techno = Math.random() < 0.5;
+  videoEffects.technoA = 30 + Math.floor(Math.random() * 71);
+  videoEffects.technoB = Math.floor(Math.random() * 121);
   videoEffects.enabled = true;
   renderMediaRoom();
 }
@@ -206,6 +211,12 @@ async function createVideoProcessor(camera, onFailure) {
   const scale = Math.min(1, 640 / Math.max(width, height));
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
+  const colorCanvas = document.createElement('canvas');
+  const colorScale = Math.min(1, 160 / Math.max(canvas.width, canvas.height));
+  colorCanvas.width = Math.max(1, Math.round(canvas.width * colorScale));
+  colorCanvas.height = Math.max(1, Math.round(canvas.height * colorScale));
+  const colorContext = colorCanvas.getContext('2d', { willReadFrequently: true });
+  if (!colorContext) throw new Error('Canvas color processing is unavailable.');
   video.muted = true;
   video.playsInline = true;
   video.srcObject = camera;
@@ -232,6 +243,20 @@ async function createVideoProcessor(camera, onFailure) {
       if (video.readyState >= 2) {
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
         if (videoEffects.enabled) {
+          if (videoEffects.palette !== 'none' || videoEffects.techno) {
+            colorContext.drawImage(canvas, 0, 0, colorCanvas.width, colorCanvas.height);
+            const colors = colorContext.getImageData(0, 0, colorCanvas.width, colorCanvas.height);
+            if (videoEffects.palette !== 'none') {
+              globalThis.EchoColorEffects.applyTopographic(colors.data, colorCanvas.width, colorCanvas.height, {
+                paletteName: videoEffects.palette, levels: 4, spacing: 14, thickness: 1, strength: 75
+              });
+            }
+            if (videoEffects.techno) {
+              globalThis.EchoColorEffects.applyTechnochrome(colors.data, colorCanvas.width, colorCanvas.height, videoEffects.technoA, videoEffects.technoB);
+            }
+            colorContext.putImageData(colors, 0, 0);
+            context.drawImage(colorCanvas, 0, 0, canvas.width, canvas.height);
+          }
           const image = context.getImageData(0, 0, canvas.width, canvas.height);
           const data = image.data;
           const grain = videoEffects.grain / 100;
@@ -298,9 +323,13 @@ function renderMediaRoom() {
     mediaUi.effectsToggle.textContent = videoEffects.enabled ? 'Turn effects off' : 'Turn effects on';
     mediaUi.effectsToggle.setAttribute('aria-pressed', String(available && videoEffects.enabled));
     mediaUi.effectsRandomize.disabled = !available;
-    for (const name of ['grain', 'scanlines', 'color']) {
+    mediaUi.palette.value = videoEffects.palette;
+    mediaUi.palette.disabled = !available || !videoEffects.enabled;
+    mediaUi.techno.checked = videoEffects.techno;
+    mediaUi.techno.disabled = !available || !videoEffects.enabled;
+    for (const name of ['grain', 'scanlines', 'color', 'technoA', 'technoB']) {
       mediaUi[name].value = videoEffects[name];
-      mediaUi[name].disabled = !available || !videoEffects.enabled;
+      mediaUi[name].disabled = !available || !videoEffects.enabled || (name.startsWith('techno') && !videoEffects.techno);
       mediaUi[name + 'Value'].textContent = videoEffects[name];
     }
   }
@@ -775,6 +804,10 @@ function openChatWindow() {
               <label>Grain <input class="effects-grain" type="range" min="0" max="100" value="15"><output class="effects-grain-value">15</output></label>
               <label>Scanlines <input class="effects-scanlines" type="range" min="0" max="100" value="25"><output class="effects-scanlines-value">25</output></label>
               <label>Color <input class="effects-color" type="range" min="-100" max="100" value="0"><output class="effects-color-value">0</output></label>
+              <label>Palette <select class="effects-palette"><option value="none">None</option><option value="survey">Survey</option><option value="classic">Classic Topo</option><option value="thermal">Thermal</option><option value="mono">Mono Lines</option></select></label>
+              <label><input class="effects-techno" type="checkbox"> Technochrome</label>
+              <label>Techno A <input class="effects-techno-a" type="range" min="0" max="100" value="60"><output class="effects-techno-a-value">60</output></label>
+              <label>Techno B <input class="effects-techno-b" type="range" min="0" max="180" value="20"><output class="effects-techno-b-value">20</output></label>
             </div>
           </details>
           <div class="chat-media-participants"></div>
@@ -811,6 +844,12 @@ function openChatWindow() {
     scanlinesValue: content.querySelector('.effects-scanlines-value'),
     color: content.querySelector('.effects-color'),
     colorValue: content.querySelector('.effects-color-value'),
+    palette: content.querySelector('.effects-palette'),
+    techno: content.querySelector('.effects-techno'),
+    technoA: content.querySelector('.effects-techno-a'),
+    technoAValue: content.querySelector('.effects-techno-a-value'),
+    technoB: content.querySelector('.effects-techno-b'),
+    technoBValue: content.querySelector('.effects-techno-b-value'),
     playback: content.querySelector('.media-playback'),
     mute: content.querySelector('.media-mute'),
     participants: content.querySelector('.chat-media-participants'),
@@ -833,7 +872,15 @@ function openChatWindow() {
     renderMediaRoom();
   });
   mediaUi.effectsRandomize.addEventListener('click', randomizeVideoEffects);
-  for (const name of ['grain', 'scanlines', 'color']) {
+  mediaUi.palette.addEventListener('change', event => {
+    videoEffects.palette = event.target.value;
+    renderMediaRoom();
+  });
+  mediaUi.techno.addEventListener('change', event => {
+    videoEffects.techno = event.target.checked;
+    renderMediaRoom();
+  });
+  for (const name of ['grain', 'scanlines', 'color', 'technoA', 'technoB']) {
     mediaUi[name].addEventListener('input', event => {
       videoEffects[name] = Number(event.target.value);
       renderMediaRoom();

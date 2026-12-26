@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Chat Media Layout Tests</title>
+<style>* { box-sizing: border-box; }</style>
+</head>
+<body>
+<h1>Chat Media Layout Tests</h1>
+<div id="results"></div>
+<div id="summary">Running...</div>
+<script>
+(async () => {
+  let passed = 0, failed = 0;
+  function check(name, condition) {
+    const row = document.createElement('div');
+    row.textContent = (condition ? 'PASS ' : 'FAIL ') + name;
+    document.getElementById('results').append(row);
+    if (condition) passed++; else failed++;
+  }
+  try {
+    const source = await (await fetch('chat.js')).text();
+    const css = source.match(/style\.textContent = `([\s\S]*?)`;/);
+    if (!css) throw new Error('Chat styles not found');
+    check('Chat window uses the resize style', source.includes("win.className = 'win98-window bevel-out chat-window'"));
+    const style = document.createElement('style');
+    style.textContent = css[1];
+    document.head.append(style);
+
+    const chatWindow = document.createElement('div');
+    chatWindow.className = 'chat-window';
+    chatWindow.innerHTML = '<div class="chat-body" style="height:100%"><div class="chat-side"></div><div class="chat-main"><section class="chat-media"></section></div></div>';
+    document.body.append(chatWindow);
+    const main = chatWindow.querySelector('.chat-main');
+    const container = chatWindow.querySelector('.chat-media');
+    check('Chat window has a resize handle', getComputedStyle(chatWindow).resize === 'both');
+    for (const [width, height] of [[640, 480], [1280, 720], [480, 640]]) {
+      const preview = document.createElement('video');
+      const tile = document.createElement('div');
+      const remote = document.createElement('video');
+      preview.className = 'chat-media-preview';
+      tile.className = 'chat-media-tile';
+      preview.muted = remote.muted = true;
+      preview.autoplay = remote.autoplay = true;
+      tile.append(remote);
+      container.replaceChildren(preview, tile);
+      preview.hidden = true;
+      check('Disabled preview stays hidden', preview.getBoundingClientRect().width === 0);
+      preview.hidden = false;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').fillRect(0, 0, width, height);
+      const stream = canvas.captureStream(10);
+      preview.srcObject = remote.srcObject = stream;
+      await Promise.race([
+        Promise.all([preview.play(), remote.play()]),
+        new Promise((resolve, reject) => setTimeout(() => reject(new Error('Video playback timed out')), 5000))
+      ]);
+      let smallBoxes;
+      for (const [windowWidth, windowHeight] of [[520, 380], [800, 700], [1000, 800]]) {
+        chatWindow.style.width = windowWidth + 'px';
+        chatWindow.style.height = windowHeight + 'px';
+        const boxes = [];
+        for (const [label, video] of [['Preview', preview], ['Remote', remote]]) {
+          const box = video.getBoundingClientRect();
+          boxes.push(box);
+          check(`${label} ${width}x${height} in ${windowWidth}x${windowHeight}`, box.width > 0 &&
+            box.width <= container.clientWidth + 0.1 && box.height <= main.clientHeight * 0.35 + 0.1 &&
+            Math.abs(box.width / box.height - width / height) < 0.01);
+        }
+        if (!smallBoxes) smallBoxes = boxes;
+        else check(`Both ${width}x${height} videos grow with the window`,
+          boxes.every((box, i) => box.width > smallBoxes[i].width && box.height > smallBoxes[i].height));
+      }
+      chatWindow.style.width = '520px';
+      chatWindow.style.height = '380px';
+      check(`Both ${width}x${height} videos shrink with the window`,
+        [preview, remote].every((video, i) => Math.abs(video.getBoundingClientRect().width - smallBoxes[i].width) < 0.1));
+      stream.getTracks().forEach(track => track.stop());
+    }
+  } catch (error) {
+    check('Unexpected error: ' + error.message, false);
+  }
+  document.getElementById('summary').textContent = `${passed} passed, ${failed} failed`;
+})();
+</script>
+</body>
+</html>

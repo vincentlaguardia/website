@@ -10109,6 +10109,8 @@ async function tryLogin() {
   if (ALLOWED_GUESSES.includes(input.value)) {
     setLoginWarning(false);
     loginInProgress = true;
+    window.chatMediaLoginSucceeded = true;
+    if (window.startChatMedia) window.startChatMedia();
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('desktop').style.display = 'block';
     await loadDesktopRootsFromManifest();
@@ -10147,6 +10149,7 @@ document.getElementById('password-input').addEventListener('change', () => {
 /* ---------- system volume ---------- */
 (function() {
   let sysVol = 100; // 0-100
+  window.getSystemVolume = () => sysVol / 100;
 
   const btn    = document.getElementById('vol-btn');
   const popup  = document.getElementById('vol-popup');

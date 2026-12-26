@@ -138,6 +138,7 @@ slider.value = '35';
 slider.listeners.input();
 assert.equal(player.volume, 0.35);
 assert(media.every(item => item.volume === 0.35));
+assert.equal(context.window.getSystemVolume(), 0.35, 'New media can use the current system volume');
 assert.equal(popup.styles['--vol-progress'], '41.5%');
 assert(!popup.classList.contains('fully-lit'), 'Lower volume reveals the charred wrapper');
 assert.equal(slider.attributes['aria-valuetext'], '35 percent');

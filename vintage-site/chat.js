@@ -41,6 +41,7 @@ const mediaPeerName = id => (mediaRoster.get(id) || {}).name || 'Visitor ' + id.
 
 const style = document.createElement('style');
 style.textContent = `
+  .chat-window{resize:both;overflow:hidden;min-width:320px;min-height:280px}
   .chat-body{display:flex;flex:1;min-height:0;background:#c0c0c0;font:12px Tahoma,Arial,sans-serif;color:#000}
   .chat-side{width:170px;display:flex;flex-direction:column;border-right:2px solid #808080;padding:4px;gap:4px}
   .chat-me{padding:2px 4px}
@@ -48,7 +49,7 @@ style.textContent = `
   .chat-user{padding:3px 5px;cursor:pointer;display:flex;justify-content:space-between}
   .chat-user.sel{background:var(--acc-dark);color:#fff}
   .chat-badge{background:#c00;color:#fff;border-radius:8px;padding:0 5px;font-size:10px}
-  .chat-main{flex:1;display:flex;flex-direction:column;padding:4px;gap:4px;min-width:0;min-height:0}
+  .chat-main{flex:1;display:flex;flex-direction:column;padding:4px;gap:4px;min-width:0;min-height:0;container-type:size}
   .chat-log{flex:1;overflow:auto;background:#fff;border:2px inset #808080;padding:4px}
   .chat-line{margin:2px 0;word-wrap:break-word}.chat-line.me b{color:var(--acc-dark)}.chat-line.them b{color:#800000}
   .chat-form{display:flex;gap:4px}.chat-form input{flex:1;min-width:0}
@@ -80,9 +81,9 @@ style.textContent = `
   .chat-media-participants{margin:4px 0;line-height:1.4;overflow-wrap:anywhere}
   .chat-media-videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:5px}
   .chat-media-tile{min-width:0;background:#000;color:#fff;text-align:center}
-  .chat-media-tile video{display:block;width:100%;max-height:150px;object-fit:cover;background:#000}
+  .chat-media-tile video{display:block;width:auto;height:auto;max-width:100%;max-height:35cqh;margin:0 auto;background:#000}
   .chat-media-tile span{display:block;padding:3px;overflow:hidden;text-overflow:ellipsis}
-  .chat-media-preview{width:100%;max-height:120px;object-fit:cover;background:#222}
+  .chat-media-preview{width:auto;height:auto;max-width:100%;max-height:35cqh;background:#222}
   .chat-media[hidden],.chat-media-videos:empty{display:none}
   @media(max-width:600px){
     .chat-body{flex-direction:column}
@@ -571,7 +572,7 @@ function openChatWindow() {
     return;
   }
   const win = document.createElement('div');
-  win.className = 'win98-window bevel-out';
+  win.className = 'win98-window bevel-out chat-window';
   cascade = (cascade + 1) % 8;
   const w = Math.min(520, window.innerWidth - 20), h = Math.min(380, window.innerHeight - 60);
   win.style.left = (Math.max(0, Math.round((window.innerWidth - w) / 2)) + cascade * 20) + 'px';

@@ -34,6 +34,9 @@ let remotePlaybackMuted = false;
 const mediaRoster = new Map();
 const localMedia = new Map();
 const remoteMedia = new Map();
+let videoProcessor = null;
+let pendingCamera = null;
+const videoEffects = { enabled: true, grain: 15, scanlines: 25, color: 0 };
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const peerName = id => (peers.get(id) || {}).name || 'someone';
@@ -78,6 +81,10 @@ style.textContent = `
   .chat-media-status{min-height:16px;margin:3px 0}
   .chat-media-controls{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
   .chat-media-controls .chat-btn{padding:4px 8px}
+  .chat-media-effects{margin:5px 0}
+  .chat-media-effects-controls{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:5px}
+  .chat-media-effects-controls label{display:flex;align-items:center;gap:4px}
+  .chat-media-effects-controls input{width:85px}
   .chat-media-participants{margin:4px 0;line-height:1.4;overflow-wrap:anywhere}
   .chat-media-videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:5px}
   .chat-media-tile{min-width:0;background:#000;color:#fff;text-align:center}
@@ -177,6 +184,102 @@ function setMediaStatus(text, isError = false) {
   updateTaskbarBadge();
 }
 
+function randomizeVideoEffects() {
+  videoEffects.grain = 8 + Math.floor(Math.random() * 23);
+  videoEffects.scanlines = 10 + Math.floor(Math.random() * 41);
+  videoEffects.color = Math.floor(Math.random() * 61) - 30;
+  videoEffects.enabled = true;
+  renderMediaRoom();
+}
+
+async function createVideoProcessor(camera, onFailure) {
+  const video = document.createElement('video');
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context || typeof canvas.captureStream !== 'function') {
+    throw new Error('Canvas video capture is unavailable.');
+  }
+  const track = camera.getVideoTracks()[0];
+  const settings = track.getSettings ? track.getSettings() : {};
+  const width = settings.width || 480;
+  const height = settings.height || 360;
+  const scale = Math.min(1, 640 / Math.max(width, height));
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  video.muted = true;
+  video.playsInline = true;
+  video.srcObject = camera;
+  let output;
+  let timer;
+  let stopped = false;
+  try {
+    await video.play();
+    output = canvas.captureStream(20);
+    if (!output.getVideoTracks().length) throw new Error('No processed video track was available.');
+  } catch (error) {
+    if (output) output.getTracks().forEach(item => item.stop());
+    video.pause();
+    video.srcObject = null;
+    throw error;
+  }
+
+  const noise = new Int8Array(65536);
+  for (let i = 0; i < noise.length; i++) noise[i] = Math.floor(Math.random() * 161) - 80;
+  let noiseOffset = 0;
+  function draw() {
+    if (stopped) return;
+    try {
+      if (video.readyState >= 2) {
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        if (videoEffects.enabled) {
+          const image = context.getImageData(0, 0, canvas.width, canvas.height);
+          const data = image.data;
+          const grain = videoEffects.grain / 100;
+          const dark = 1 - videoEffects.scanlines / 100;
+          const color = videoEffects.color / 100;
+          for (let y = 0; y < canvas.height; y++) {
+            const line = y % 4 === 0 ? dark : 1;
+            for (let x = 0; x < canvas.width; x++) {
+              const i = (y * canvas.width + x) * 4;
+              const n = noise[(noiseOffset + y * canvas.width + x) % noise.length] * grain;
+              data[i] = (data[i] * (1 + color) + n) * line;
+              data[i + 1] = (data[i + 1] + n) * line;
+              data[i + 2] = (data[i + 2] * (1 - color) + n) * line;
+            }
+          }
+          noiseOffset = (noiseOffset + 997) % noise.length;
+          context.putImageData(image, 0, 0);
+        }
+      }
+      timer = setTimeout(draw, 50);
+    } catch (error) {
+      onFailure(error);
+    }
+  }
+  return {
+    output,
+    start: draw,
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      clearTimeout(timer);
+      video.pause();
+      video.srcObject = null;
+      output.getTracks().forEach(item => { item.onended = null; item.stop(); });
+      camera.getTracks().forEach(item => { item.onended = null; item.stop(); });
+    }
+  };
+}
+
+function stopSharedStream(kind, stream) {
+  if (kind === 'video' && videoProcessor && videoProcessor.output === stream) {
+    videoProcessor.stop();
+    videoProcessor = null;
+  } else {
+    stream.getTracks().forEach(track => { track.onended = null; track.stop(); });
+  }
+}
+
 function renderMediaRoom() {
   if (!mediaUi) return;
   const connected = mediaRoom && mediaAdmitted;
@@ -188,6 +291,19 @@ function renderMediaRoom() {
   mediaUi.camera.textContent = localMedia.has('video') ? 'Turn camera off' : 'Turn camera on';
   mediaUi.mic.setAttribute('aria-pressed', String(localMedia.has('audio')));
   mediaUi.camera.setAttribute('aria-pressed', String(localMedia.has('video')));
+  if (mediaUi.effects) {
+    const available = !!videoProcessor;
+    mediaUi.effects.hidden = !localMedia.has('video');
+    mediaUi.effectsToggle.disabled = !available;
+    mediaUi.effectsToggle.textContent = videoEffects.enabled ? 'Turn effects off' : 'Turn effects on';
+    mediaUi.effectsToggle.setAttribute('aria-pressed', String(available && videoEffects.enabled));
+    mediaUi.effectsRandomize.disabled = !available;
+    for (const name of ['grain', 'scanlines', 'color']) {
+      mediaUi[name].value = videoEffects[name];
+      mediaUi[name].disabled = !available || !videoEffects.enabled;
+      mediaUi[name + 'Value'].textContent = videoEffects[name];
+    }
+  }
   mediaUi.playback.hidden = remotePlaybackEnabled;
   mediaUi.mute.disabled = ![...remoteMedia.values()].some(peer => peer.audio);
   mediaUi.mute.textContent = remotePlaybackMuted ? 'Unmute remote audio' : 'Mute remote audio';
@@ -212,8 +328,10 @@ function renderMediaRoom() {
   });
   const preview = localMedia.get('video');
   mediaUi.preview.hidden = !preview;
-  mediaUi.preview.srcObject = preview || null;
-  if (preview) mediaUi.preview.play().catch(() => {});
+  if (mediaUi.preview.srcObject !== (preview || null)) {
+    mediaUi.preview.srcObject = preview || null;
+    if (preview) mediaUi.preview.play().catch(() => {});
+  }
 }
 
 function sendMediaRoster(target) {
@@ -298,14 +416,15 @@ function updateRemoteStream(stream, id, metadata) {
 }
 
 function stopLocalMedia() {
+  if (pendingCamera) {
+    pendingCamera.getTracks().forEach(track => track.stop());
+    pendingCamera = null;
+  }
   localMedia.forEach((stream, kind) => {
     if (mediaRoom) {
       try { mediaRoom.removeStream(stream); } catch (e) { console.warn('could not remove shared media', e); }
     }
-    stream.getTracks().forEach(track => {
-      track.onended = null;
-      track.stop();
-    });
+    stopSharedStream(kind, stream);
     localMedia.delete(kind);
   });
 }
@@ -449,10 +568,7 @@ async function toggleLocalMedia(kind) {
     if (mediaRoom) {
       try { mediaRoom.removeStream(stream); } catch (e) { console.warn('could not remove shared media', e); }
     }
-    stream.getTracks().forEach(track => {
-      track.onended = null;
-      track.stop();
-    });
+    stopSharedStream(kind, stream);
     sendMediaRoster();
     renderMediaRoom();
     setMediaStatus(kind === 'audio' ? 'Microphone is off.' : 'Camera is off.');
@@ -461,6 +577,7 @@ async function toggleLocalMedia(kind) {
   const epoch = mediaEpoch;
   const room = mediaRoom;
   let stream;
+  let effectsUnavailable = false;
   const button = kind === 'audio' ? mediaUi && mediaUi.mic : mediaUi && mediaUi.camera;
   if (button) {
     button.dataset.pending = 'true';
@@ -480,29 +597,66 @@ async function toggleLocalMedia(kind) {
     const track = stream.getTracks()[0];
     if (!track) throw new Error('The selected device did not provide a media track.');
     if (track.readyState === 'ended') throw new Error('The selected device stopped before it could be shared.');
+    if (kind === 'video') {
+      const camera = stream;
+      pendingCamera = camera;
+      randomizeVideoEffects();
+      try {
+        const processor = await createVideoProcessor(camera, error => {
+          console.warn('Live video processing failed.', error);
+          if (localMedia.get('video') !== processor.output) return;
+          localMedia.delete('video');
+          try { room.removeStream(processor.output); } catch (e) { console.warn('could not remove failed video', e); }
+          stopSharedStream('video', processor.output);
+          sendMediaRoster();
+          renderMediaRoom();
+          setMediaStatus('Video processing failed. The camera was turned off; try again.', true);
+        });
+        if (pendingCamera !== camera || epoch !== mediaEpoch || track.readyState === 'ended') {
+          processor.stop();
+          return;
+        }
+        videoProcessor = processor;
+        stream = processor.output;
+      } catch (error) {
+        if (pendingCamera !== camera || epoch !== mediaEpoch || track.readyState === 'ended') {
+          camera.getTracks().forEach(item => item.stop());
+          return;
+        }
+        console.warn('Live video effects unavailable; sharing the unprocessed camera.', error);
+        effectsUnavailable = true;
+      } finally {
+        if (pendingCamera === camera) pendingCamera = null;
+      }
+    }
     track.onended = () => {
       if (localMedia.get(kind) !== stream) return;
       localMedia.delete(kind);
       if (mediaRoom) {
         try { mediaRoom.removeStream(stream); } catch (e) { console.warn('could not remove ended media', e); }
       }
+      stopSharedStream(kind, stream);
       sendMediaRoster();
       renderMediaRoom();
       setMediaStatus(kind === 'audio' ? 'Your microphone disconnected.' : 'Your camera disconnected.', true);
     };
     localMedia.set(kind, stream);
+    if (kind === 'video' && videoProcessor && videoProcessor.output === stream) {
+      stream.getVideoTracks()[0].onended = track.onended;
+      videoProcessor.start();
+      if (localMedia.get(kind) !== stream) return;
+    }
     await room.addStream(stream, null, { kind });
     if (epoch !== mediaEpoch || localMedia.get(kind) !== stream) return;
     sendMediaRoster();
-    setMediaStatus(kind === 'audio' ? 'Microphone is on and being shared.' : 'Camera is on and being shared.');
+    setMediaStatus(kind === 'audio' ? 'Microphone is on and being shared.' : effectsUnavailable
+      ? 'Live effects are unavailable. Your unprocessed camera is being shared.'
+      : 'Camera and live effects are on and being shared.', effectsUnavailable);
   } catch (e) {
     if (stream) {
       if (localMedia.get(kind) === stream) localMedia.delete(kind);
       try { room.removeStream(stream); } catch (error) { console.warn('could not remove failed shared media', error); }
-      stream.getTracks().forEach(track => {
-        track.onended = null;
-        track.stop();
-      });
+      stopSharedStream(kind, stream);
       if (epoch === mediaEpoch) sendMediaRoster();
     }
     if (epoch === mediaEpoch) setMediaStatus(mediaErrorMessage(e), true);
@@ -613,6 +767,16 @@ function openChatWindow() {
             <button class="chat-btn media-playback" type="button" hidden>Enable audio playback</button>
             <button class="chat-btn media-mute" type="button" disabled>Mute remote audio</button>
           </div>
+          <details class="chat-media-effects" hidden>
+            <summary>Camera effects</summary>
+            <div class="chat-media-effects-controls">
+              <button class="chat-btn effects-toggle" type="button" aria-pressed="true">Turn effects off</button>
+              <button class="chat-btn effects-randomize" type="button">Randomize</button>
+              <label>Grain <input class="effects-grain" type="range" min="0" max="100" value="15"><output class="effects-grain-value">15</output></label>
+              <label>Scanlines <input class="effects-scanlines" type="range" min="0" max="100" value="25"><output class="effects-scanlines-value">25</output></label>
+              <label>Color <input class="effects-color" type="range" min="-100" max="100" value="0"><output class="effects-color-value">0</output></label>
+            </div>
+          </details>
           <div class="chat-media-participants"></div>
           <video class="chat-media-preview" autoplay playsinline muted hidden aria-label="Your camera preview"></video>
           <div class="chat-media-videos" aria-label="Other participants' video"></div>
@@ -629,7 +793,7 @@ function openChatWindow() {
     me: content.querySelector('.chat-me'),
     users: content.querySelector('.chat-users'),
     log: content.querySelector('.chat-log'),
-    input: content.querySelector('input'),
+    input: content.querySelector('.chat-form input'),
     send: content.querySelector('.chat-form button[type="submit"]'),
     count: titlebar.querySelector('#chat-count'),
     media: content.querySelector('.chat-media'),
@@ -638,6 +802,15 @@ function openChatWindow() {
     leave: content.querySelector('.media-leave'),
     mic: content.querySelector('.media-mic'),
     camera: content.querySelector('.media-camera'),
+    effects: content.querySelector('.chat-media-effects'),
+    effectsToggle: content.querySelector('.effects-toggle'),
+    effectsRandomize: content.querySelector('.effects-randomize'),
+    grain: content.querySelector('.effects-grain'),
+    grainValue: content.querySelector('.effects-grain-value'),
+    scanlines: content.querySelector('.effects-scanlines'),
+    scanlinesValue: content.querySelector('.effects-scanlines-value'),
+    color: content.querySelector('.effects-color'),
+    colorValue: content.querySelector('.effects-color-value'),
     playback: content.querySelector('.media-playback'),
     mute: content.querySelector('.media-mute'),
     participants: content.querySelector('.chat-media-participants'),
@@ -655,6 +828,17 @@ function openChatWindow() {
   });
   mediaUi.mic.addEventListener('click', () => toggleLocalMedia('audio'));
   mediaUi.camera.addEventListener('click', () => toggleLocalMedia('video'));
+  mediaUi.effectsToggle.addEventListener('click', () => {
+    videoEffects.enabled = !videoEffects.enabled;
+    renderMediaRoom();
+  });
+  mediaUi.effectsRandomize.addEventListener('click', randomizeVideoEffects);
+  for (const name of ['grain', 'scanlines', 'color']) {
+    mediaUi[name].addEventListener('input', event => {
+      videoEffects[name] = Number(event.target.value);
+      renderMediaRoom();
+    });
+  }
   mediaUi.playback.addEventListener('click', enableRemotePlayback);
   mediaUi.mute.addEventListener('click', () => setRemotePlaybackMuted(!remotePlaybackMuted));
   content.querySelector('form').addEventListener('submit', e => {

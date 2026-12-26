@@ -202,6 +202,99 @@ function loadChat(id = 'local-peer', joinedAt = Date.now(), loggedIn = false) {
   assert(localTrack.stopped, 'failed publication stops capture');
   assert.equal(vm.runInContext("localMedia.has('audio')", failed.context), false);
 
+  const live = loadChat();
+  live.context.window.startChatMedia();
+  const liveRoom = live.rooms.get('public-room');
+  vm.runInContext('mediaAdmitted = true', live.context);
+  const sent = [];
+  liveRoom.addStream = async (item, target) => { sent.push({ item, target }); };
+  liveRoom.removeStream = item => { liveRoom.removed = item; };
+  const cameraTrack = { readyState: 'live', getSettings: () => ({ width: 2, height: 2 }), stop() { this.stopped = true; } };
+  const camera = { getTracks: () => [cameraTrack], getVideoTracks: () => [cameraTrack] };
+  const outputTrack = { stop() { this.stopped = true; } };
+  const output = { getTracks: () => [outputTrack], getVideoTracks: () => [outputTrack] };
+  live.context.navigator.mediaDevices.getUserMedia = async () => camera;
+  const createElement = live.context.document.createElement;
+  let processedFrames = 0;
+  let failDraw = false;
+  live.context.document.createElement = tag => {
+    if (tag === 'video') return { readyState: 2, play: async () => {}, pause() {} };
+    if (tag === 'canvas') return {
+      getContext: () => ({
+        drawImage() { if (failDraw) throw new Error('draw failed'); },
+        getImageData: () => ({ data: new Uint8ClampedArray(16).fill(100) }),
+        putImageData() { processedFrames++; }
+      }),
+      captureStream: () => output
+    };
+    return createElement(tag);
+  };
+  await vm.runInContext("toggleLocalMedia('video')", live.context);
+  assert.equal(sent[0].item, output, 'processed video is shared instead of the camera');
+  assert(processedFrames > 0, 'camera frames are processed');
+  assert.equal(vm.runInContext("localMedia.get('video')", live.context), output);
+  liveRoom.handlers.join('late-peer');
+  assert.equal(sent[1].item, output, 'late joiners receive the processed stream');
+  assert.equal(sent[1].target, 'late-peer');
+  vm.runInContext('videoEffects.enabled = false', live.context);
+  await new Promise(resolve => setTimeout(resolve, 70));
+  assert.equal(processedFrames, 1, 'turning effects off keeps video flowing without pixel processing');
+  vm.runInContext('randomizeVideoEffects()', live.context);
+  assert.equal(vm.runInContext('videoEffects.enabled', live.context), true);
+  await vm.runInContext("toggleLocalMedia('video')", live.context);
+  assert.equal(liveRoom.removed, output);
+  assert(cameraTrack.stopped && outputTrack.stopped, 'camera and processed track both stop');
+
+  cameraTrack.stopped = outputTrack.stopped = false;
+  await vm.runInContext("toggleLocalMedia('video')", live.context);
+  failDraw = true;
+  await new Promise(resolve => setTimeout(resolve, 70));
+  assert.equal(vm.runInContext("localMedia.has('video')", live.context), false, 'processing errors stop the failed broadcast');
+  assert(cameraTrack.stopped && outputTrack.stopped, 'processing errors release both tracks');
+
+  const fallback = loadChat();
+  fallback.context.window.startChatMedia();
+  const fallbackRoom = fallback.rooms.get('public-room');
+  vm.runInContext('mediaAdmitted = true', fallback.context);
+  fallbackRoom.addStream = async item => { fallbackRoom.shared = item; };
+  fallbackRoom.removeStream = () => {};
+  const fallbackTrack = { readyState: 'live', stop() { this.stopped = true; } };
+  const fallbackCamera = { getTracks: () => [fallbackTrack], getVideoTracks: () => [fallbackTrack] };
+  fallback.context.navigator.mediaDevices.getUserMedia = async () => fallbackCamera;
+  fallback.context.document.createElement = tag => tag === 'canvas' ? { getContext: () => null } : createElement(tag);
+  await vm.runInContext("toggleLocalMedia('video')", fallback.context);
+  assert.equal(fallbackRoom.shared, fallbackCamera, 'unsupported processing shares the raw camera');
+  assert.equal(vm.runInContext('videoProcessor', fallback.context), null);
+  await vm.runInContext("toggleLocalMedia('video')", fallback.context);
+  assert(fallbackTrack.stopped);
+
+  const pending = loadChat();
+  pending.context.window.startChatMedia();
+  const pendingRoom = pending.rooms.get('public-room');
+  vm.runInContext('mediaAdmitted = true', pending.context);
+  pendingRoom.addStream = async () => { throw new Error('cancelled camera should not be shared'); };
+  pendingRoom.removeStream = () => {};
+  const pendingTrack = { readyState: 'live', getSettings: () => ({}), stop() { this.stopped = true; this.readyState = 'ended'; } };
+  const pendingStream = { getTracks: () => [pendingTrack], getVideoTracks: () => [pendingTrack] };
+  pending.context.navigator.mediaDevices.getUserMedia = async () => pendingStream;
+  let releasePlay;
+  let signalPlay;
+  const playing = new Promise(resolve => { signalPlay = resolve; });
+  pending.context.document.createElement = tag => {
+    if (tag === 'video') return { play: () => new Promise(resolve => { releasePlay = resolve; signalPlay(); }), pause() {} };
+    if (tag === 'canvas') return { getContext: () => ({}), captureStream: () => output };
+    return createElement(tag);
+  };
+  const starting = vm.runInContext("toggleLocalMedia('video')", pending.context);
+  await playing;
+  pending.listeners.pagehide();
+  assert(pendingTrack.stopped, 'leaving while camera processing starts stops the pending camera');
+  releasePlay();
+  await starting;
+  assert.equal(vm.runInContext("localMedia.has('video')", pending.context), false);
+  live.listeners.pagehide();
+  fallback.listeners.pagehide();
+
   assert.match(source, /send: content\.querySelector\('\.chat-form button\[type="submit"\]'\)/);
   assert.doesNotMatch(source, /Listening in the public room\. Your microphone and camera are off/);
   const pageExit = loadChat();

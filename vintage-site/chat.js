@@ -231,6 +231,7 @@ function clearRemoteMedia(id) {
   if (peer.audio) {
     peer.audio.pause();
     peer.audio.srcObject = null;
+    peer.audio.remove();
   }
   if (peer.video) peer.video.srcObject = null;
   remoteMedia.delete(id);
@@ -247,6 +248,7 @@ function renderRemoteMedia(peer, id) {
   if (peer.audio) {
     peer.audio.pause();
     peer.audio.srcObject = null;
+    peer.audio.remove();
     peer.audio = null;
   }
   if (peer.video) {
@@ -258,6 +260,8 @@ function renderRemoteMedia(peer, id) {
     peer.audio.autoplay = true;
     peer.audio.srcObject = new MediaStream(audioTracks);
     peer.audio.muted = remotePlaybackMuted;
+    peer.audio.volume = window.getSystemVolume ? window.getSystemVolume() : 1;
+    document.body.appendChild(peer.audio);
     if (remotePlaybackEnabled) peer.audio.play().catch(() => {
       remotePlaybackEnabled = false;
       setMediaStatus('Audio playback is blocked. Select Enable audio playback.', true);
@@ -280,7 +284,7 @@ function renderRemoteMedia(peer, id) {
 }
 
 function updateRemoteStream(stream, id, metadata) {
-  if (!mediaRoom || !mediaAdmitted) return;
+  if (!mediaRoom) return;
   const kind = metadata && metadata.kind;
   const peer = remoteMedia.get(id) || { name: mediaPeerName(id), streams: new Map() };
   if (kind === 'audio' || kind === 'video') peer.streams.set(kind, stream);
@@ -288,7 +292,8 @@ function updateRemoteStream(stream, id, metadata) {
     if (stream.getAudioTracks().length) peer.streams.set('audio', stream);
     if (stream.getVideoTracks().length) peer.streams.set('video', stream);
   }
-  renderRemoteMedia(peer, id);
+  if (mediaAdmitted) renderRemoteMedia(peer, id);
+  else remoteMedia.set(id, peer);
 }
 
 function stopLocalMedia() {
@@ -316,6 +321,8 @@ async function leaveMediaRoom(status = 'You left the media room.') {
   stopLocalMedia();
   [...remoteMedia.keys()].forEach(clearRemoteMedia);
   mediaRoster.clear();
+  setMediaStatus(status);
+  renderMediaRoom();
   if (room) {
     try { await room.leave(); } catch (e) { console.warn('could not leave media room cleanly', e); }
   }
@@ -334,8 +341,10 @@ function scheduleMediaAdmissionCheck(epoch) {
     if (!mediaRoom || epoch !== mediaEpoch) return;
     const ids = [selfId, ...Object.keys(mediaRoom.getPeers())];
     if (ids.length <= 6) {
+      const newlyAdmitted = !mediaAdmitted;
       mediaAdmitted = true;
-      setMediaStatus('Listening in the public room. Your microphone and camera are off.');
+      setMediaStatus('Connected to the public room.');
+      if (newlyAdmitted) remoteMedia.forEach((peer, id) => renderRemoteMedia(peer, id));
       mediaRoster.forEach((_, id) => sendMediaRoster(id));
       renderMediaRoom();
       sendMediaRoster();
@@ -346,8 +355,10 @@ function scheduleMediaAdmissionCheck(epoch) {
       return { id, joinedAt: details && Number.isFinite(details.joinedAt) ? details.joinedAt : Infinity };
     }).sort((a, b) => a.joinedAt - b.joinedAt || a.id.localeCompare(b.id));
     if (byJoinTime.slice(0, 6).some(peer => peer.id === selfId)) {
+      const newlyAdmitted = !mediaAdmitted;
       mediaAdmitted = true;
-      setMediaStatus('Listening in the public room. Your microphone and camera are off.');
+      setMediaStatus('Connected to the public room.');
+      if (newlyAdmitted) remoteMedia.forEach((peer, id) => renderRemoteMedia(peer, id));
       renderMediaRoom();
       sendMediaRoster();
     } else {
@@ -387,7 +398,7 @@ function joinMediaRoom() {
         let streamChanged = false;
         if (!value.audio && remote.streams.has('audio')) streamChanged = remote.streams.delete('audio') || streamChanged;
         if (!value.video && remote.streams.has('video')) streamChanged = remote.streams.delete('video') || streamChanged;
-        if (streamChanged) renderRemoteMedia(remote, id);
+        if (streamChanged && mediaAdmitted) renderRemoteMedia(remote, id);
       }
       renderMediaRoom();
       if (!mediaAdmitted) scheduleMediaAdmissionCheck(epoch);
@@ -447,6 +458,8 @@ async function toggleLocalMedia(kind) {
     return;
   }
   const epoch = mediaEpoch;
+  const room = mediaRoom;
+  let stream;
   const button = kind === 'audio' ? mediaUi && mediaUi.mic : mediaUi && mediaUi.camera;
   if (button) {
     button.dataset.pending = 'true';
@@ -458,7 +471,7 @@ async function toggleLocalMedia(kind) {
     const constraints = kind === 'audio'
       ? { audio: true, video: false }
       : { audio: false, video: { width: { ideal: 480, max: 640 }, height: { ideal: 360, max: 480 }, frameRate: { ideal: 20, max: 24 } } };
-    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
     if (!mediaRoom || !mediaAdmitted || epoch !== mediaEpoch) {
       stream.getTracks().forEach(track => track.stop());
       return;
@@ -477,10 +490,20 @@ async function toggleLocalMedia(kind) {
       setMediaStatus(kind === 'audio' ? 'Your microphone disconnected.' : 'Your camera disconnected.', true);
     };
     localMedia.set(kind, stream);
-    await mediaRoom.addStream(stream, null, { kind });
+    await room.addStream(stream, null, { kind });
+    if (epoch !== mediaEpoch || localMedia.get(kind) !== stream) return;
     sendMediaRoster();
     setMediaStatus(kind === 'audio' ? 'Microphone is on and being shared.' : 'Camera is on and being shared.');
   } catch (e) {
+    if (stream) {
+      if (localMedia.get(kind) === stream) localMedia.delete(kind);
+      try { room.removeStream(stream); } catch (error) { console.warn('could not remove failed shared media', error); }
+      stream.getTracks().forEach(track => {
+        track.onended = null;
+        track.stop();
+      });
+      if (epoch === mediaEpoch) sendMediaRoster();
+    }
     if (epoch === mediaEpoch) setMediaStatus(mediaErrorMessage(e), true);
   } finally {
     if (button) {
@@ -519,6 +542,7 @@ window.startChatMedia = () => {
   mediaExplicitlyLeft = false;
   joinMediaRoom();
 };
+if (window.chatMediaLoginSucceeded) window.startChatMedia();
 
 function onMessage(text, id) {
   if (typeof text !== 'string' || !text.trim()) return;
@@ -605,7 +629,7 @@ function openChatWindow() {
     users: content.querySelector('.chat-users'),
     log: content.querySelector('.chat-log'),
     input: content.querySelector('input'),
-    send: content.querySelector('button'),
+    send: content.querySelector('.chat-form button[type="submit"]'),
     count: titlebar.querySelector('#chat-count'),
     media: content.querySelector('.chat-media'),
     status: content.querySelector('.chat-media-status'),
@@ -697,13 +721,7 @@ try {
 }
 
 window.addEventListener('pagehide', () => {
-  mediaEpoch++;
-  clearTimeout(mediaAdmissionTimer);
-  stopLocalMedia();
-  [...remoteMedia.keys()].forEach(clearRemoteMedia);
-  if (mediaRoom) {
-    const room = mediaRoom;
-    mediaRoom = null;
-    room.leave().catch(e => console.warn('could not leave media room on page exit', e));
-  }
+  mediaExplicitlyLeft = true;
+  mediaRejoinAfterLeave = false;
+  leaveMediaRoom('You left the media room. Select Rejoin room when you are ready.');
 });

@@ -7,7 +7,7 @@ const docs = fs.readFileSync(__dirname + '/SHARED-MEDIA-ROOM.md', 'utf8');
 
 assert.match(source, /trystero@0\.21\.5\/nostr/);
 assert.match(source, /vincentlaguardia-website-chat-media/);
-assert.match(source, /mediaRoom\.addStream\(stream, null, \{ kind \}\)/);
+assert.match(source, /room\.addStream\(stream, null, \{ kind \}\)/);
 assert.match(source, /mediaRoom\.removeStream\(stream\)/);
 assert.match(source, /room\.onPeerStream/);
 assert.match(source, /room\.onPeerLeave/);
@@ -50,21 +50,28 @@ function createRoom() {
   return room;
 }
 
-function loadChat(id = 'local-peer', joinedAt = Date.now()) {
+function loadChat(id = 'local-peer', joinedAt = Date.now(), loggedIn = false) {
   const rooms = new Map();
   const listeners = {};
+  const mediaElements = [];
   let captureRequests = 0;
   const document = {
     head: { appendChild() {} },
-    createElement() { return { textContent: '' }; },
+    body: { appendChild(element) { mediaElements.push(element); } },
+    createElement(tag) {
+      return {
+        tag, textContent: '', play() { return Promise.resolve(); }, pause() {},
+        remove() { const index = mediaElements.indexOf(this); if (index >= 0) mediaElements.splice(index, 1); }
+      };
+    },
     querySelector() { return null; }
   };
   const context = {
     document,
-    window: { addEventListener(type, fn) { listeners[type] = fn; } },
+    window: { chatMediaLoginSucceeded: loggedIn, addEventListener(type, fn) { listeners[type] = fn; } },
     sessionStorage: { getItem() { return null; }, setItem() {} },
     navigator: { mediaDevices: { async getUserMedia() { captureRequests++; throw new Error('unexpected automatic capture'); } } },
-    MediaStream: class {},
+    MediaStream: class { constructor(tracks) { this.tracks = tracks; } },
     selfId: id,
     joinRoom(config, roomId) {
       if (roomId === 'public-room') {
@@ -84,10 +91,14 @@ function loadChat(id = 'local-peer', joinedAt = Date.now()) {
   };
   vm.createContext(context);
   vm.runInContext(source.replace(/^import .*;\s*$/m, ''), context, { filename: 'chat.js' });
-  return { context, rooms, listeners, get captureRequests() { return captureRequests; } };
+  return { context, rooms, listeners, mediaElements, get captureRequests() { return captureRequests; } };
 }
 
 (async () => {
+  const delayedLogin = loadChat('delayed', Date.now(), true);
+  assert(delayedLogin.rooms.has('public-room'), 'a login before module initialization starts the room');
+  delayedLogin.listeners.pagehide();
+
   const instance = loadChat();
   instance.context.window.startChatMedia();
   const room = instance.rooms.get('public-room');
@@ -136,13 +147,90 @@ function loadChat(id = 'local-peer', joinedAt = Date.now()) {
   assert.equal(roomA.leaveCount, 0, 'the first simultaneous arrival is admitted');
   assert.equal(roomB.leaveCount, 1, 'the later simultaneous arrival retries after the full-room response');
 
+  const buffered = loadChat();
+  buffered.context.window.getSystemVolume = () => 0;
+  buffered.context.window.startChatMedia();
+  const bufferedRoom = buffered.rooms.get('public-room');
+  const track = { id: 'remote-audio', readyState: 'live' };
+  const stream = { getAudioTracks: () => [track], getVideoTracks: () => [] };
+  bufferedRoom.peers.remote = {};
+  bufferedRoom.handlers.stream(stream, 'departed', { kind: 'audio' });
+  bufferedRoom.handlers.leave('departed');
+  bufferedRoom.handlers.stream(stream, 'remote', { kind: 'audio' });
+  assert.equal(buffered.mediaElements.length, 0, 'streams are not played before admission');
+  await new Promise(resolve => setTimeout(resolve, 1250));
+  assert.equal(buffered.mediaElements.length, 1, 'buffered audio starts after admission');
+  assert.equal(buffered.mediaElements[0].volume, 0, 'new audio uses the current system volume');
+  const oldAudio = buffered.mediaElements[0];
+  bufferedRoom.handlers.stream(stream, 'remote', { kind: 'audio' });
+  assert.equal(buffered.mediaElements.length, 1, 'replaced audio is removed from the document');
+  assert.notEqual(buffered.mediaElements[0], oldAudio);
+  assert.equal(buffered.mediaElements[0].volume, 0, 'replacement audio uses the current system volume');
+  buffered.context.window.getSystemVolume = () => 0.4;
+  bufferedRoom.handlers.stream(stream, 'remote', { kind: 'audio' });
+  assert.equal(buffered.mediaElements[0].volume, 0.4, 'later replacements use the updated volume');
+  bufferedRoom.handlers.leave('remote');
+  assert.equal(buffered.mediaElements.length, 0, 'leaving peers release their audio element');
+
+  const rejected = loadChat();
+  rejected.context.window.startChatMedia();
+  const rejectedRoom = rejected.rooms.get('public-room');
+  rejectedRoom.handlers.stream(stream, 'departed', { kind: 'audio' });
+  rejectedRoom.handlers.leave('departed');
+  for (let i = 0; i < 6; i++) {
+    const id = 'existing-' + i;
+    rejectedRoom.peers[id] = {};
+    rejectedRoom.actions.get('roster').onMessage({ name: id, joinedAt: 1 }, id);
+  }
+  rejectedRoom.handlers.stream(stream, 'existing-0', { kind: 'audio' });
+  await new Promise(resolve => setTimeout(resolve, 1250));
+  assert.equal(rejectedRoom.leaveCount, 1);
+  assert.equal(rejected.mediaElements.length, 0, 'rejected or departed streams never play');
+  assert.equal(vm.runInContext('remoteMedia.size', rejected.context), 0);
+
+  const failed = loadChat();
+  failed.context.window.startChatMedia();
+  const failedRoom = failed.rooms.get('public-room');
+  await new Promise(resolve => setTimeout(resolve, 1250));
+  const localTrack = { readyState: 'live', stop() { this.stopped = true; } };
+  const localStream = { getTracks: () => [localTrack] };
+  failed.context.navigator.mediaDevices.getUserMedia = async () => localStream;
+  failedRoom.addStream = async () => { throw new Error('publication failed'); };
+  failedRoom.removeStream = removed => { failedRoom.removed = removed; };
+  await vm.runInContext("toggleLocalMedia('audio')", failed.context);
+  assert.equal(failedRoom.removed, localStream, 'failed publication is removed from peers');
+  assert(localTrack.stopped, 'failed publication stops capture');
+  assert.equal(vm.runInContext("localMedia.has('audio')", failed.context), false);
+
+  assert.match(source, /send: content\.querySelector\('\.chat-form button\[type="submit"\]'\)/);
+  assert.doesNotMatch(source, /Listening in the public room\. Your microphone and camera are off/);
   const pageExit = loadChat();
   pageExit.context.window.startChatMedia();
   const exitRoom = pageExit.rooms.get('public-room');
+  exitRoom.addStream = () => Promise.resolve();
+  const control = () => ({ dataset: {}, setAttribute() {} });
+  const controls = {
+    status: control(), join: control(), leave: control(), mic: control(), camera: control(),
+    playback: control(), mute: control(), participants: control(), preview: control(),
+    videos: { replaceChildren() {}, appendChild() {} }
+  };
+  pageExit.context.testControls = controls;
+  vm.runInContext('mediaUi = testControls', pageExit.context);
+  await new Promise(resolve => setTimeout(resolve, 1250));
+  assert.equal(controls.join.disabled, true);
+  assert.equal(controls.mic.disabled, false);
+  vm.runInContext("localMedia.set('audio', { getTracks: () => [] })", pageExit.context);
+  exitRoom.handlers.join('new-peer');
+  await new Promise(resolve => setTimeout(resolve, 1250));
+  assert.equal(controls.status.textContent, 'Connected to the public room.', 'admission rechecks do not misreport active devices');
+  vm.runInContext("localMedia.delete('audio')", pageExit.context);
   pageExit.listeners.pagehide();
+  assert.equal(controls.join.disabled, false, 'pagehide immediately offers rejoin');
+  assert.equal(controls.mic.disabled, true, 'pagehide immediately disables device controls');
   await Promise.resolve();
   assert.equal(exitRoom.leaveCount, 1, 'page exit leaves the media room');
   assert.equal(pageExit.captureRequests, 0);
+  assert.equal(vm.runInContext('mediaAdmitted', pageExit.context), false);
   console.log('Shared media room API, listener, six-person cap, simultaneous admission, cleanup, and disclosure checks passed.');
 })().catch(error => {
   console.error(error);

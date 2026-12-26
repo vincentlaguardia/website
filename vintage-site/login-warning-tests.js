@@ -90,6 +90,7 @@ function setup(store = new Map(), cookies = new Map(), blockedStorage = false) {
   await success.context.tryLogin();
   assert.equal(success.elements.desktop.style.display, 'block', 'A correct second guess logs in');
   assert.equal(success.mediaStarts, 1, 'A successful login joins the media room');
+  assert.equal(success.context.window.chatMediaLoginSucceeded, true, 'Successful login is available to a late-loading chat module');
   assert.equal(success.store.has('site-login-warned'), false, 'A successful login resets the warning');
   assert.equal(success.cookies.has('site-login-warned'), false);
   const nextSession = setup(success.store, success.cookies);

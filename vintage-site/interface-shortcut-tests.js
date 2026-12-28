@@ -9,6 +9,30 @@ assert.match(html, /ieshortcut:\s*\{ type: 'shortcut', name: 'enternet ixplorer'
 assert.match(html, /id="menu-browser">enternet ixplorer<\/div>/, 'Programs menu uses the new name');
 assert.match(html, /<span class="title-text">enternet ixplorer<\/span>/, 'Browser window uses the new name');
 assert.match(html, /label: 'enternet ixplorer',category: 'App'/, 'Search uses the new name');
+assert.match(html, /clipcuttershortcut:\s*\{ type: 'shortcut', name: 'Clip Cutter', customIcon: 'clipcuttershortcut', action: 'clipcutter'/,
+  'Clip Cutter is a desktop app shortcut');
+assert.match(html, /children: \[[^\]]*'clipcuttershortcut'/, 'Clip Cutter is pinned to the desktop');
+assert.match(html, /apps\/clip-cutter\/index\.html\?embedded=1/, 'Clip Cutter opens the integrated site app');
+assert.match(html, /action === 'clipcutter'\) openClipCutterWindow\(\)/, 'Opening the shortcut launches Clip Cutter');
+const clipCutterIcon = fs.readFileSync(path.join(root, 'content/_assets/private/clip-cutter-icon.svg'), 'utf8');
+assert.match(clipCutterIcon, /<svg/);
+const rldIcon = fs.readFileSync(path.join(root, 'content/_assets/private/rld-shortcut-icon.svg'), 'utf8');
+assert.doesNotMatch(rldIcon, /<rect x="(?:35|38|40)" y="(?:41|46|51)"/, 'RLD label no longer contains horizontal stripes');
+const clipCutterHtml = fs.readFileSync(path.join(root, 'apps/clip-cutter/index.html'), 'utf8');
+assert.match(clipCutterHtml, /id="youtube-url"/, 'Clip Cutter accepts a YouTube link');
+assert.match(clipCutterHtml, /id="create-link"/, 'Clip Cutter can create a shareable YouTube clip link');
+const youtubeHelpers = vm.runInNewContext(
+  clipCutterHtml.match(/function parseYouTubeId\(value\) \{[\s\S]*?\n  \}/)[0] + '\n' +
+    clipCutterHtml.match(/function buildYouTubeClipUrl\(videoId, selection\) \{[\s\S]*?\n  \}/)[0] +
+    '\n({ parseYouTubeId, buildYouTubeClipUrl })',
+  { URL }
+);
+assert.equal(youtubeHelpers.parseYouTubeId('https://youtu.be/abcdefghijk?t=3'), 'abcdefghijk',
+  'YouTube short links resolve to a video ID');
+assert.equal(youtubeHelpers.parseYouTubeId('https://example.com/watch?v=abcdefghijk'), '',
+  'Non-YouTube links are rejected');
+assert.equal(youtubeHelpers.buildYouTubeClipUrl('abcdefghijk', { start: 12.4, end: 17.1 }),
+  'https://www.youtube.com/embed/abcdefghijk?start=12&end=18', 'YouTube clip links include the selected interval');
 assert.match(html, /const ABOUT_ME_PATH = 'content\/desktop\/miscinfo\/aboutme\.txt';/, 'About Me uses the misc info file path');
 assert.match(html, /const ABOUT_ME_ID = 'sync__content_desktop_miscinfo_aboutme_txt';/, 'About Me shares its synced file ID');
 assert.match(html, /documents:\s*\{[^}]*children: \[ABOUT_ME_ID\]/, 'Documents references the shared About Me file');
@@ -80,7 +104,15 @@ const albumName = 'd  e    x       y [tzr001]';
 const albumPath = 'content/desktop/Talazuri/albums/' + albumName;
 const albumId = 'sync__content_desktop_talazuri_albums_d_e_x_y_tzr001';
 const state = {
-  URL, console, NOTEPAD_ICON: 'notepad', IE_SHORTCUT_ICON: browserIcon, items: { desktop: { children: [] } }, trashItems: [],
+  URL, console, NOTEPAD_ICON: 'notepad', IE_SHORTCUT_ICON: browserIcon, CLIP_CUTTER_ICON: 'clip-cutter-icon.svg',
+  items: {
+    desktop: { children: [] },
+    clipcuttershortcut: {
+      type: 'shortcut', name: 'Clip Cutter', customIcon: 'clipcuttershortcut',
+      action: 'clipcutter'
+    }
+  },
+  trashItems: [],
   DEXY_ALBUM_ID: albumId, ABOUT_ME_ID: 'sync__content_desktop_miscinfo_aboutme_txt',
   childrenOverrides: {}, folderIconPositions: {},
   localStorage: { setItem(key, value) { migrationWrites[key] = value; } },
@@ -115,6 +147,8 @@ assert.equal(JSON.parse(migrationWrites['site-children-overrides']).documents.ch
   'The migrated Documents layout is persisted');
 assert(state.getIcon({ type: 'shortcut', customIcon: 'ieshortcut' }, 32).includes(browserIcon),
   'Desktop browser shortcut uses the new artwork');
+assert(state.getIcon({ type: 'shortcut', customIcon: 'clipcuttershortcut' }, 32).includes('clip-cutter-icon.svg'),
+  'Clip Cutter shortcut uses its custom artwork');
 state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath, children: [] };
 
 (async () => {
@@ -138,6 +172,7 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
   const shortcut = state.items[id];
   assert(!state.items.desktop.children.includes('interface'), 'Desktop omits the Interface folder');
   assert(state.items.desktop.children.includes('catscans'), 'Other desktop folders remain visible');
+  assert(state.items.desktop.children.includes('clipcuttershortcut'), 'Clip Cutter is pinned for existing desktop layouts');
   assert(state.items.desktop.children.includes(id), 'Desktop contains the shortcut');
   assert.equal(shortcut.url, expected);
   assert.equal(shortcut.action, folderShortcut.action);
@@ -165,10 +200,11 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
   const mp3Id = state.items.desktop.children.find(child => state.items[child] && state.items[child].type === 'audio');
   assert(mp3Id, 'Desktop contains the existing MP3');
   const layout = {
-    items: { desktop: { children: ['mycomputershortcut', 'chromashortcut', 'ieshortcut', id, mp3Id] },
+    items: { desktop: { children: ['mycomputershortcut', 'chromashortcut', 'ieshortcut', id, 'clipcuttershortcut', mp3Id] },
       mycomputershortcut: { type:'shortcut', name:'My Computer' },
       chromashortcut: { type:'shortcut', name:'technochrome' },
       ieshortcut: { type:'shortcut', name:'enternet ixplorer' },
+      clipcuttershortcut: { type:'shortcut', name:'Clip Cutter' },
       [id]: shortcut, [mp3Id]: state.items[mp3Id] },
     window: { innerWidth: 1280, innerHeight: 900 }, IS_NESTED_PAGE: false,
     DESKTOP_ICON_WIDTH: 190, DESKTOP_ICON_LABEL_HEIGHT: 56,
@@ -180,6 +216,8 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
   vm.runInContext(layoutCode, layout);
   assert(vm.runInContext("DESKTOP_LEFT_REQUIRED_LABELS.has('enternet ixplorer')", layout), 'Browser remains a prioritized desktop label');
   assert(!vm.runInContext("DESKTOP_LEFT_REQUIRED_LABELS.has('internet explorer')", layout), 'The old browser label is no longer prioritized');
+  assert(layout.resolveDesktopLeftGridItemIds(layout.items.desktop.children).includes('clipcuttershortcut'),
+    'Clip Cutter is prioritized in the desktop app grid');
   assert(layout.resolveDesktopLeftGridItemIds(layout.items.desktop.children).includes(mp3Id), 'The desktop MP3 belongs to the app grid');
   const positions = layout.buildChaoticDesktopDefaultLayout().byId;
   assert(positions.ieshortcut, 'Browser keeps its desktop layout position');
@@ -214,6 +252,7 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
     };
   }
   const nodes = {};
+  let clipCutterOpened = false;
   const browser = {
     window: { innerWidth: 1280, innerHeight: 900, matchMedia: () => ({ matches:false }) },
     location: { origin:'http://localhost' },
@@ -222,6 +261,7 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
       getElementById: id => nodes[id] || (nodes[id] = element())
     },
     openWindows: {}, cascade: 0, console,
+    openClipCutterWindow() { clipCutterOpened = true; },
     ieHomeUrl: () => 'https://example.com/',
     ieLandingUrl: () => 'https://en.wikipedia.org/wiki/Example',
     WINNER_PAGE_URL: 'data:image/gif;base64,abc', IE_SHORTCUT_ICON: '',
@@ -245,6 +285,39 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
   nodes['ie-back'].listeners.click();
   browser.openBrowserWindow();
   assert.equal(nodes['ie-frame'].src, 'https://en.wikipedia.org/wiki/Example', 'Opening browser without URL keeps its current page');
+  browser.openChildItem('clipcuttershortcut', {
+    type: 'shortcut', action: 'clipcutter'
+  }, 'desktop');
+  assert(clipCutterOpened, 'Desktop shortcut launches the integrated Clip Cutter window');
+  const launcherDesktop = {
+    children: [],
+    appendChild(child) { this.children.push(child); }
+  };
+  function launcherElement() {
+    return {
+      style: {}, children: [], className: '', innerHTML: '',
+      appendChild(child) { this.children.push(child); },
+      addEventListener() {},
+      querySelector() { return { addEventListener() {} }; }
+    };
+  }
+  const launcher = {
+    window: { innerWidth: 1280, innerHeight: 900 },
+    document: {
+      createElement: launcherElement,
+      getElementById: id => id === 'taskbar' ? { offsetHeight: 30 } : launcherDesktop
+    },
+    openWindows: {}, CLIP_CUTTER_ICON: 'clip-cutter-icon.svg',
+    ECHO_TRAIL_RIGHT_MARGIN: 12, ECHO_TRAIL_BOTTOM_GAP: 12,
+    addTaskbarEntry() {}, attachMaximizeHandlers() {}, makeDraggable() {}, bringToFront() {},
+    imgIcon: () => 'clip-cutter-taskbar-icon'
+  };
+  vm.createContext(launcher);
+  vm.runInContext(section('function openClipCutterWindow()', '\nfunction openRldWindow('), launcher);
+  launcher.openClipCutterWindow();
+  assert.equal(launcherDesktop.children.length, 1, 'Clip Cutter opens one desktop app window');
+  assert.match(launcherDesktop.children[0].children[1].innerHTML, /apps\/clip-cutter\/index\.html\?embedded=1/,
+    'Clip Cutter window embeds the integrated app page');
   const miscFolder = 'content/desktop/miscinfo';
   const miscManifest = JSON.parse(fs.readFileSync(path.join(root, miscFolder, 'manifest.json')));
   const techSupportEntry = miscManifest.find(entry => entry.name === 'tech_support.txt');

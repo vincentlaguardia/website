@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en" data-mobile-app="clip-cutter">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clip Cutter</title>
+<link rel="icon" href="../../content/_assets/private/clip-cutter-icon.svg">
+<style>
+:root{--face:#c0c0c0;--ink:#0a0a0a;--soft:#3c3c3c;--grey:#808080;--focus:#2a5cc8;--desk:#377e7f;--accent:#604977;
+ --up:inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf;
+ --down:inset -1px -1px #fff,inset 1px 1px #808080,inset -2px -2px #dfdfdf,inset 2px 2px #0a0a0a}
+*{box-sizing:border-box;border-radius:0}
+body{margin:0;min-height:100%;background:var(--desk);color:var(--ink);font:14px/1.4 Tahoma,"MS Sans Serif",Geneva,Verdana,sans-serif}
+main{width:min(820px,100%);margin:0 auto;padding:16px;display:grid;gap:14px}
+.win{background:var(--face);box-shadow:var(--up);padding:3px}
+.bar{height:26px;padding:0 7px;display:flex;align-items:center;color:#fff;font-weight:bold;background:linear-gradient(90deg,#371e51,#cabadb 90%)}
+.in{padding:14px}
+.file-row,.actions,.marks,.youtube-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.file-row,.youtube-row{margin-bottom:12px}
+button,.file-button{min-height:32px;padding:4px 12px;border:0;background:var(--face);box-shadow:var(--up);font:inherit;color:var(--ink);cursor:pointer}
+button:active:not(:disabled),.file-button:active{box-shadow:var(--down);padding-top:6px;padding-bottom:2px}
+button:disabled{color:var(--grey);cursor:default}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.file-button:focus-within,button:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.note{margin:0 0 12px;color:var(--soft)}
+.screen{position:relative;background:#111;box-shadow:var(--down);min-height:180px;display:grid;place-items:center}
+video{display:block;width:100%;max-height:min(52vh,520px);background:#111}
+#youtube-player{width:100%;aspect-ratio:16/9;min-height:180px}
+#youtube-player iframe{width:100%;height:100%;border:0}
+.youtube-row input,.share-link{min-width:0;flex:1;height:32px;padding:5px 8px;border:0;background:#fff;box-shadow:var(--down);font:inherit}
+.share-row{display:flex;gap:6px;align-items:center}
+.share-row a{color:#24123c}
+.empty{padding:26px;color:#fff;text-align:center}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:16px}
+.control label,.name label{display:block;margin-bottom:4px}
+.control>div{display:flex;gap:6px}
+.control input[type=text],.name input{min-width:0;width:100%;height:32px;padding:5px 8px;border:0;background:#fff;box-shadow:var(--down);font:inherit}
+.control input[type=range]{width:100%;accent-color:var(--accent)}
+.marks{margin-top:12px}
+.marks button{min-height:28px;padding:3px 9px}
+.name{margin-top:14px}
+.name input{max-width:100%}
+.actions{margin-top:14px}
+.actions .primary{font-weight:bold;outline:1px solid var(--ink);padding-left:22px;padding-right:22px}
+.status{min-height:1.5em;margin:12px 0 0;color:var(--soft)}
+.status.error{color:#8b0000;font-weight:bold}
+.status.success{color:#164d16;font-weight:bold}
+.foot{padding:11px 14px;color:var(--soft);font-size:12px}
+.foot a{color:#24123c}
+[hidden]{display:none!important}
+@media(max-width:600px){main{padding:9px}.controls{grid-template-columns:1fr}.in{padding:10px}}
+</style>
+</head>
+<body>
+<main>
+  <section class="win">
+    <div class="bar">Clip Cutter</div>
+    <div class="in">
+      <p class="note">Clip a local video to export a file, or load a YouTube video to preview a selection and create a shareable clip link.</p>
+      <div class="file-row">
+        <label class="file-button" for="video-file">Choose video</label>
+        <input id="video-file" type="file" accept="video/*">
+        <span id="file-name">No video selected</span>
+      </div>
+      <div class="youtube-row">
+        <label for="youtube-url">YouTube link:</label>
+        <input id="youtube-url" type="url" placeholder="Paste a YouTube link" autocomplete="off" spellcheck="false">
+        <button id="load-youtube" type="button">Load</button>
+      </div>
+      <div class="screen">
+        <video id="video" controls playsinline hidden></video>
+        <div id="youtube-player" hidden></div>
+        <div class="empty" id="empty">Select a local video to begin.</div>
+      </div>
+      <div class="controls">
+        <div class="control">
+          <label for="start-time">Start</label>
+          <div><input id="start-time" type="text" value="0:00.00" inputmode="decimal" autocomplete="off" disabled>
+            <button id="mark-start" type="button" disabled>Mark here</button></div>
+          <input id="start-range" type="range" min="0" max="0" step="0.05" value="0" aria-label="Start position" disabled>
+        </div>
+        <div class="control">
+          <label for="end-time">End</label>
+          <div><input id="end-time" type="text" value="0:00.00" inputmode="decimal" autocomplete="off" disabled>
+            <button id="mark-end" type="button" disabled>Mark here</button></div>
+          <input id="end-range" type="range" min="0" max="0" step="0.05" value="0" aria-label="End position" disabled>
+        </div>
+      </div>
+      <div class="marks">
+        <button id="preview" type="button" disabled>Preview selection</button>
+        <button id="stop-preview" type="button" disabled>Stop preview</button>
+      </div>
+      <div class="name">
+        <label for="output-name">Clip file name</label>
+        <input id="output-name" type="text" maxlength="120" value="clip" autocomplete="off" disabled>
+      </div>
+      <div class="actions">
+        <button id="export" class="primary" type="button" disabled>Export clip</button>
+        <button id="create-link" class="primary" type="button" hidden disabled>Create YouTube clip link</button>
+        <button id="cancel" type="button" hidden>Cancel export</button>
+      </div>
+      <div id="share-row" class="share-row" hidden>
+        <input id="share-link" class="share-link" type="url" readonly aria-label="YouTube clip link">
+        <button id="copy-link" type="button">Copy link</button>
+        <a id="open-link" target="_blank" rel="noopener noreferrer">Open</a>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite">Select a video to start.</p>
+    </div>
+  </section>
+  <aside class="win foot">Local video exports use your browser's format and run in real time. YouTube links create a shareable timed player link; downloading a YouTube file still requires the <a href="https://github.com/vincentlaguardia/clip-cutter" target="_blank" rel="noopener noreferrer">original Mac app</a>.</aside>
+</main>
+<script>
+(() => {
+  const fileInput = document.getElementById('video-file');
+  const video = document.getElementById('video');
+  const youtubeUrl = document.getElementById('youtube-url');
+  const loadYoutube = document.getElementById('load-youtube');
+  const youtubeHost = document.getElementById('youtube-player');
+  const empty = document.getElementById('empty');
+  const fileName = document.getElementById('file-name');
+  const startInput = document.getElementById('start-time');
+  const endInput = document.getElementById('end-time');
+  const startRange = document.getElementById('start-range');
+  const endRange = document.getElementById('end-range');
+  const markStart = document.getElementById('mark-start');
+  const markEnd = document.getElementById('mark-end');
+  const preview = document.getElementById('preview');
+  const stopPreview = document.getElementById('stop-preview');
+  const outputName = document.getElementById('output-name');
+  const exportButton = document.getElementById('export');
+  const createLink = document.getElementById('create-link');
+  const shareRow = document.getElementById('share-row');
+  const shareLink = document.getElementById('share-link');
+  const copyLink = document.getElementById('copy-link');
+  const openLink = document.getElementById('open-link');
+  const cancelButton = document.getElementById('cancel');
+  const status = document.getElementById('status');
+  let sourceUrl = '';
+  let youtubeMode = false;
+  let youtubePlayer = null;
+  let youtubeReady = false;
+  let youtubeVideoId = '';
+  let pendingYoutubeId = '';
+  let youtubeTimer = 0;
+  let youtubeApiPromise = null;
+  let activeRecorder = null;
+  let activeStream = null;
+  let exportStopTimer = 0;
+  let recordingChunks = [];
+  let saveRecording = false;
+  let previewStopAt = null;
+  let endPointEdited = false;
+  let durationProbeTimer = 0;
+  let durationProbeAttempts = 0;
+
+  function report(message, kind) {
+    status.textContent = message;
+    status.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  function formatTime(seconds) {
+    const value = Math.max(0, Number(seconds) || 0);
+    const centiseconds = Math.floor(value * 100);
+    const whole = Math.floor(centiseconds / 100);
+    const fraction = String(centiseconds % 100).padStart(2, '0');
+    const sec = whole % 60;
+    const minutes = Math.floor(whole / 60);
+    const secText = String(sec).padStart(2, '0') + '.' + fraction;
+    return minutes >= 60
+      ? Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0') + ':' + secText
+      : minutes + ':' + secText;
+  }
+
+  function parseTime(value) {
+    const parts = String(value).trim().split(':');
+    if (parts.length > 3 || parts.some(part => part === '' || !/^\d+(?:\.\d+)?$/.test(part))) return NaN;
+    const numbers = parts.map(Number);
+    if (numbers.some(number => !Number.isFinite(number))) return NaN;
+    if (numbers.length === 2 && numbers[1] >= 60) return NaN;
+    if (numbers.length === 3 && (numbers[1] >= 60 || numbers[2] >= 60)) return NaN;
+    if (numbers.length === 3) return numbers[0] * 3600 + numbers[1] * 60 + numbers[2];
+    if (numbers.length === 2) return numbers[0] * 60 + numbers[1];
+    return numbers[0];
+  }
+
+  function getDuration() {
+    if (youtubeMode) {
+      if (!youtubeReady || !youtubePlayer) return NaN;
+      const duration = youtubePlayer.getDuration();
+      return Number.isFinite(duration) && duration > 0 ? duration : NaN;
+    }
+    if (Number.isFinite(video.duration)) return video.duration;
+    if (video.buffered.length) return video.buffered.end(video.buffered.length - 1);
+    return NaN;
+  }
+
+  function getCurrentTime() {
+    return youtubeMode && youtubePlayer && youtubeReady
+      ? youtubePlayer.getCurrentTime()
+      : video.currentTime;
+  }
+
+  function hasSource() {
+    return youtubeMode ? Boolean(youtubeVideoId && youtubeReady) : Boolean(video.src);
+  }
+
+  function getSelection() {
+    const start = parseTime(startInput.value);
+    const end = parseTime(endInput.value);
+    const duration = getDuration();
+    if (!Number.isFinite(duration) || !Number.isFinite(start) || !Number.isFinite(end)) {
+      report('Enter valid start and end times.', 'error');
+      return null;
+    }
+    if (start < 0 || end > duration || end <= start) {
+      report('End must be after start and within the video duration.', 'error');
+      return null;
+    }
+    return { start, end };
+  }
+
+  function syncRanges() {
+    const clipDuration = getDuration();
+    const duration = Number.isFinite(clipDuration) ? clipDuration : 0;
+    startRange.max = String(duration);
+    endRange.max = String(duration);
+    const start = parseTime(startInput.value);
+    const end = parseTime(endInput.value);
+    if (Number.isFinite(start)) startRange.value = String(Math.min(duration, Math.max(0, start)));
+    if (Number.isFinite(end)) endRange.value = String(Math.min(duration, Math.max(0, end)));
+    const valid = Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end <= duration && end > start;
+    const sourceReady = hasSource();
+    preview.disabled = !sourceReady || !valid || Boolean(activeRecorder);
+    exportButton.disabled = youtubeMode || !sourceReady || !valid || Boolean(activeRecorder);
+    createLink.disabled = !youtubeMode || !sourceReady || !valid || Boolean(activeRecorder);
+    createLink.hidden = !youtubeMode;
+    startRange.disabled = !sourceReady || Boolean(activeRecorder);
+    endRange.disabled = !sourceReady || Boolean(activeRecorder);
+  }
+
+  function setTime(input, range, value) {
+    const clipDuration = getDuration();
+    const duration = Number.isFinite(clipDuration) ? clipDuration : 0;
+    const clamped = Math.min(duration, Math.max(0, value));
+    input.value = formatTime(clamped);
+    range.value = String(clamped);
+    syncRanges();
+  }
+
+  function updateTimeInputs() {
+    const start = parseTime(startInput.value);
+    const end = parseTime(endInput.value);
+    const duration = getDuration();
+    if (Number.isFinite(start)) startRange.value = String(Math.min(duration, Math.max(0, start)));
+    if (Number.isFinite(end)) endRange.value = String(Math.min(duration, Math.max(0, end)));
+    syncRanges();
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start && end <= duration) {
+      report('Selection: ' + formatTime(end - start) + '.', '');
+    }
+  }
+
+  function seekTo(time) {
+    if (youtubeMode) {
+      if (!youtubePlayer || !youtubeReady) return Promise.reject(new Error('The YouTube player is not ready yet.'));
+      youtubePlayer.seekTo(time, true);
+      return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+      if (Math.abs(video.currentTime - time) < 0.025) {
+        resolve();
+        return;
+      }
+      const onSeeked = () => { cleanup(); resolve(); };
+      const onError = () => { cleanup(); reject(new Error('The video could not seek to that time.')); };
+      const cleanup = () => {
+        video.removeEventListener('seeked', onSeeked);
+        video.removeEventListener('error', onError);
+      };
+      video.addEventListener('seeked', onSeeked, { once: true });
+      video.addEventListener('error', onError, { once: true });
+      video.currentTime = time;
+    });
+  }
+
+  function stopRecorder(shouldSave) {
+    if (!activeRecorder) return;
+    saveRecording = shouldSave;
+    clearTimeout(exportStopTimer);
+    exportStopTimer = 0;
+    video.pause();
+    if (activeRecorder.state !== 'inactive') activeRecorder.stop();
+  }
+
+  function monitorRecorderEnd() {
+    if (!activeRecorder) return;
+    if (video.currentTime >= activeRecorder.clipEnd) {
+      stopRecorder(true);
+      return;
+    }
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      video.requestVideoFrameCallback(monitorRecorderEnd);
+    } else {
+      requestAnimationFrame(monitorRecorderEnd);
+    }
+  }
+
+  function setBusy(busy) {
+    fileInput.disabled = busy;
+    youtubeUrl.disabled = busy;
+    loadYoutube.disabled = busy;
+    startInput.disabled = busy;
+    endInput.disabled = busy;
+    markStart.disabled = busy;
+    markEnd.disabled = busy;
+    outputName.disabled = busy;
+    cancelButton.hidden = !busy;
+    syncRanges();
+  }
+
+  function parseYouTubeId(value) {
+    try {
+      const url = new URL(value);
+      const host = url.hostname.toLowerCase();
+      if (host === 'youtu.be') {
+        const id = url.pathname.split('/').filter(Boolean)[0];
+        return /^[\w-]{11}$/.test(id || '') ? id : '';
+      }
+      if (!['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com'].includes(host)) return '';
+      const match = url.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{11})/);
+      const id = url.pathname === '/watch' ? url.searchParams.get('v') : match && match[1];
+      return /^[\w-]{11}$/.test(id || '') ? id : '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function buildYouTubeClipUrl(videoId, selection) {
+    const start = Math.floor(selection.start);
+    const end = Math.ceil(selection.end);
+    return 'https://www.youtube.com/embed/' + videoId + '?start=' + start + '&end=' + end;
+  }
+
+  function ensureYouTubeApi() {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (youtubeApiPromise) return youtubeApiPromise;
+    youtubeApiPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.async = true;
+      window.onYouTubeIframeAPIReady = resolve;
+      script.addEventListener('error', () => reject(new Error('The YouTube player could not be loaded.')));
+      document.head.appendChild(script);
+    });
+    return youtubeApiPromise;
+  }
+
+  function checkYouTubePreviewEnd() {
+    if (youtubeMode && previewStopAt !== null && getCurrentTime() >= previewStopAt) finishPreview();
+  }
+
+  function showYouTubeVideo(videoId) {
+    clearTimeout(durationProbeTimer);
+    durationProbeTimer = 0;
+    durationProbeAttempts = 0;
+    endPointEdited = false;
+    previewStopAt = null;
+    stopPreview.disabled = true;
+    youtubeMode = true;
+    youtubeReady = false;
+    youtubeVideoId = '';
+    pendingYoutubeId = videoId;
+    if (youtubePlayer && youtubePlayer.pauseVideo) youtubePlayer.pauseVideo();
+    if (youtubeTimer) clearInterval(youtubeTimer);
+    youtubeTimer = 0;
+    video.pause();
+    video.hidden = true;
+    youtubeHost.hidden = false;
+    empty.hidden = true;
+    shareRow.hidden = true;
+    exportButton.hidden = true;
+    fileName.textContent = 'YouTube video: ' + videoId;
+    startInput.disabled = true;
+    endInput.disabled = true;
+    markStart.disabled = true;
+    markEnd.disabled = true;
+    outputName.disabled = true;
+    outputName.parentElement.hidden = true;
+    startInput.value = '0:00.00';
+    endInput.value = '0:00.00';
+    shareLink.value = '';
+    openLink.removeAttribute('href');
+    syncRanges();
+    report('Loading YouTube player…');
+
+    ensureYouTubeApi().then(() => {
+      if (!youtubePlayer) {
+        youtubePlayer = new window.YT.Player(youtubeHost, {
+          width: '100%',
+          height: '100%',
+          videoId,
+          playerVars: { playsinline: 1, rel: 0, origin: window.location.origin },
+          events: {
+            onReady: () => {
+              youtubePlayer.cueVideoById(pendingYoutubeId);
+            },
+            onStateChange: event => {
+              if (event.data === 1) {
+                if (youtubeTimer) clearInterval(youtubeTimer);
+                youtubeTimer = setInterval(checkYouTubePreviewEnd, 100);
+              } else {
+                if (youtubeTimer) clearInterval(youtubeTimer);
+                youtubeTimer = 0;
+                checkYouTubePreviewEnd();
+                if (event.data === 5) {
+                  youtubeReady = true;
+                  youtubeVideoId = pendingYoutubeId;
+                  refreshDurationBounds();
+                }
+              }
+            },
+            onError: () => report('YouTube could not play this video. Check its link or embedding settings.', 'error')
+          }
+        });
+      } else {
+        youtubePlayer.cueVideoById(pendingYoutubeId);
+      }
+    }).catch(error => {
+      youtubeApiPromise = null;
+      report(error.message || 'The YouTube player could not be loaded.', 'error');
+    });
+  }
+
+  loadYoutube.addEventListener('click', () => {
+    const videoId = parseYouTubeId(youtubeUrl.value);
+    if (!videoId) {
+      report('Enter a valid YouTube video link.', 'error');
+      return;
+    }
+    showYouTubeVideo(videoId);
+  });
+
+  createLink.addEventListener('click', () => {
+    const selection = getSelection();
+    if (!selection || !youtubeVideoId) return;
+    const clipUrl = buildYouTubeClipUrl(youtubeVideoId, selection);
+    shareLink.value = clipUrl;
+    openLink.href = clipUrl;
+    shareRow.hidden = false;
+    report('Clip link ready. YouTube link times are rounded to whole seconds.', 'success');
+  });
+
+  copyLink.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(shareLink.value);
+      report('YouTube clip link copied.', 'success');
+    } catch (error) {
+      shareLink.focus();
+      shareLink.select();
+      report('Clipboard access is unavailable. The clip link is selected for you to copy.', 'error');
+    }
+  });
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    youtubeMode = false;
+    youtubeReady = false;
+    youtubeVideoId = '';
+    pendingYoutubeId = '';
+    youtubeHost.hidden = true;
+    if (youtubePlayer && youtubePlayer.destroy) youtubePlayer.destroy();
+    youtubeHost.replaceChildren();
+    youtubePlayer = null;
+    if (youtubeTimer) clearInterval(youtubeTimer);
+    youtubeTimer = 0;
+    previewStopAt = null;
+    stopPreview.disabled = true;
+    createLink.hidden = true;
+    shareRow.hidden = true;
+    exportButton.hidden = false;
+    if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+    clearTimeout(durationProbeTimer);
+    durationProbeTimer = 0;
+    durationProbeAttempts = 0;
+    sourceUrl = URL.createObjectURL(file);
+    endPointEdited = false;
+    video.src = sourceUrl;
+    video.hidden = false;
+    empty.hidden = true;
+    fileName.textContent = file.name;
+    outputName.value = file.name.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 110) + '-clip';
+    outputName.parentElement.hidden = false;
+    report('Loading video…');
+  });
+
+  function refreshDurationBounds() {
+    const duration = getDuration();
+    if (!Number.isFinite(duration) || duration <= 0) {
+      const sourceSelected = youtubeMode ? Boolean(pendingYoutubeId) : Boolean(video.src);
+      if (sourceSelected && !endPointEdited && !durationProbeTimer && durationProbeAttempts < 40) {
+        durationProbeTimer = setTimeout(() => {
+          durationProbeTimer = 0;
+          durationProbeAttempts += 1;
+          if (durationProbeAttempts < 40) refreshDurationBounds();
+          else report('This browser could not determine the video duration. Try another video file.', 'error');
+        }, 150);
+      }
+      return;
+    }
+    clearTimeout(durationProbeTimer);
+    durationProbeTimer = 0;
+    startRange.max = String(duration);
+    endRange.max = String(duration);
+    if (youtubeMode) {
+      startInput.disabled = false;
+      endInput.disabled = false;
+      markStart.disabled = false;
+      markEnd.disabled = false;
+      outputName.disabled = true;
+    }
+    if (!endPointEdited) setTime(endInput, endRange, duration);
+    else syncRanges();
+  }
+
+  video.addEventListener('loadedmetadata', () => {
+    startInput.disabled = false;
+    endInput.disabled = false;
+    markStart.disabled = false;
+    markEnd.disabled = false;
+    outputName.disabled = false;
+    setTime(startInput, startRange, 0);
+    setTime(endInput, endRange, Number.isFinite(getDuration()) ? getDuration() : 0);
+    refreshDurationBounds();
+    report('Video ready. Mark a range, preview it, then export.');
+  });
+  ['durationchange', 'loadeddata', 'progress', 'canplay'].forEach(eventName =>
+    video.addEventListener(eventName, refreshDurationBounds)
+  );
+  video.addEventListener('error', () => report('This browser could not open the selected video.', 'error'));
+
+  startRange.addEventListener('input', () => setTime(startInput, startRange, Number(startRange.value)));
+  endRange.addEventListener('input', () => {
+    endPointEdited = true;
+    setTime(endInput, endRange, Number(endRange.value));
+  });
+  startInput.addEventListener('change', updateTimeInputs);
+  endInput.addEventListener('input', () => { endPointEdited = true; });
+  endInput.addEventListener('change', updateTimeInputs);
+  markStart.addEventListener('click', () => setTime(startInput, startRange, getCurrentTime()));
+  markEnd.addEventListener('click', () => {
+    endPointEdited = true;
+    setTime(endInput, endRange, getCurrentTime());
+  });
+
+  preview.addEventListener('click', async () => {
+    const selection = getSelection();
+    if (!selection) return;
+    try {
+      previewStopAt = selection.end;
+      await seekTo(selection.start);
+      if (youtubeMode) youtubePlayer.playVideo();
+      else await video.play();
+      stopPreview.disabled = false;
+    } catch (error) {
+      previewStopAt = null;
+      report(error.message || 'Video preview could not start.', 'error');
+    }
+  });
+
+  function finishPreview() {
+    previewStopAt = null;
+    if (youtubeMode && youtubePlayer) youtubePlayer.pauseVideo();
+    else video.pause();
+    stopPreview.disabled = true;
+  }
+  stopPreview.addEventListener('click', finishPreview);
+  video.addEventListener('timeupdate', () => {
+    if (previewStopAt !== null && video.currentTime >= previewStopAt) finishPreview();
+  });
+  video.addEventListener('ended', () => {
+    if (activeRecorder) stopRecorder(true);
+  });
+
+  cancelButton.addEventListener('click', () => {
+    if (activeRecorder) {
+      report('Cancelling export…');
+      stopRecorder(false);
+    }
+  });
+
+  exportButton.addEventListener('click', async () => {
+    const selection = getSelection();
+    if (!selection) return;
+    const capture = video.captureStream || video.mozCaptureStream;
+    if (!capture || typeof MediaRecorder === 'undefined') {
+      report('This browser cannot record video. Try a current browser that supports media capture.', 'error');
+      return;
+    }
+    const formats = [
+      { mime: 'video/webm;codecs=vp9,opus', extension: 'webm' },
+      { mime: 'video/webm;codecs=vp8,opus', extension: 'webm' },
+      { mime: 'video/webm', extension: 'webm' },
+      { mime: 'video/mp4;codecs="avc1.42E01E,mp4a.40.2"', extension: 'mp4' },
+      { mime: 'video/mp4', extension: 'mp4' }
+    ];
+    const format = formats.find(option => MediaRecorder.isTypeSupported(option.mime));
+    if (!format) {
+      report('This browser does not support a video format this tool can export.', 'error');
+      return;
+    }
+
+    try {
+      await seekTo(selection.start);
+      activeStream = capture.call(video);
+      recordingChunks = [];
+      const recorder = new MediaRecorder(activeStream, { mimeType: format.mime });
+      recorder.clipEnd = selection.end;
+      activeRecorder = recorder;
+      saveRecording = true;
+      recorder.addEventListener('dataavailable', event => {
+        if (event.data && event.data.size) recordingChunks.push(event.data);
+      });
+      recorder.addEventListener('error', () => {
+        saveRecording = false;
+        report('The browser could not finish recording this clip.', 'error');
+        if (recorder.state !== 'inactive') recorder.stop();
+      }, { once: true });
+      recorder.addEventListener('stop', () => {
+        const shouldSave = saveRecording;
+        activeRecorder = null;
+        if (activeStream) activeStream.getTracks().forEach(track => track.stop());
+        activeStream = null;
+        setBusy(false);
+        if (shouldSave && recordingChunks.length) {
+          const blob = new Blob(recordingChunks, { type: recorder.mimeType || format.mime });
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement('a');
+          const base = outputName.value.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/^\.+|\.+$/g, '') || 'clip';
+          anchor.href = url;
+          anchor.download = base + '.' + format.extension;
+          anchor.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          report('Clip exported as ' + anchor.download + '.', 'success');
+        } else if (!shouldSave) {
+          recordingChunks = [];
+          report('Export cancelled.');
+        } else {
+          report('No video data was recorded. Try a different section of the video.', 'error');
+        }
+        recordingChunks = [];
+      }, { once: true });
+      setBusy(true);
+      const playing = new Promise(resolve => video.addEventListener('playing', resolve, { once: true }));
+      await video.play();
+      await playing;
+      if (!saveRecording) {
+        activeRecorder = null;
+        if (activeStream) activeStream.getTracks().forEach(track => track.stop());
+        activeStream = null;
+        setBusy(false);
+        report('Export cancelled.');
+        return;
+      }
+      recorder.start(250);
+      report('Recording the selected segment in real time…');
+      monitorRecorderEnd();
+      exportStopTimer = setTimeout(() => stopRecorder(true), Math.ceil((selection.end - selection.start) * 1000) + 35);
+    } catch (error) {
+      clearTimeout(exportStopTimer);
+      exportStopTimer = 0;
+      const recorder = activeRecorder;
+      if (recorder && recorder.state !== 'inactive') {
+        saveRecording = false;
+        recorder.stop();
+      } else {
+        if (activeStream) activeStream.getTracks().forEach(track => track.stop());
+        activeStream = null;
+        activeRecorder = null;
+        setBusy(false);
+      }
+      report(error.message || 'Could not start the video export.', 'error');
+    }
+  });
+})();
+</script>
+</body>
+</html>

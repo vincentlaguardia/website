@@ -314,7 +314,7 @@
       linear-gradient(135deg, transparent 0 45%, #808080 45% 55%, transparent 55% 65%, #808080 65% 75%, transparent 75% 85%, #808080 85% 95%, transparent 95%);
   }
   .chroma-frame { border: none; background: #c0c0c0; display: block; width: 100%; height: 100%; }
-  .echo-trail-frame, .rld-frame { border: none; background: #c0c0c0; display: block; width: 100%; height: 100%; }
+  .echo-trail-frame, .rld-frame, .clip-cutter-frame { border: none; background: #c0c0c0; display: block; width: 100%; height: 100%; }
   .chroma-window.chroma-drag-over .chroma-frame { outline: 3px dashed #0078d7; outline-offset: -3px; }
   .echo-trail-window.echo-trail-drag-over .echo-trail-frame { outline: 3px dashed #0078d7; outline-offset: -3px; }
   .desktop-icon-item.chroma-drop-target,
@@ -1486,7 +1486,7 @@ const items = {
   notepadshortcut: { type: 'shortcut', name: 'Notes', customIcon: 'notepadshortcut', action: 'notepad', modified: '2026-07-09' },
   rldshortcut: { type: 'shortcut', name: 'RLD - Record Label Designer', customIcon: 'rldshortcut', action: 'rld', modified: '2026-07-10' },
   echotrailshortcut: { type: 'shortcut', name: 'Echo Trail', customIcon: 'echotrailshortcut', action: 'echotrail', modified: '2026-07-10' },
-  clipcuttershortcut: { type: 'shortcut', name: 'Clip Cutter', customIcon: 'clipcuttershortcut', action: 'external', url: 'https://github.com/vincentlaguardia/clip-cutter', modified: '2026-12-28' },
+  clipcuttershortcut: { type: 'shortcut', name: 'Clip Cutter', customIcon: 'clipcuttershortcut', action: 'clipcutter', modified: '2026-12-28' },
 
   // Fully GitHub-driven: nothing under here is hardcoded. Adding an album
   // is just making a new folder inside content/desktop/easy/albums/ on GitHub;
@@ -3829,6 +3829,7 @@ function openChildItem(childId, child, parentId) {
   else if (child.type === 'shortcut' && child.action === 'notepad') openNotepadWindow();
   else if (child.type === 'shortcut' && child.action === 'echotrail') openEchoTrailWindow();
   else if (child.type === 'shortcut' && child.action === 'rld') openRldWindow();
+  else if (child.type === 'shortcut' && child.action === 'clipcutter') openClipCutterWindow();
   else if (child.type === 'shortcut' && child.action === 'colormixer95') openColorMixer95Window();
   else if (child.type === 'shortcut' && child.action === 'browser-url' && child.url) openBrowserUrlItem(child.url);
   else if (child.type === 'shortcut' && child.action === 'external' && child.url) window.open(child.url, '_blank', 'noopener');
@@ -7417,6 +7418,61 @@ function openEchoTrailWindow() {
   bringToFront(id);
 }
 
+function openClipCutterWindow() {
+  const id = 'clip-cutter';
+  if (openWindows[id]) {
+    if (openWindows[id].minimized) toggleMinimize(id);
+    else bringToFront(id);
+    return;
+  }
+  const win = document.createElement('div');
+  win.className = 'win98-window bevel-out clip-cutter-window';
+  const taskbar = document.getElementById('taskbar');
+  const taskbarHeight = taskbar ? taskbar.offsetHeight : 30;
+  const availW = window.innerWidth;
+  const availH = window.innerHeight - taskbarHeight;
+  const minOpenW = Math.min(720, Math.max(280, availW - 16));
+  const minOpenH = Math.min(560, Math.max(360, availH - 16));
+  const openW = Math.max(minOpenW, availW - 48);
+  const openH = Math.max(minOpenH, availH - 72);
+  win.style.left = Math.max(0, availW - openW - ECHO_TRAIL_RIGHT_MARGIN) + 'px';
+  win.style.top = Math.max(0, availH - openH - ECHO_TRAIL_BOTTOM_GAP) + 'px';
+  win.style.width = openW + 'px';
+  win.style.height = openH + 'px';
+  win.style.minWidth = minOpenW + 'px';
+  win.style.minHeight = minOpenH + 'px';
+
+  const titlebar = document.createElement('div');
+  titlebar.className = 'win98-titlebar';
+  titlebar.innerHTML = `
+    <span class="title-text">Clip Cutter</span>
+    <div class="win-buttons">
+      <div class="win-btn" data-action="min">_</div>
+      <div class="win-btn" data-action="max" role="button" tabindex="0" aria-label="Maximize"><span aria-hidden="true">&#9633;</span></div>
+      <div class="win-btn" data-action="close">&times;</div>
+    </div>
+  `;
+
+  const content = document.createElement('div');
+  content.className = 'win98-content';
+  content.style.cssText = 'padding:0;flex:1;display:flex;flex-direction:column;overflow:hidden;';
+  content.innerHTML = '<iframe class="clip-cutter-frame" src="apps/clip-cutter/index.html?embedded=1" title="Clip Cutter"></iframe>';
+
+  win.appendChild(titlebar);
+  win.appendChild(content);
+  document.getElementById('desktop').appendChild(win);
+
+  win.addEventListener('mousedown', () => bringToFront(id));
+  titlebar.querySelector('[data-action="close"]').addEventListener('click', () => closeWindow(id));
+  titlebar.querySelector('[data-action="min"]').addEventListener('click', () => toggleMinimize(id));
+  attachMaximizeHandlers(titlebar, id);
+  makeDraggable(win, titlebar);
+
+  openWindows[id] = { el: win, minimized: false, titlebarEl: titlebar };
+  addTaskbarEntry(id, 'Clip Cutter', imgIcon(CLIP_CUTTER_ICON, 14));
+  bringToFront(id);
+}
+
 function openRldWindow() {
   const id = 'rld';
   if (openWindows[id]) {
@@ -9151,7 +9207,7 @@ const DESKTOP_LEFT_GRID_JITTER = 0;
 const DESKTOP_DEFAULT_LAYOUT_SEED = 'desktop-default-v3';
 const INTERFACE_DESKTOP_SHORTCUT_ID = 'content__i_n_t_e_r_f_a_c_e_url';
 const DESKTOP_MP3_ID = 'content__i_will_literally_kill_myself_in_front_of_you_if_you_ever_leave_me_mp3';
-const DESKTOP_LEFT_REQUIRED_IDS = [INTERFACE_DESKTOP_SHORTCUT_ID, 'chromashortcut', 'ieshortcut', 'paintshortcut', 'echotrailshortcut', DESKTOP_MP3_ID, 'rldshortcut'];
+const DESKTOP_LEFT_REQUIRED_IDS = [INTERFACE_DESKTOP_SHORTCUT_ID, 'chromashortcut', 'ieshortcut', 'paintshortcut', 'echotrailshortcut', 'clipcuttershortcut', DESKTOP_MP3_ID, 'rldshortcut'];
 const DESKTOP_LEFT_REQUIRED_LABELS = new Set(['applications', 'technochrome', 'enternet ixplorer', 'paint']);
 
 function hashString32(seed) {
@@ -10416,6 +10472,7 @@ window.addEventListener('message', function(e) {
     { label: 'Notes',            category: 'App',     keywords: ['notes', 'notepad', 'text', 'write'],    action: () => openNotepadWindow() },
     { label: 'RLD - Record Label Designer', category: 'App',     keywords: ['rld', 'record', 'label', 'vinyl', 'design'], action: () => openRldWindow() },
     { label: 'Echo Trail',       category: 'App',     keywords: ['echo', 'trail', 'draw', 'art'],         action: () => openEchoTrailWindow() },
+    { label: 'Clip Cutter',      category: 'App',     keywords: ['clip', 'cutter', 'video', 'trim'],      action: () => openClipCutterWindow() },
     { label: 'Color Diary',      category: 'App',     keywords: ['macro', 'diary', 'color', 'palette', 'swatches'], action: () => openMacroDiaryWindow() },
     // { label: 'colormixer95',     category: 'App',     keywords: ['colormixer95', 'color', 'mixer', 'palette', 'mix'], action: () => openColorMixer95Window() }, // hidden
     // Navigation / destinations

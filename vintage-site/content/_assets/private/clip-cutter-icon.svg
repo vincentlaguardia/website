@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-label="Clip Cutter app icon">
+  <rect x="8" y="8" width="80" height="80" fill="#17121f" stroke="#000" stroke-width="2"/>
+  <rect x="13" y="17" width="70" height="44" fill="#d8cde4" stroke="#fff" stroke-width="1"/>
+  <rect x="13" y="17" width="70" height="10" fill="#604977"/>
+  <path d="M22 18l9 9m5-9 9 9m5-9 9 9m5-9 9 9m5-9 4 4" stroke="#d8cde4" stroke-width="2"/>
+  <rect x="20" y="34" width="56" height="19" fill="#17121f"/>
+  <rect x="25" y="38" width="11" height="11" fill="#d8cde4"/>
+  <rect x="42" y="38" width="11" height="11" fill="#d8cde4"/>
+  <rect x="59" y="38" width="11" height="11" fill="#d8cde4"/>
+  <circle cx="34" cy="70" r="8" fill="none" stroke="#d8cde4" stroke-width="4"/>
+  <circle cx="62" cy="70" r="8" fill="none" stroke="#d8cde4" stroke-width="4"/>
+  <path d="M39 66 66 51M57 66 30 51" fill="none" stroke="#d8cde4" stroke-width="3"/>
+  <circle cx="48" cy="59" r="3" fill="#e1a8ca"/>
+</svg>

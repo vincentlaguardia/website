@@ -9,6 +9,13 @@ assert.match(html, /ieshortcut:\s*\{ type: 'shortcut', name: 'enternet ixplorer'
 assert.match(html, /id="menu-browser">enternet ixplorer<\/div>/, 'Programs menu uses the new name');
 assert.match(html, /<span class="title-text">enternet ixplorer<\/span>/, 'Browser window uses the new name');
 assert.match(html, /label: 'enternet ixplorer',category: 'App'/, 'Search uses the new name');
+assert.match(html, /clipcuttershortcut:\s*\{ type: 'shortcut', name: 'Clip Cutter', customIcon: 'clipcuttershortcut', action: 'external', url: 'https:\/\/github\.com\/vincentlaguardia\/clip-cutter'/,
+  'Clip Cutter is a desktop shortcut to its project');
+assert.match(html, /children: \[[^\]]*'clipcuttershortcut'/, 'Clip Cutter is pinned to the desktop');
+const clipCutterIcon = fs.readFileSync(path.join(root, 'content/_assets/private/clip-cutter-icon.svg'), 'utf8');
+assert.match(clipCutterIcon, /<svg/);
+const rldIcon = fs.readFileSync(path.join(root, 'content/_assets/private/rld-shortcut-icon.svg'), 'utf8');
+assert.doesNotMatch(rldIcon, /<rect x="(?:35|38|40)" y="(?:41|46|51)"/, 'RLD label no longer contains horizontal stripes');
 assert.match(html, /const ABOUT_ME_PATH = 'content\/desktop\/miscinfo\/aboutme\.txt';/, 'About Me uses the misc info file path');
 assert.match(html, /const ABOUT_ME_ID = 'sync__content_desktop_miscinfo_aboutme_txt';/, 'About Me shares its synced file ID');
 assert.match(html, /documents:\s*\{[^}]*children: \[ABOUT_ME_ID\]/, 'Documents references the shared About Me file');
@@ -80,7 +87,15 @@ const albumName = 'd  e    x       y [tzr001]';
 const albumPath = 'content/desktop/Talazuri/albums/' + albumName;
 const albumId = 'sync__content_desktop_talazuri_albums_d_e_x_y_tzr001';
 const state = {
-  URL, console, NOTEPAD_ICON: 'notepad', IE_SHORTCUT_ICON: browserIcon, items: { desktop: { children: [] } }, trashItems: [],
+  URL, console, NOTEPAD_ICON: 'notepad', IE_SHORTCUT_ICON: browserIcon, CLIP_CUTTER_ICON: 'clip-cutter-icon.svg',
+  items: {
+    desktop: { children: [] },
+    clipcuttershortcut: {
+      type: 'shortcut', name: 'Clip Cutter', customIcon: 'clipcuttershortcut',
+      action: 'external', url: 'https://github.com/vincentlaguardia/clip-cutter'
+    }
+  },
+  trashItems: [],
   DEXY_ALBUM_ID: albumId, ABOUT_ME_ID: 'sync__content_desktop_miscinfo_aboutme_txt',
   childrenOverrides: {}, folderIconPositions: {},
   localStorage: { setItem(key, value) { migrationWrites[key] = value; } },
@@ -115,6 +130,8 @@ assert.equal(JSON.parse(migrationWrites['site-children-overrides']).documents.ch
   'The migrated Documents layout is persisted');
 assert(state.getIcon({ type: 'shortcut', customIcon: 'ieshortcut' }, 32).includes(browserIcon),
   'Desktop browser shortcut uses the new artwork');
+assert(state.getIcon({ type: 'shortcut', customIcon: 'clipcuttershortcut' }, 32).includes('clip-cutter-icon.svg'),
+  'Clip Cutter shortcut uses its custom artwork');
 state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath, children: [] };
 
 (async () => {
@@ -138,6 +155,7 @@ state.items[albumId] = { type: 'folder', name: albumName, syncFolder: albumPath,
   const shortcut = state.items[id];
   assert(!state.items.desktop.children.includes('interface'), 'Desktop omits the Interface folder');
   assert(state.items.desktop.children.includes('catscans'), 'Other desktop folders remain visible');
+  assert(state.items.desktop.children.includes('clipcuttershortcut'), 'Clip Cutter is pinned for existing desktop layouts');
   assert(state.items.desktop.children.includes(id), 'Desktop contains the shortcut');
   assert.equal(shortcut.url, expected);
   assert.equal(shortcut.action, folderShortcut.action);

@@ -31,11 +31,24 @@ video{display:block;width:100%;max-height:min(52vh,520px);background:#111}
 .share-row{display:flex;gap:6px;align-items:center}
 .share-row a{color:#24123c}
 .empty{padding:26px;color:#fff;text-align:center}
-.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:16px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin-top:8px}
+.control button{flex:none}
 .control label,.name label{display:block;margin-bottom:4px}
 .control>div{display:flex;gap:6px}
 .control input[type=text],.name input{min-width:0;width:100%;height:32px;padding:5px 8px;border:0;background:#fff;box-shadow:var(--down);font:inherit}
-.control input[type=range]{width:100%;accent-color:var(--accent)}
+.timeline{position:relative;height:30px;background:#fff;box-shadow:var(--down);touch-action:none;cursor:pointer;margin:22px 13px 0}
+.timeline.off{background:var(--face);pointer-events:none}
+.timeline.off>*{visibility:hidden}
+.clip-part{position:absolute;top:2px;bottom:2px;background:var(--accent);pointer-events:none}
+.playhead{position:absolute;top:2px;bottom:2px;width:2px;margin-left:-1px;background:#e00000;pointer-events:none}
+.mark{position:absolute;top:-7px;bottom:-7px;width:13px;background:var(--face);box-shadow:var(--up);cursor:ew-resize;touch-action:none}
+.mark:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#start-mark{margin-left:-13px}
+.timeline-ends{display:flex;justify-content:space-between;align-items:center;min-height:30px;margin:9px 13px 0;color:var(--soft)}
+.timeline-ends button{min-height:26px;padding:2px 10px}
+.install{padding:14px}
+.install p{margin:0 0 8px}
+.install .share-link{font-family:"Courier New",monospace}
 .marks{margin-top:12px}
 .marks button{min-height:28px;padding:3px 9px}
 .name{margin-top:14px}
@@ -72,18 +85,23 @@ video{display:block;width:100%;max-height:min(52vh,520px);background:#111}
         <div id="youtube-player" hidden></div>
         <div class="empty" id="empty">Select a local video to begin.</div>
       </div>
+      <div class="timeline off" id="timeline">
+        <div class="clip-part" id="clip-part"></div>
+        <div class="playhead" id="playhead"></div>
+        <div class="mark" id="start-mark" role="slider" tabindex="0" aria-label="Clip start"></div>
+        <div class="mark" id="end-mark" role="slider" tabindex="0" aria-label="Clip end"></div>
+      </div>
+      <div class="timeline-ends"><span id="view-start"></span><button id="zoom" type="button" hidden></button><span id="view-end"></span></div>
       <div class="controls">
         <div class="control">
           <label for="start-time">Start</label>
           <div><input id="start-time" type="text" value="0:00.00" inputmode="decimal" autocomplete="off" disabled>
-            <button id="mark-start" type="button" disabled>Mark here</button></div>
-          <input id="start-range" type="range" min="0" max="0" step="0.05" value="0" aria-label="Start position" disabled>
+            <button id="mark-start" type="button" disabled>Mark start here</button></div>
         </div>
         <div class="control">
           <label for="end-time">End</label>
           <div><input id="end-time" type="text" value="0:00.00" inputmode="decimal" autocomplete="off" disabled>
-            <button id="mark-end" type="button" disabled>Mark here</button></div>
-          <input id="end-range" type="range" min="0" max="0" step="0.05" value="0" aria-label="End position" disabled>
+            <button id="mark-end" type="button" disabled>Mark end here</button></div>
         </div>
       </div>
       <div class="marks">
@@ -107,7 +125,16 @@ video{display:block;width:100%;max-height:min(52vh,520px);background:#111}
       <p id="status" class="status" role="status" aria-live="polite">Select a video to start.</p>
     </div>
   </section>
-  <aside class="win foot">Local video exports use your browser's format and run in real time. YouTube links create a shareable timed player link; downloading a YouTube file still requires the <a href="https://github.com/vincentlaguardia/clip-cutter" target="_blank" rel="noopener noreferrer">original Mac app</a>.</aside>
+  <section class="win">
+    <div class="bar">Save YouTube clips on your Mac</div>
+    <div class="install">
+      <p>Paste this into Terminal and press return. It installs the Mac app and everything it needs.</p>
+      <div class="share-row">
+        <input id="install-command" class="share-link" type="text" readonly aria-label="Install command" value="bash &lt;(curl -fsSL https://raw.githubusercontent.com/vincentlaguardia/clip-cutter/main/install-clip-cutter.sh)">
+        <button id="copy-install" type="button">Copy</button>
+      </div>
+    </div>
+  </section>
 </main>
 <script>
 (() => {
@@ -120,8 +147,16 @@ video{display:block;width:100%;max-height:min(52vh,520px);background:#111}
   const fileName = document.getElementById('file-name');
   const startInput = document.getElementById('start-time');
   const endInput = document.getElementById('end-time');
-  const startRange = document.getElementById('start-range');
-  const endRange = document.getElementById('end-range');
+  const timeline = document.getElementById('timeline');
+  const clipPart = document.getElementById('clip-part');
+  const playhead = document.getElementById('playhead');
+  const startMark = document.getElementById('start-mark');
+  const endMark = document.getElementById('end-mark');
+  const viewStartLabel = document.getElementById('view-start');
+  const viewEndLabel = document.getElementById('view-end');
+  const zoomButton = document.getElementById('zoom');
+  const installCommand = document.getElementById('install-command');
+  const copyInstall = document.getElementById('copy-install');
   const markStart = document.getElementById('mark-start');
   const markEnd = document.getElementById('mark-end');
   const preview = document.getElementById('preview');
@@ -149,6 +184,10 @@ video{display:block;width:100%;max-height:min(52vh,520px);background:#111}
   let recordingChunks = [];
   let saveRecording = false;
   let previewStopAt = null;
+  let viewStart = 0;
+  let viewEnd = 0;
+  let zoomed = false;
+  let draggingMark = false;
   let endPointEdited = false;
   let durationProbeTimer = 0;
   let durationProbeAttempts = 0;
@@ -219,31 +258,72 @@ video{display:block;width:100%;max-height:min(52vh,520px);background:#111}
     return { start, end };
   }
 
+  function setView(wantZoom, start, end, duration) {
+    zoomed = wantZoom && end > start;
+    const padding = Math.max(5, end - start);
+    viewStart = zoomed ? Math.max(0, start - padding) : 0;
+    viewEnd = zoomed ? Math.min(duration, end + padding) : duration;
+  }
+
+  function timelinePercent(time) {
+    return 100 * Math.min(1, Math.max(0, (time - viewStart) / (viewEnd - viewStart || 1)));
+  }
+
+  function drawTimeline(duration, start, end, usable) {
+    // A short clip in a long video gets a close-up so its two ends don't overlap.
+    const isShort = duration > 0 && end > start && (end - start) / duration < 0.15;
+    if (!draggingMark) setView(isShort, start, end, duration);
+    const left = timelinePercent(start);
+    const right = timelinePercent(end);
+    startMark.style.left = left + '%';
+    endMark.style.left = right + '%';
+    clipPart.style.left = left + '%';
+    clipPart.style.width = Math.max(0, right - left) + '%';
+    timeline.classList.toggle('off', !usable);
+    [[startMark, start], [endMark, end]].forEach(([mark, value]) => {
+      mark.setAttribute('aria-valuemin', '0');
+      mark.setAttribute('aria-valuemax', String(Math.round(duration)));
+      mark.setAttribute('aria-valuenow', String(Math.round(value)));
+      mark.setAttribute('aria-valuetext', formatTime(value));
+      mark.setAttribute('aria-disabled', String(!usable));
+    });
+    labelTimeline(usable, isShort);
+  }
+
+  function labelTimeline(usable, isShort) {
+    viewStartLabel.textContent = usable ? formatTime(viewStart) : '';
+    viewEndLabel.textContent = usable ? formatTime(viewEnd) : '';
+    zoomButton.hidden = !usable || !(zoomed || isShort);
+    zoomButton.textContent = zoomed ? 'Show whole video' : 'Zoom in on clip';
+  }
+
+  function movePlayhead() {
+    if (timeline.classList.contains('off')) return;
+    const now = getCurrentTime();
+    playhead.hidden = !(now >= viewStart && now <= viewEnd);
+    playhead.style.left = timelinePercent(now) + '%';
+  }
+
   function syncRanges() {
     const clipDuration = getDuration();
     const duration = Number.isFinite(clipDuration) ? clipDuration : 0;
-    startRange.max = String(duration);
-    endRange.max = String(duration);
     const start = parseTime(startInput.value);
     const end = parseTime(endInput.value);
-    if (Number.isFinite(start)) startRange.value = String(Math.min(duration, Math.max(0, start)));
-    if (Number.isFinite(end)) endRange.value = String(Math.min(duration, Math.max(0, end)));
     const valid = Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end <= duration && end > start;
     const sourceReady = hasSource();
     preview.disabled = !sourceReady || !valid || Boolean(activeRecorder);
     exportButton.disabled = youtubeMode || !sourceReady || !valid || Boolean(activeRecorder);
     createLink.disabled = !youtubeMode || !sourceReady || !valid || Boolean(activeRecorder);
     createLink.hidden = !youtubeMode;
-    startRange.disabled = !sourceReady || Boolean(activeRecorder);
-    endRange.disabled = !sourceReady || Boolean(activeRecorder);
+    const limit = value => Math.min(duration, Math.max(0, Number.isFinite(value) ? value : 0));
+    drawTimeline(duration, limit(start), limit(end), sourceReady && duration > 0 && !activeRecorder);
   }
 
-  function setTime(input, range, value) {
+  function setTime(input, value) {
     const clipDuration = getDuration();
     const duration = Number.isFinite(clipDuration) ? clipDuration : 0;
     const clamped = Math.min(duration, Math.max(0, value));
     input.value = formatTime(clamped);
-    range.value = String(clamped);
     syncRanges();
   }
 
@@ -251,8 +331,6 @@ video{display:block;width:100%;max-height:min(52vh,520px);background:#111}
     const start = parseTime(startInput.value);
     const end = parseTime(endInput.value);
     const duration = getDuration();
-    if (Number.isFinite(start)) startRange.value = String(Math.min(duration, Math.max(0, start)));
-    if (Number.isFinite(end)) endRange.value = String(Math.min(duration, Math.max(0, end)));
     syncRanges();
     if (Number.isFinite(start) && Number.isFinite(end) && end > start && end <= duration) {
       report('Selection: ' + formatTime(end - start) + '.', '');
@@ -509,8 +587,6 @@ video{display:block;width:100%;max-height:min(52vh,520px);background:#111}
     }
     clearTimeout(durationProbeTimer);
     durationProbeTimer = 0;
-    startRange.max = String(duration);
-    endRange.max = String(duration);
     if (youtubeMode) {
       startInput.disabled = false;
       endInput.disabled = false;
@@ -518,7 +594,7 @@ video{display:block;width:100%;max-height:min(52vh,520px);background:#111}
       markEnd.disabled = false;
       outputName.disabled = true;
     }
-    if (!endPointEdited) setTime(endInput, endRange, duration);
+    if (!endPointEdited) setTime(endInput, duration);
     else syncRanges();
   }
 
@@ -528,8 +604,8 @@ video{display:block;width:100%;max-height:min(52vh,520px);background:#111}
     markStart.disabled = false;
     markEnd.disabled = false;
     outputName.disabled = false;
-    setTime(startInput, startRange, 0);
-    setTime(endInput, endRange, Number.isFinite(getDuration()) ? getDuration() : 0);
+    setTime(startInput, 0);
+    setTime(endInput, Number.isFinite(getDuration()) ? getDuration() : 0);
     refreshDurationBounds();
     report('Video ready. Mark a range, preview it, then export.');
   });
@@ -538,18 +614,83 @@ video{display:block;width:100%;max-height:min(52vh,520px);background:#111}
   );
   video.addEventListener('error', () => report('This browser could not open the selected video.', 'error'));
 
-  startRange.addEventListener('input', () => setTime(startInput, startRange, Number(startRange.value)));
-  endRange.addEventListener('input', () => {
-    endPointEdited = true;
-    setTime(endInput, endRange, Number(endRange.value));
+  function timeAt(event) {
+    const box = timeline.getBoundingClientRect();
+    const portion = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+    return viewStart + (viewEnd - viewStart) * portion;
+  }
+
+  function moveMark(mark, time) {
+    const dragging = draggingMark;
+    draggingMark = true;
+    if (mark === startMark) {
+      setTime(startInput, Math.min(time, parseTime(endInput.value) - 0.1));
+    } else {
+      endPointEdited = true;
+      setTime(endInput, Math.max(time, parseTime(startInput.value) + 0.1));
+    }
+    previewStopAt = null;
+    stopPreview.disabled = true;
+    const target = parseTime((mark === startMark ? startInput : endInput).value);
+    draggingMark = dragging;
+    if (youtubeMode) youtubePlayer.seekTo(target, !dragging);
+    else video.currentTime = target;
+  }
+
+  [startMark, endMark].forEach(mark => {
+    mark.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      mark.focus();
+      mark.setPointerCapture(event.pointerId);
+      draggingMark = true;
+    });
+    mark.addEventListener('pointermove', event => {
+      if (draggingMark && mark.hasPointerCapture(event.pointerId)) moveMark(mark, timeAt(event));
+    });
+    // The view stays still during a drag, so the bar doesn't move under the pointer.
+    mark.addEventListener('lostpointercapture', () => { draggingMark = false; });
+    mark.addEventListener('keydown', event => {
+      const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
+      if (!step || timeline.classList.contains('off')) return;
+      event.preventDefault();
+      moveMark(mark, parseTime((mark === startMark ? startInput : endInput).value) + step * (event.shiftKey ? 10 : 1));
+    });
+  });
+  timeline.addEventListener('pointerdown', event => {
+    previewStopAt = null;
+    stopPreview.disabled = true;
+    seekTo(timeAt(event)).catch(() => {});
+  });
+  zoomButton.addEventListener('click', () => {
+    const start = parseTime(startInput.value);
+    const end = parseTime(endInput.value);
+    const wantZoom = !zoomed;
+    draggingMark = true;
+    setView(wantZoom, start, end, getDuration());
+    syncRanges();
+    draggingMark = false;
+  });
+  setInterval(movePlayhead, 100);
+
+  copyInstall.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(installCommand.value);
+    } catch (error) {
+      installCommand.focus();
+      installCommand.select();
+      if (!document.execCommand('copy')) return;
+    }
+    copyInstall.textContent = 'Copied';
+    setTimeout(() => { copyInstall.textContent = 'Copy'; }, 2000);
   });
   startInput.addEventListener('change', updateTimeInputs);
   endInput.addEventListener('input', () => { endPointEdited = true; });
   endInput.addEventListener('change', updateTimeInputs);
-  markStart.addEventListener('click', () => setTime(startInput, startRange, getCurrentTime()));
+  markStart.addEventListener('click', () => setTime(startInput, getCurrentTime()));
   markEnd.addEventListener('click', () => {
     endPointEdited = true;
-    setTime(endInput, endRange, getCurrentTime());
+    setTime(endInput, getCurrentTime());
   });
 
   preview.addEventListener('click', async () => {

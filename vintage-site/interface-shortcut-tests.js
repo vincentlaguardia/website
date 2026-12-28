@@ -21,6 +21,9 @@ assert.doesNotMatch(rldIcon, /<rect x="(?:35|38|40)" y="(?:41|46|51)"/, 'RLD lab
 const clipCutterHtml = fs.readFileSync(path.join(root, 'apps/clip-cutter/index.html'), 'utf8');
 assert.match(clipCutterHtml, /id="youtube-url"/, 'Clip Cutter accepts a YouTube link');
 assert.match(clipCutterHtml, /id="create-link"/, 'Clip Cutter can create a shareable YouTube clip link');
+assert.equal((clipCutterHtml.match(/id="timeline"/g) || []).length, 1, 'Clip Cutter has one timeline');
+assert.doesNotMatch(clipCutterHtml, /type="range"/, 'Clip Cutter does not use separate start and end sliders');
+assert.match(clipCutterHtml, /id="install-command"[^>]*install-clip-cutter\.sh/, 'Clip Cutter shows the Mac install command');
 const youtubeHelpers = vm.runInNewContext(
   clipCutterHtml.match(/function parseYouTubeId\(value\) \{[\s\S]*?\n  \}/)[0] + '\n' +
     clipCutterHtml.match(/function buildYouTubeClipUrl\(videoId, selection\) \{[\s\S]*?\n  \}/)[0] +
